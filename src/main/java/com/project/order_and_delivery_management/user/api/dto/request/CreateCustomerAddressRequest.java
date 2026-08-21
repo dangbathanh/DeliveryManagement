@@ -1,0 +1,44 @@
+package com.project.order_and_delivery_management.user.api.dto.request;
+
+import com.project.order_and_delivery_management.core.constant.BaseConstant;
+import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.*;
+
+import java.math.BigDecimal;
+
+public record CreateCustomerAddressRequest(
+        @Size(max = BaseConstant.CUSTOMER_ADDRESS_CONTACT_NAME_MAX_LENGTH)
+        String contactName,
+
+        @NotBlank
+        @Size(max = BaseConstant.CUSTOMER_ADDRESS_CONTACT_PHONE_MAX_LENGTH)
+        String contactPhone,
+
+        @NotBlank
+        @Size(max = BaseConstant.CUSTOMER_ADDRESS_DETAIL_MAX_LENGTH)
+        String detailAddress,
+
+        @NotBlank
+        @Size(max = BaseConstant.CUSTOMER_ADDRESS_MAP_MAX_LENGTH)
+        String mapAddress,
+
+        @NotBlank
+        @Pattern(regexp = "\\d{2}")
+        String provinceCode,
+
+        @NotNull
+        @Digits(integer = 2, fraction = 8)
+        @DecimalMin("-90.0")
+        @DecimalMax("90.0")
+        BigDecimal latitude,
+
+        @NotNull
+        @Digits(integer = 3, fraction = 8)
+        @DecimalMin("-180.0")
+        @DecimalMax("180.0")
+        BigDecimal longitude,
+
+        @Schema(defaultValue = "false")
+        Boolean setAsDefault
+) {
+}

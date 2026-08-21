@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet
+            id="20260819-001-add-order-payment-expiry-index"
+            author="thanh">
+
+        <createIndex
+                tableName="orders"
+                indexName="idx_orders_status_payment_due_at">
+            <column name="status"/>
+            <column name="payment_due_at"/>
+            <column name="id"/>
+        </createIndex>
+
+        <rollback>
+            <dropIndex
+                    tableName="orders"
+                    indexName="idx_orders_status_payment_due_at"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

@@ -1,0 +1,424 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet
+            id="20260806-001-create-shipping-pricing"
+            author="thanh">
+
+        <!-- ============================================================= -->
+        <!-- SHIPPING RATE CARD                                            -->
+        <!-- ============================================================= -->
+
+        <createTable tableName="shipping_rate_cards">
+            <column name="id" type="bigint" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+
+            <column name="code" type="varchar(50)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="name" type="varchar(100)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="version_number" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="status" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="currency" type="varchar(3)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="activated_at" type="timestamp"/>
+            <column name="retired_at" type="timestamp"/>
+
+            <column
+                    name="lock_version"
+                    type="bigint"
+                    defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+
+            <column
+                    name="created_at"
+                    type="timestamp"
+                    defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+
+            <column
+                    name="created_by"
+                    type="varchar(255)"
+                    defaultValue="SYSTEM">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="updated_at" type="timestamp"/>
+            <column name="updated_by" type="varchar(255)"/>
+
+            <column
+                    name="is_deleted"
+                    type="boolean"
+                    defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addUniqueConstraint
+                tableName="shipping_rate_cards"
+                columnNames="code"
+                constraintName="uk_shipping_rate_cards_code"/>
+
+        <addUniqueConstraint
+                tableName="shipping_rate_cards"
+                columnNames="version_number"
+                constraintName="uk_shipping_rate_cards_version"/>
+
+        <createIndex
+                tableName="shipping_rate_cards"
+                indexName="idx_shipping_rate_cards_status_version">
+            <column name="status"/>
+            <column name="version_number"/>
+        </createIndex>
+
+        <!-- ============================================================= -->
+        <!-- SCOPE RATE                                                    -->
+        <!-- ============================================================= -->
+
+        <createTable tableName="shipping_scope_rates">
+            <column name="id" type="bigint" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+
+            <column name="rate_card_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="route_scope" type="varchar(30)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="base_distance_meters" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="base_fee" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column
+                    name="created_at"
+                    type="timestamp"
+                    defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+
+            <column
+                    name="created_by"
+                    type="varchar(255)"
+                    defaultValue="SYSTEM">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="updated_at" type="timestamp"/>
+            <column name="updated_by" type="varchar(255)"/>
+
+            <column
+                    name="is_deleted"
+                    type="boolean"
+                    defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addForeignKeyConstraint
+                baseTableName="shipping_scope_rates"
+                baseColumnNames="rate_card_id"
+                referencedTableName="shipping_rate_cards"
+                referencedColumnNames="id"
+                constraintName="fk_shipping_scope_rates_rate_card"
+                onDelete="CASCADE"/>
+
+        <addUniqueConstraint
+                tableName="shipping_scope_rates"
+                columnNames="rate_card_id, route_scope"
+                constraintName="uk_shipping_scope_rates_card_scope"/>
+
+        <!-- ============================================================= -->
+        <!-- DISTANCE TIER                                                 -->
+        <!-- ============================================================= -->
+
+        <createTable tableName="shipping_distance_tiers">
+            <column name="id" type="bigint" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+
+            <column name="scope_rate_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="from_distance_meters" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="to_distance_meters" type="bigint"/>
+
+            <column
+                    name="fee_per_started_kilometer"
+                    type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column
+                    name="created_at"
+                    type="timestamp"
+                    defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+
+            <column
+                    name="created_by"
+                    type="varchar(255)"
+                    defaultValue="SYSTEM">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="updated_at" type="timestamp"/>
+            <column name="updated_by" type="varchar(255)"/>
+
+            <column
+                    name="is_deleted"
+                    type="boolean"
+                    defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addForeignKeyConstraint
+                baseTableName="shipping_distance_tiers"
+                baseColumnNames="scope_rate_id"
+                referencedTableName="shipping_scope_rates"
+                referencedColumnNames="id"
+                constraintName="fk_shipping_distance_tiers_scope"
+                onDelete="CASCADE"/>
+
+        <addUniqueConstraint
+                tableName="shipping_distance_tiers"
+                columnNames="scope_rate_id, from_distance_meters"
+                constraintName="uk_shipping_distance_tiers_scope_from"/>
+
+        <!-- ============================================================= -->
+        <!-- GOODS SURCHARGE                                               -->
+        <!-- ============================================================= -->
+
+        <createTable tableName="shipping_goods_surcharges">
+            <column name="id" type="bigint" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+
+            <column name="rate_card_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="goods_type" type="varchar(50)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="amount" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column
+                    name="created_at"
+                    type="timestamp"
+                    defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+
+            <column
+                    name="created_by"
+                    type="varchar(255)"
+                    defaultValue="SYSTEM">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="updated_at" type="timestamp"/>
+            <column name="updated_by" type="varchar(255)"/>
+
+            <column
+                    name="is_deleted"
+                    type="boolean"
+                    defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addForeignKeyConstraint
+                baseTableName="shipping_goods_surcharges"
+                baseColumnNames="rate_card_id"
+                referencedTableName="shipping_rate_cards"
+                referencedColumnNames="id"
+                constraintName="fk_shipping_goods_surcharges_rate_card"
+                onDelete="CASCADE"/>
+
+        <addUniqueConstraint
+                tableName="shipping_goods_surcharges"
+                columnNames="rate_card_id, goods_type"
+                constraintName="uk_shipping_goods_surcharges_card_type"/>
+
+        <!-- ============================================================= -->
+        <!-- WEIGHT SURCHARGE                                              -->
+        <!-- ============================================================= -->
+
+        <createTable tableName="shipping_weight_surcharges">
+            <column name="id" type="bigint" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+
+            <column name="rate_card_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="weight_tier" type="varchar(50)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="amount" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column
+                    name="created_at"
+                    type="timestamp"
+                    defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+
+            <column
+                    name="created_by"
+                    type="varchar(255)"
+                    defaultValue="SYSTEM">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="updated_at" type="timestamp"/>
+            <column name="updated_by" type="varchar(255)"/>
+
+            <column
+                    name="is_deleted"
+                    type="boolean"
+                    defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addForeignKeyConstraint
+                baseTableName="shipping_weight_surcharges"
+                baseColumnNames="rate_card_id"
+                referencedTableName="shipping_rate_cards"
+                referencedColumnNames="id"
+                constraintName="fk_shipping_weight_surcharges_rate_card"
+                onDelete="CASCADE"/>
+
+        <addUniqueConstraint
+                tableName="shipping_weight_surcharges"
+                columnNames="rate_card_id, weight_tier"
+                constraintName="uk_shipping_weight_surcharges_card_tier"/>
+
+        <!-- ============================================================= -->
+        <!-- SINGLETON CONFIGURATION                                       -->
+        <!-- ============================================================= -->
+
+        <createTable tableName="shipping_pricing_configurations">
+            <column name="id" type="bigint" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+
+            <column name="active_rate_card_id" type="bigint"/>
+
+            <column
+                    name="next_version_number"
+                    type="bigint"
+                    defaultValueNumeric="1">
+                <constraints nullable="false"/>
+            </column>
+
+            <column
+                    name="lock_version"
+                    type="bigint"
+                    defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+
+            <column
+                    name="created_at"
+                    type="timestamp"
+                    defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+
+            <column
+                    name="created_by"
+                    type="varchar(255)"
+                    defaultValue="SYSTEM">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="updated_at" type="timestamp"/>
+            <column name="updated_by" type="varchar(255)"/>
+
+            <column
+                    name="is_deleted"
+                    type="boolean"
+                    defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addForeignKeyConstraint
+                baseTableName="shipping_pricing_configurations"
+                baseColumnNames="active_rate_card_id"
+                referencedTableName="shipping_rate_cards"
+                referencedColumnNames="id"
+                constraintName="fk_shipping_pricing_configuration_active_card"/>
+
+        <addUniqueConstraint
+                tableName="shipping_pricing_configurations"
+                columnNames="active_rate_card_id"
+                constraintName="uk_shipping_pricing_active_card"/>
+
+        <insert tableName="shipping_pricing_configurations">
+            <column name="id" valueNumeric="1"/>
+            <column
+                    name="next_version_number"
+                    valueNumeric="1"/>
+            <column name="lock_version" valueNumeric="0"/>
+            <column
+                    name="created_at"
+                    valueComputed="CURRENT_TIMESTAMP"/>
+            <column name="created_by" value="SYSTEM"/>
+            <column
+                    name="is_deleted"
+                    valueBoolean="false"/>
+        </insert>
+
+        <rollback>
+            <dropTable tableName="shipping_pricing_configurations"/>
+            <dropTable tableName="shipping_weight_surcharges"/>
+            <dropTable tableName="shipping_goods_surcharges"/>
+            <dropTable tableName="shipping_distance_tiers"/>
+            <dropTable tableName="shipping_scope_rates"/>
+            <dropTable tableName="shipping_rate_cards"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

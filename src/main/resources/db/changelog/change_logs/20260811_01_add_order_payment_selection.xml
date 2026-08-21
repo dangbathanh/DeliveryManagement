@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet
+            id="20260811-001-add-order-payment-selection"
+            author="thanh">
+
+        <addColumn tableName="orders">
+            <column
+                    name="declared_goods_value"
+                    type="bigint"/>
+
+            <column
+                    name="payment_method"
+                    type="varchar(20)"/>
+        </addColumn>
+
+        <rollback>
+            <dropColumn
+                    tableName="orders"
+                    columnName="payment_method"/>
+
+            <dropColumn
+                    tableName="orders"
+                    columnName="declared_goods_value"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

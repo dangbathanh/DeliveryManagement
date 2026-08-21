@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet
+            id="20260814-001-add-order-payment-fields"
+            author="thanh">
+
+        <addColumn tableName="orders">
+            <column
+                    name="goods_collection_amount"
+                    type="bigint"/>
+
+            <column
+                    name="payment_due_at"
+                    type="timestamp"/>
+        </addColumn>
+
+        <rollback>
+            <dropColumn
+                    tableName="orders"
+                    columnName="payment_due_at"/>
+
+            <dropColumn
+                    tableName="orders"
+                    columnName="goods_collection_amount"/>
+        </rollback>
+    </changeSet>
+
+    <changeSet
+            id="20260814-002-enforce-order-payment-selection-not-null"
+            author="thanh">
+
+        <update tableName="orders">
+            <column
+                    name="declared_goods_value"
+                    valueNumeric="0"/>
+            <where>declared_goods_value IS NULL</where>
+        </update>
+
+        <update tableName="orders">
+            <column
+                    name="goods_collection_amount"
+                    valueNumeric="0"/>
+            <where>goods_collection_amount IS NULL</where>
+        </update>
+
+        <update tableName="orders">
+            <column
+                    name="payment_method"
+                    value="COD"/>
+            <where>payment_method IS NULL</where>
+        </update>
+
+        <addNotNullConstraint
+                tableName="orders"
+                columnName="declared_goods_value"
+                columnDataType="bigint"/>
+
+        <addNotNullConstraint
+                tableName="orders"
+                columnName="goods_collection_amount"
+                columnDataType="bigint"/>
+
+        <addNotNullConstraint
+                tableName="orders"
+                columnName="payment_method"
+                columnDataType="varchar(20)"/>
+
+        <rollback>
+            <dropNotNullConstraint
+                    tableName="orders"
+                    columnName="payment_method"
+                    columnDataType="varchar(20)"/>
+
+            <dropNotNullConstraint
+                    tableName="orders"
+                    columnName="goods_collection_amount"
+                    columnDataType="bigint"/>
+
+            <dropNotNullConstraint
+                    tableName="orders"
+                    columnName="declared_goods_value"
+                    columnDataType="bigint"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

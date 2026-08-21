@@ -1,0 +1,331 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!-- ===================================================================== -->
+    <!-- NHÓM 1: CUSTOMER & ADDRESSES                                          -->
+    <!-- ===================================================================== -->
+    <changeSet id="20260703-001-create-table-customers" author="thanh">
+        <createTable tableName="customers">
+            <column name="id" type="bigint" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="username" type="varchar(100)">
+                <constraints nullable="false" unique="true"/>
+            </column>
+            <column name="phone_number" type="varchar(20)">
+                <constraints nullable="false" unique="true"/>
+            </column>
+            <column name="email" type="varchar(255)">
+                <constraints unique="true"/>
+            </column>
+            <column name="password" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="date_of_birth" type="date"/>
+
+            <!-- Auditing Columns -->
+            <column name="created_at" type="timestamp" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="varchar(255)" defaultValue="SYSTEM">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="timestamp" defaultValueComputed="CURRENT_TIMESTAMP"/>
+            <column name="updated_by" type="varchar(255)"/>
+            <column name="is_deleted" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="20260703-002-create-table-customer-addresses" author="thanh">
+        <createTable tableName="customer_addresses">
+            <column name="id" type="bigint" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="customer_id" type="bigint">
+                <constraints nullable="false"
+                             foreignKeyName="fk_customer_addresses_customer"
+                             referencedTableName="customers"
+                             referencedColumnNames="id"/>
+            </column>
+            <column name="contact_name" type="varchar(255)"/>
+            <column name="contact_phone" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="detail_address" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="map_address" type="text">
+                <constraints nullable="false"/>
+            </column>
+            <column name="latitude" type="decimal(10,8)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="longitude" type="decimal(11,8)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="is_default" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+
+            <!-- Auditing Columns -->
+            <column name="created_at" type="timestamp" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="varchar(255)" defaultValue="SYSTEM">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="timestamp" defaultValueComputed="CURRENT_TIMESTAMP"/>
+            <column name="updated_by" type="varchar(255)"/>
+            <column name="is_deleted" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <!-- ===================================================================== -->
+    <!-- NHÓM 2: SHIPPER REGISTRATIONS & SHIPPERS                              -->
+    <!-- ===================================================================== -->
+
+    <changeSet id="20260703-003-create-table-shippers" author="thanh">
+        <createTable tableName="shippers">
+            <column name="id" type="bigint" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="approved_from_registration_id" type="bigint">
+                <constraints unique="true"/>
+            </column>
+            <column name="phone_number" type="varchar(20)">
+                <constraints nullable="false" unique="true"/>
+            </column>
+            <column name="email" type="varchar(255)">
+                <constraints unique="true"/>
+            </column>
+            <column name="password" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="full_name" type="varchar(255)">
+
+            </column>
+            <column name="vehicle_type" type="varchar(50)">
+
+            </column>
+            <column name="license_plate" type="varchar(50)">
+
+            </column>
+            <column name="driver_license_number" type="varchar(50)">
+
+            </column>
+            <column name="identity_image_front_url" type="varchar(500)"/>
+            <column name="identity_image_back_url" type="varchar(500)"/>
+            <column name="driver_license_front_url" type="varchar(500)"/>
+            <column name="vehicle_registration_url" type="varchar(500)"/>
+            <column name="account_status" type="varchar(50)" defaultValue="ACTIVE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="rating" type="decimal(3,2)" defaultValue="0.00">
+                <constraints nullable="false"/>
+            </column>
+            <column name="rating_count" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="total_assigned_orders" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="total_accepted_orders" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="total_completed_orders" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="total_cancelled_orders" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+
+            <!-- Auditing Columns -->
+            <column name="created_at" type="timestamp" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="varchar(255)" defaultValue="SYSTEM">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="timestamp" defaultValueComputed="CURRENT_TIMESTAMP"/>
+            <column name="updated_by" type="varchar(255)"/>
+            <column name="is_deleted" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="20260703-004-create-table-shipper-registrations" author="thanh">
+        <createTable tableName="shipper_registrations">
+            <column name="id" type="bigint" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="shipper_id" type="bigint">
+                <constraints nullable="false"
+                             foreignKeyName="fk_shipper_registration_shipper"
+                             referencedTableName="shippers"
+                             referencedColumnNames="id"/>
+            </column>
+            <column name="full_name" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="vehicle_type" type="varchar(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="license_plate" type="varchar(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="driver_license_number" type="varchar(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="identity_image_front_url" type="varchar(500)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="identity_image_back_url" type="varchar(500)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="driver_license_front_url" type="varchar(500)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="vehicle_registration_url" type="varchar(500)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="varchar(50)" defaultValue="PENDING">
+                <constraints nullable="false"/>
+            </column>
+            <column name="rejection_reason" type="varchar(500)"/>
+
+            <!-- Auditing Columns -->
+            <column name="created_at" type="timestamp" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="varchar(255)" defaultValue="SYSTEM">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="timestamp" defaultValueComputed="CURRENT_TIMESTAMP"/>
+            <column name="updated_by" type="varchar(255)"/>
+            <column name="is_deleted" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addForeignKeyConstraint
+                baseTableName="shippers"
+                baseColumnNames="approved_from_registration_id"
+                constraintName="fk_shippers_registration"
+                referencedTableName="shipper_registrations"
+                referencedColumnNames="id"/>
+    </changeSet>
+
+    <!-- ===================================================================== -->
+    <!-- NHÓM 3: ADMIN ACCOUNTS & RBAC ROLES                                   -->
+    <!-- ===================================================================== -->
+    <changeSet id="20260703-005-create-table-admin-accounts" author="thanh">
+        <createTable tableName="admin_accounts">
+            <column name="id" type="bigint" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="email" type="varchar(255)">
+                <constraints nullable="false" unique="true"/>
+            </column>
+            <column name="password" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="full_name" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="is_active" type="boolean" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+
+            <!-- Auditing Columns -->
+            <column name="created_at" type="timestamp" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="varchar(255)" defaultValue="SYSTEM">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="timestamp" defaultValueComputed="CURRENT_TIMESTAMP"/>
+            <column name="updated_by" type="varchar(255)"/>
+            <column name="is_deleted" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="20260703-006-create-table-admin-roles" author="thanh">
+        <createTable tableName="admin_roles">
+            <column name="id" type="bigint" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="code" type="varchar(50)">
+                <constraints nullable="false" unique="true"/>
+            </column>
+            <column name="name" type="varchar(100)">
+                <constraints nullable="false"/>
+            </column>
+
+            <!-- Auditing Columns -->
+            <column name="created_at" type="timestamp" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="varchar(255)" defaultValue="SYSTEM">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="timestamp" defaultValueComputed="CURRENT_TIMESTAMP"/>
+            <column name="updated_by" type="varchar(255)"/>
+            <column name="is_deleted" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="20260703-007-create-table-admin-account-roles" author="thanh">
+        <createTable tableName="admin_account_roles">
+            <column name="admin_account_id" type="bigint">
+                <constraints nullable="false"
+                             foreignKeyName="fk_admin_roles_account"
+                             referencedTableName="admin_accounts"
+                             referencedColumnNames="id"/>
+            </column>
+            <column name="role_id" type="bigint">
+                <constraints nullable="false"
+                             foreignKeyName="fk_admin_accounts_role"
+                             referencedTableName="admin_roles"
+                             referencedColumnNames="id"/>
+            </column>
+        </createTable>
+
+        <!-- Thiết lập Composite Primary Key (admin_account_id, role_id) -->
+        <addPrimaryKey tableName="admin_account_roles"
+                       columnNames="admin_account_id, role_id"
+                       constraintName="pk_admin_account_roles"/>
+
+        <!-- Tạo Index cho trường role_id như thiết kế của bạn -->
+        <createIndex indexName="idx_admin_account_roles_role_id" tableName="admin_account_roles">
+            <column name="role_id"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="20260715-001-add-shipper-kyc-unique-constraints"
+               author="thanh">
+
+        <addUniqueConstraint
+                tableName="shippers"
+                columnNames="license_plate"
+                constraintName="uk_shippers_license_plate"/>
+
+        <addUniqueConstraint
+                tableName="shippers"
+                columnNames="driver_license_number"
+                constraintName="uk_shippers_driver_license_number"/>
+
+    </changeSet>
+
+</databaseChangeLog>

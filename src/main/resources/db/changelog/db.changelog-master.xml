@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+    http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.6.xsd">
+
+    <include file="/db/changelog/change_logs/20260703_01_init_user_and_shipper.xml"/>
+    <include file="/db/changelog/change_logs/20260718_01_add_account_restriction.xml"/>
+    <include file="/db/changelog/change_logs/20260721_01_align_shipper_onboarding.xml"/>
+    <include file="/db/changelog/change_logs/20260726_01_add_shipper_registration_review_index.xml"/>
+    <include file="/db/changelog/change_logs/20260727_01_add_shipper_online_status.xml"/>
+    <include file="/db/changelog/change_logs/20260803_01_create_orders.xml"/>
+    <include file="/db/changelog/change_logs/20260805_01_add_province_codes.xml"/>
+    <include file="/db/changelog/change_logs/20260806_01_create_shipping_pricing.xml"/>
+    <include file="/db/changelog/change_logs/20260808_01_add_order_pricing_snapshot.xml"/>
+    <include file="/db/changelog/change_logs/20260810_01_create_vouchers.xml"/>
+    <include file="/db/changelog/change_logs/20260811_01_add_order_payment_selection.xml"/>
+    <include file="/db/changelog/change_logs/20260811_02_add_customer_order_query_index.xml"/>
+    <include file="/db/changelog/change_logs/20260812_01_add_receiver_order_access.xml"/>
+    <include file="/db/changelog/change_logs/20260814_01_add_order_payment_due_at.xml"/>
+    <include file="/db/changelog/change_logs/20260815_01_create_online_payments.xml"/>
+    <include file="/db/changelog/change_logs/20260818_01_add_payment_attempt_reconciliation_index.xml"/>
+    <include file="/db/changelog/change_logs/20260819_01_add_order_payment_expiry_index.xml"/>
+
+</databaseChangeLog>

@@ -1,0 +1,269 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="20260810-001-create-vouchers" author="thanh">
+        <createTable tableName="vouchers">
+            <column name="id" type="bigint" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+
+            <column name="code" type="varchar(50)">
+                <constraints
+                        nullable="false"
+                        unique="true"
+                        uniqueConstraintName="uk_vouchers_code"/>
+            </column>
+
+            <column name="name" type="varchar(100)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="description" type="varchar(500)"/>
+
+            <column name="status" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="discount_type" type="varchar(30)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="discount_value" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="maximum_discount_amount" type="bigint"/>
+
+            <column name="minimum_gross_shipping_fee" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="total_usage_limit" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="per_customer_usage_limit" type="integer">
+                <constraints nullable="false"/>
+            </column>
+
+            <column
+                    name="redeemed_count"
+                    type="bigint"
+                    defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="starts_at" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="ends_at" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="activated_at" type="timestamp"/>
+            <column name="disabled_at" type="timestamp"/>
+
+            <column
+                    name="lock_version"
+                    type="bigint"
+                    defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+
+            <column
+                    name="created_at"
+                    type="timestamp"
+                    defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+
+            <column
+                    name="created_by"
+                    type="varchar(255)"
+                    defaultValue="SYSTEM">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="updated_at" type="timestamp"/>
+            <column name="updated_by" type="varchar(255)"/>
+
+            <column
+                    name="is_deleted"
+                    type="boolean"
+                    defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <createIndex
+                tableName="vouchers"
+                indexName="idx_vouchers_availability">
+            <column name="status"/>
+            <column name="starts_at"/>
+            <column name="ends_at"/>
+            <column name="id"/>
+        </createIndex>
+
+        <rollback>
+            <dropTable tableName="vouchers"/>
+        </rollback>
+    </changeSet>
+
+    <changeSet id="20260810-002-add-order-discount-snapshot" author="thanh">
+        <addColumn tableName="orders">
+            <column name="voucher_id" type="bigint"/>
+            <column name="voucher_code" type="varchar(50)"/>
+            <column name="voucher_discount_type" type="varchar(30)"/>
+            <column name="voucher_discount_value" type="bigint"/>
+            <column name="voucher_maximum_discount_amount" type="bigint"/>
+            <column name="voucher_minimum_gross_shipping_fee" type="bigint"/>
+            <column name="shipping_discount_amount" type="bigint"/>
+            <column name="payable_shipping_fee" type="bigint"/>
+        </addColumn>
+
+        <addForeignKeyConstraint
+                baseTableName="orders"
+                baseColumnNames="voucher_id"
+                referencedTableName="vouchers"
+                referencedColumnNames="id"
+                constraintName="fk_orders_voucher"/>
+
+        <rollback>
+            <dropForeignKeyConstraint
+                    baseTableName="orders"
+                    constraintName="fk_orders_voucher"/>
+
+            <dropColumn
+                    tableName="orders"
+                    columnName="payable_shipping_fee"/>
+            <dropColumn
+                    tableName="orders"
+                    columnName="shipping_discount_amount"/>
+            <dropColumn
+                    tableName="orders"
+                    columnName="voucher_minimum_gross_shipping_fee"/>
+            <dropColumn
+                    tableName="orders"
+                    columnName="voucher_maximum_discount_amount"/>
+            <dropColumn
+                    tableName="orders"
+                    columnName="voucher_discount_value"/>
+            <dropColumn
+                    tableName="orders"
+                    columnName="voucher_discount_type"/>
+            <dropColumn
+                    tableName="orders"
+                    columnName="voucher_code"/>
+            <dropColumn
+                    tableName="orders"
+                    columnName="voucher_id"/>
+        </rollback>
+    </changeSet>
+
+    <changeSet id="20260810-003-create-voucher-redemptions" author="thanh">
+        <createTable tableName="voucher_redemptions">
+            <column name="id" type="bigint" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+
+            <column name="voucher_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="customer_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="order_id" type="bigint">
+                <constraints
+                        nullable="false"
+                        unique="true"
+                        uniqueConstraintName="uk_voucher_redemptions_order"/>
+            </column>
+
+            <column name="gross_shipping_fee" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="discount_amount" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="payable_shipping_fee" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="redeemed_at" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+
+            <column
+                    name="created_at"
+                    type="timestamp"
+                    defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+
+            <column
+                    name="created_by"
+                    type="varchar(255)"
+                    defaultValue="SYSTEM">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="updated_at" type="timestamp"/>
+            <column name="updated_by" type="varchar(255)"/>
+
+            <column
+                    name="is_deleted"
+                    type="boolean"
+                    defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <createIndex
+                tableName="voucher_redemptions"
+                indexName="idx_voucher_redemptions_customer_voucher">
+            <column name="customer_id"/>
+            <column name="voucher_id"/>
+        </createIndex>
+
+        <createIndex
+                tableName="voucher_redemptions"
+                indexName="idx_voucher_redemptions_voucher">
+            <column name="voucher_id"/>
+        </createIndex>
+
+        <addForeignKeyConstraint
+                baseTableName="voucher_redemptions"
+                baseColumnNames="voucher_id"
+                referencedTableName="vouchers"
+                referencedColumnNames="id"
+                constraintName="fk_voucher_redemptions_voucher"/>
+
+        <addForeignKeyConstraint
+                baseTableName="voucher_redemptions"
+                baseColumnNames="customer_id"
+                referencedTableName="customers"
+                referencedColumnNames="id"
+                constraintName="fk_voucher_redemptions_customer"/>
+
+        <addForeignKeyConstraint
+                baseTableName="voucher_redemptions"
+                baseColumnNames="order_id"
+                referencedTableName="orders"
+                referencedColumnNames="id"
+                constraintName="fk_voucher_redemptions_order"/>
+
+        <rollback>
+            <dropTable tableName="voucher_redemptions"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>
