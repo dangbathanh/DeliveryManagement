@@ -51,7 +51,7 @@ public class PayosPaymentClient {
             PaymentAttemptReservation reservation
     ) {
         validateReservation(reservation);
-        validateCreateAmount(reservation.totalAmount());
+        validateCreateAmount(reservation.amount());
         Instant expiresAt = reservation.expiresAt();
 
         if (expiresAt == null
@@ -72,14 +72,14 @@ public class PayosPaymentClient {
         String signature =
                 signatureService.createPaymentRequestSignature(
                         reservation.attemptId(),
-                        reservation.totalAmount(),
+                        reservation.amount(),
                         description
                 );
 
         PayosCreatePaymentRequest request =
                 new PayosCreatePaymentRequest(
                         reservation.attemptId(),
-                        reservation.totalAmount(),
+                        reservation.amount(),
                         description,
                         properties.getCancelUrl(),
                         properties.getReturnUrl(),
@@ -314,8 +314,8 @@ public class PayosPaymentClient {
             );
         }
 
-        if (reservation.totalAmount() == null
-                || reservation.totalAmount() <= 0) {
+        if (reservation.amount() == null
+                || reservation.amount() <= 0) {
             throw new IllegalStateException(
                     "Reserved payment amount is invalid"
             );
@@ -330,11 +330,11 @@ public class PayosPaymentClient {
         }
     }
 
-    private void validateCreateAmount(Long totalAmount) {
-        if (totalAmount < properties.getCreateMinAmountVnd()
-                || totalAmount > properties.getCreateMaxAmountVnd()) {
+    private void validateCreateAmount(Long amount) {
+        if (amount < properties.getCreateMinAmountVnd()
+                || amount > properties.getCreateMaxAmountVnd()) {
             throw new PaymentProviderException(
-                    "payOS create amount is outside configured safety range",
+                    "Payment amount is outside configured payOS safety limits",
                     false
             );
         }

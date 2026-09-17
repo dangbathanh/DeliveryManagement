@@ -1,7 +1,7 @@
 package com.project.order_and_delivery_management.user.internal.util;
 
+import com.project.order_and_delivery_management.core.constant.SupportedImageFormat;
 import com.project.order_and_delivery_management.user.internal.model.ShipperProfileDocumentType;
-import com.project.order_and_delivery_management.user.internal.model.SupportedImageFormat;
 
 import java.util.UUID;
 

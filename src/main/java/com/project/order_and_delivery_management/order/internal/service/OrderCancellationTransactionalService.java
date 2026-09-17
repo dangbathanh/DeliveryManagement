@@ -1,13 +1,17 @@
 package com.project.order_and_delivery_management.order.internal.service;
 
+import com.project.order_and_delivery_management.cod.api.service.CodReceivableService;
 import com.project.order_and_delivery_management.core.constant.ErrorCode;
 import com.project.order_and_delivery_management.core.constant.OrderCancelledBy;
 import com.project.order_and_delivery_management.core.exception.BusinessException;
+import com.project.order_and_delivery_management.order.api.event.OrderCancelledEvent;
+import com.project.order_and_delivery_management.order.api.service.OrderCancellationParticipant;
 import com.project.order_and_delivery_management.order.api.service.OrderCancellationPolicy;
 import com.project.order_and_delivery_management.order.internal.entity.Order;
 import com.project.order_and_delivery_management.order.internal.repository.OrderRepository;
 import com.project.order_and_delivery_management.voucher.api.service.VoucherRedemptionService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -23,6 +27,10 @@ public class OrderCancellationTransactionalService {
     private final OrderRepository orderRepository;
     private final VoucherRedemptionService voucherRedemptionService;
     private final List<OrderCancellationPolicy> cancellationPolicies;
+    private final List<OrderCancellationParticipant>
+            cancellationParticipants;
+    private final CodReceivableService codReceivableService;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public Order cancelOwnedOrder(
@@ -87,8 +95,14 @@ public class OrderCancellationTransactionalService {
             return false;
         }
 
+        codReceivableService.cancelForOrder(
+                order.getId(),
+                expiredAt
+        );
+
         releaseVoucher(order);
         orderRepository.flush();
+        publishCancellationEvent(order, expiredAt);
         return true;
     }
 
@@ -100,11 +114,13 @@ public class OrderCancellationTransactionalService {
     ) {
         requireCancellationAllowed(order.getId());
 
+        Instant cancelledAt = Instant.now();
+
         boolean cancelled = order.cancel(
                 cancelledBy,
                 actorCustomerId,
                 reason,
-                Instant.now()
+                cancelledAt
         );
 
         if (!cancelled) {
@@ -114,10 +130,47 @@ public class OrderCancellationTransactionalService {
             );
         }
 
+        participateInCancellation(
+                order.getId(),
+                cancelledAt
+        );
+
+        cancelCodReceivable(
+                order,
+                cancelledAt
+        );
+
         releaseVoucher(order);
 
         orderRepository.flush();
+        publishCancellationEvent(order, cancelledAt);
         return order;
+    }
+
+    private void publishCancellationEvent(
+            Order order,
+            Instant occurredAt
+    ) {
+        eventPublisher.publishEvent(
+                new OrderCancelledEvent(
+                        order.getId(),
+                        order.getOrderCode(),
+                        order.getCustomerId(),
+                        order.getReceiverCustomerId(),
+                        order.getCancelledBy(),
+                        occurredAt
+                )
+        );
+    }
+
+    private void cancelCodReceivable(
+            Order order,
+            Instant cancelledAt
+    ) {
+        codReceivableService.cancelForOrder(
+                order.getId(),
+                cancelledAt
+        );
     }
 
     private void releaseVoucher(Order order) {
@@ -135,6 +188,19 @@ public class OrderCancellationTransactionalService {
         for (OrderCancellationPolicy policy
                 : cancellationPolicies) {
             policy.requireCancellationAllowed(orderId);
+        }
+    }
+
+    private void participateInCancellation(
+            Long orderId,
+            Instant cancelledAt
+    ) {
+        for (OrderCancellationParticipant participant
+                : cancellationParticipants) {
+            participant.participateInCancellation(
+                    orderId,
+                    cancelledAt
+            );
         }
     }
 

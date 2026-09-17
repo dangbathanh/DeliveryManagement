@@ -134,24 +134,12 @@ public class PayosWebhookTransactionalService {
                         payment.getId()
                 )
                         && Objects.equals(
-                        payment.getOwnerCustomerId(),
-                        order.ownerCustomerId()
-                )
-                        && Objects.equals(
                         payment.getPayerCustomerId(),
-                        order.receiverCustomerId()
+                        order.payerCustomerId()
                 )
                         && Objects.equals(
-                        payment.getGoodsAmount(),
-                        order.goodsAmount()
-                )
-                        && Objects.equals(
-                        payment.getShippingAmount(),
-                        order.shippingAmount()
-                )
-                        && Objects.equals(
-                        payment.getTotalAmount(),
-                        order.totalAmount()
+                        payment.getShippingFeeAmount(),
+                        order.shippingFeeAmount()
                 )
                         && Objects.equals(
                         payment.getCurrency(),
@@ -194,7 +182,7 @@ public class PayosWebhookTransactionalService {
                 )
                         && Objects.equals(
                         webhook.amount(),
-                        payment.getTotalAmount()
+                        payment.getShippingFeeAmount()
                 )
                         && BaseConstant.VND_CURRENCY.equals(
                         webhook.currency()

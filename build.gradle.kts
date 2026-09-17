@@ -33,6 +33,7 @@ dependencies {
 	implementation("org.mapstruct:mapstruct:1.5.5.Final")
 	annotationProcessor("org.mapstruct:mapstruct-processor:1.5.5.Final")
 	implementation("io.jsonwebtoken:jjwt-api:0.12.7")
+	implementation("com.google.firebase:firebase-admin:9.10.0")
 	runtimeOnly("io.jsonwebtoken:jjwt-impl:0.12.7")
 	runtimeOnly("io.jsonwebtoken:jjwt-jackson:0.12.7")
 	compileOnly("org.projectlombok:lombok")

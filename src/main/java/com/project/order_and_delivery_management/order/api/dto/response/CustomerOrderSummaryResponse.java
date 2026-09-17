@@ -1,9 +1,11 @@
 package com.project.order_and_delivery_management.order.api.dto.response;
 
+import com.project.order_and_delivery_management.assignment.api.dto.response.OrderMatchingView;
 import com.project.order_and_delivery_management.core.constant.GoodsType;
 import com.project.order_and_delivery_management.core.constant.GoodsWeightTier;
-import com.project.order_and_delivery_management.core.constant.OrderPaymentMethod;
 import com.project.order_and_delivery_management.core.constant.OrderStatus;
+import com.project.order_and_delivery_management.core.constant.ShippingFeePayer;
+import com.project.order_and_delivery_management.core.constant.ShippingFeePaymentMethod;
 
 import java.time.Instant;
 
@@ -22,13 +24,16 @@ public record CustomerOrderSummaryResponse(
 
         Long declaredGoodsValue,
         Long goodsCollectionAmount,
-        OrderPaymentMethod paymentMethod,
+        ShippingFeePayer shippingFeePayer,
+        ShippingFeePaymentMethod shippingFeePaymentMethod,
         Long grossShippingFee,
         Long shippingDiscountAmount,
         Long payableShippingFee,
-        Long totalPayableAmount,
+        ExpectedOrderCashFlowResponse expectedCashFlow,
         Instant paymentDueAt,
 
-        Instant createdAt
+        Instant createdAt,
+
+        OrderMatchingView matching
 ) {
 }

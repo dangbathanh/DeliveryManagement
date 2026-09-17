@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet
+            id="20260907-004-refactor-cod-receivable-snapshot"
+            author="thanh">
+
+        <preConditions onFail="HALT">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(*) FROM cod_receivables
+            </sqlCheck>
+        </preConditions>
+
+        <addColumn tableName="cod_receivables">
+            <column
+                    name="expected_advance_amount"
+                    type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column
+                    name="expected_sender_collection_amount"
+                    type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column
+                    name="expected_receiver_collection_amount"
+                    type="bigint">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+
+        <dropColumn
+                tableName="cod_receivables"
+                columnName="goods_amount"/>
+
+        <dropColumn
+                tableName="cod_receivables"
+                columnName="shipping_amount"/>
+
+        <dropColumn
+                tableName="cod_receivables"
+                columnName="total_amount"/>
+
+        <rollback>
+            <addColumn tableName="cod_receivables">
+                <column name="goods_amount" type="bigint"/>
+                <column name="shipping_amount" type="bigint"/>
+                <column name="total_amount" type="bigint"/>
+            </addColumn>
+
+            <dropColumn
+                    tableName="cod_receivables"
+                    columnName="expected_receiver_collection_amount"/>
+
+            <dropColumn
+                    tableName="cod_receivables"
+                    columnName="expected_sender_collection_amount"/>
+
+            <dropColumn
+                    tableName="cod_receivables"
+                    columnName="expected_advance_amount"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

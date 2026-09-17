@@ -8,16 +8,14 @@ import java.util.List;
 
 public interface OnlinePaymentOrderService {
 
-    OnlinePaymentOrderSnapshot lockForReceiverPayment(
+    OnlinePaymentOrderSnapshot lockForOwnerPayment(
             Long orderId,
-            Long receiverCustomerId
+            Long ownerCustomerId
     );
 
     void requireNewPaymentAttemptAllowed(Long orderId);
 
-    OnlinePaymentOrderSnapshot lockForPaymentProcessing(
-            Long orderId
-    );
+    OnlinePaymentOrderSnapshot lockForPaymentProcessing(Long orderId);
 
     void confirmOnlinePayment(Long orderId);
 
@@ -34,9 +32,8 @@ public interface OnlinePaymentOrderService {
             int limit
     );
 
-    OnlinePaymentOrderSnapshot getForReceiverPayment(
+    OnlinePaymentOrderSnapshot getForOwnerPayment(
             Long orderId,
-            Long receiverCustomerId
+            Long ownerCustomerId
     );
-
 }

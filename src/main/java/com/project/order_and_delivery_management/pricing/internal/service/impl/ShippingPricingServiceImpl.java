@@ -1,6 +1,7 @@
 package com.project.order_and_delivery_management.pricing.internal.service.impl;
 
 import com.project.order_and_delivery_management.core.constant.BaseConstant;
+import com.project.order_and_delivery_management.core.constant.ShippingFeePayer;
 import com.project.order_and_delivery_management.core.constant.ErrorCode;
 import com.project.order_and_delivery_management.core.constant.ShippingRateCardStatus;
 import com.project.order_and_delivery_management.core.exception.BusinessException;
@@ -20,6 +21,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Comparator;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 
 @Service
@@ -84,8 +87,32 @@ public class ShippingPricingServiceImpl implements ShippingPricingService {
                 distanceFee,
                 goodsSurcharge.getAmount(),
                 weightSurcharge.getAmount(),
-                grossShippingFee
+                grossShippingFee,
+                calculateReturnFee(grossShippingFee),
+                BaseConstant.RETURN_FEE_RATE_PERCENT,
+                ShippingFeePayer.SENDER
         );
+    }
+
+    private long calculateReturnFee(long grossShippingFee) {
+        int rate = BaseConstant.RETURN_FEE_RATE_PERCENT;
+
+        if (grossShippingFee < 0
+                || rate < 0
+                || rate > BaseConstant.PERCENT_DENOMINATOR) {
+            throw new IllegalStateException(
+                    "Return fee pricing configuration is invalid"
+            );
+        }
+
+        return BigDecimal.valueOf(grossShippingFee)
+                .multiply(BigDecimal.valueOf(rate))
+                .divide(
+                        BigDecimal.valueOf(BaseConstant.PERCENT_DENOMINATOR),
+                        0,
+                        RoundingMode.HALF_UP
+                )
+                .longValueExact();
     }
 
     private void validateRequest(ShippingPricingRequest request) {

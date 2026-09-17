@@ -1,5 +1,6 @@
 package com.project.order_and_delivery_management.order.internal.controller;
 
+import com.project.order_and_delivery_management.assignment.api.service.CustomerMatchingService;
 import com.project.order_and_delivery_management.core.config.OpenAPIConfig;
 import com.project.order_and_delivery_management.core.constant.OrderStatus;
 import com.project.order_and_delivery_management.core.model.ApiResponse;
@@ -9,6 +10,7 @@ import com.project.order_and_delivery_management.core.util.ResponseUtils;
 import com.project.order_and_delivery_management.order.api.dto.request.CancelOrderRequest;
 import com.project.order_and_delivery_management.order.api.dto.request.CreateCustomerOrderRequest;
 import com.project.order_and_delivery_management.order.api.dto.response.CustomerOrderSummaryResponse;
+import com.project.order_and_delivery_management.order.api.dto.response.OrderOutcomeVerificationResponse;
 import com.project.order_and_delivery_management.order.api.dto.response.OrderResponse;
 import com.project.order_and_delivery_management.order.api.service.CustomerOrderService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -24,6 +26,8 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.Instant;
+import com.project.order_and_delivery_management.order.api.dto.request.PreviewCustomerOrderPricingRequest;
+import com.project.order_and_delivery_management.order.api.dto.response.CustomerOrderPricingPreviewResponse;
 
 @RestController
 @RequestMapping("/customer/orders")
@@ -37,6 +41,21 @@ import java.time.Instant;
 public class CustomerOrderController {
 
     private final CustomerOrderService customerOrderService;
+    private final CustomerMatchingService customerMatchingService;
+
+    @PostMapping("/pricing-preview")
+    @Operation(summary = "Customer xem trước phí giao và phí hoàn nếu giao thất bại")
+    public ResponseEntity<ApiResponse<CustomerOrderPricingPreviewResponse>> previewOrder(
+            @AuthenticationPrincipal JwtClaims principal,
+            @Valid @RequestBody PreviewCustomerOrderPricingRequest request
+    ) {
+        return ResponseUtils.success(
+                customerOrderService.previewOrder(
+                        principal.subjectId(),
+                        request
+                )
+        );
+    }
 
     @GetMapping
     @Operation(summary = "Customer xem danh sách đơn đã tạo")
@@ -108,6 +127,52 @@ public class CustomerOrderController {
                         principal.subjectId(),
                         orderId,
                         request == null ? null : request.reason()
+                )
+        );
+    }
+
+    @PostMapping("/{orderId}/matching/retry")
+    @Operation(summary = "Customer yêu cầu tìm Shipper lại")
+    public ResponseEntity<ApiResponse<Void>> retryMatching(
+            @AuthenticationPrincipal JwtClaims principal,
+            @PathVariable Long orderId
+    ) {
+        customerMatchingService.retry(
+                orderId,
+                principal.subjectId()
+        );
+
+        return ResponseUtils.success(null);
+    }
+
+    @PostMapping("/{orderId}/delivery-verification")
+    @Operation(
+            summary = "Sender xác nhận giao hàng khi Receiver không có account"
+    )
+    public ResponseEntity<ApiResponse<OrderOutcomeVerificationResponse>>
+    confirmDeliveryReceived(
+            @AuthenticationPrincipal JwtClaims principal,
+            @PathVariable Long orderId
+    ) {
+        return ResponseUtils.success(
+                customerOrderService.confirmDeliveryReceived(
+                        principal.subjectId(),
+                        orderId
+                )
+        );
+    }
+
+    @PostMapping("/{orderId}/return-verification")
+    @Operation(summary = "Sender xác nhận đã nhận lại hàng hoàn")
+    public ResponseEntity<ApiResponse<OrderOutcomeVerificationResponse>>
+    confirmReturnReceived(
+            @AuthenticationPrincipal JwtClaims principal,
+            @PathVariable Long orderId
+    ) {
+        return ResponseUtils.success(
+                customerOrderService.confirmReturnReceived(
+                        principal.subjectId(),
+                        orderId
                 )
         );
     }

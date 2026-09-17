@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet
+            id="20260907-003-simplify-shipping-fee-payments"
+            author="thanh">
+
+        <preConditions onFail="HALT">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(*) FROM payments
+            </sqlCheck>
+        </preConditions>
+
+        <addColumn tableName="payments">
+            <column
+                    name="shipping_fee_amount"
+                    type="bigint">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+
+        <dropColumn
+                tableName="payments"
+                columnName="owner_customer_id"/>
+
+        <dropColumn
+                tableName="payments"
+                columnName="goods_amount"/>
+
+        <dropColumn
+                tableName="payments"
+                columnName="shipping_amount"/>
+
+        <dropColumn
+                tableName="payments"
+                columnName="total_amount"/>
+
+        <rollback>
+            <addColumn tableName="payments">
+                <column name="owner_customer_id" type="bigint"/>
+                <column name="goods_amount" type="bigint"/>
+                <column name="shipping_amount" type="bigint"/>
+                <column name="total_amount" type="bigint"/>
+            </addColumn>
+
+            <dropColumn
+                    tableName="payments"
+                    columnName="shipping_fee_amount"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

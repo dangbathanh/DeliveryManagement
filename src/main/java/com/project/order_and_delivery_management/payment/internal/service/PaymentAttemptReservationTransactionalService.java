@@ -49,22 +49,19 @@ public class PaymentAttemptReservationTransactionalService {
     @Transactional
     public PaymentAttemptReservation reserve(
             Long orderId,
-            Long receiverCustomerId,
+            Long ownerCustomerId,
             String idempotencyKey
-    ) {
+    ){
         validateId(orderId, "Order ID");
-        validateId(
-                receiverCustomerId,
-                "Receiver Customer ID"
-        );
+        validateId(ownerCustomerId, "Owner Customer ID");
 
         String normalizedIdempotencyKey =
                 normalizeIdempotencyKey(idempotencyKey);
 
         OnlinePaymentOrderSnapshot order =
-                orderService.lockForReceiverPayment(
+                orderService.lockForOwnerPayment(
                         orderId,
-                        receiverCustomerId
+                        ownerCustomerId
                 );
 
         Payment payment = paymentRepository
@@ -108,7 +105,7 @@ public class PaymentAttemptReservationTransactionalService {
 
         orderService.requireNewPaymentAttemptAllowed(orderId);
 
-        requireActivePayer(receiverCustomerId);
+        requireActivePayer(ownerCustomerId);
 
         if (payment == null) {
             payment = createPayment(order);
@@ -136,16 +133,13 @@ public class PaymentAttemptReservationTransactionalService {
     private Payment createPayment(
             OnlinePaymentOrderSnapshot order
     ) {
-        validateSnapshotAmounts(order);
+        validateSnapshotAmount(order);
 
         return Payment.builder()
                 .orderId(order.orderId())
-                .ownerCustomerId(order.ownerCustomerId())
-                .payerCustomerId(order.receiverCustomerId())
+                .payerCustomerId(order.payerCustomerId())
                 .status(PaymentStatus.PENDING)
-                .goodsAmount(order.goodsAmount())
-                .shippingAmount(order.shippingAmount())
-                .totalAmount(order.totalAmount())
+                .shippingFeeAmount(order.shippingFeeAmount())
                 .currency(order.currency())
                 .build();
     }
@@ -186,9 +180,9 @@ public class PaymentAttemptReservationTransactionalService {
         }
     }
 
-    private void requireActivePayer(Long receiverCustomerId) {
+    private void requireActivePayer(Long ownerCustomerId) {
         if (!customerAccountStateQueryService.isActive(
-                receiverCustomerId
+                ownerCustomerId
         )) {
             throw new BusinessException(
                     HttpStatus.FORBIDDEN,
@@ -201,7 +195,7 @@ public class PaymentAttemptReservationTransactionalService {
             Payment payment,
             OnlinePaymentOrderSnapshot order
     ) {
-        validateSnapshotAmounts(order);
+        validateSnapshotAmount(order);
 
         boolean matches =
                 Objects.equals(
@@ -209,24 +203,12 @@ public class PaymentAttemptReservationTransactionalService {
                         order.orderId()
                 )
                         && Objects.equals(
-                        payment.getOwnerCustomerId(),
-                        order.ownerCustomerId()
-                )
-                        && Objects.equals(
                         payment.getPayerCustomerId(),
-                        order.receiverCustomerId()
+                        order.payerCustomerId()
                 )
                         && Objects.equals(
-                        payment.getGoodsAmount(),
-                        order.goodsAmount()
-                )
-                        && Objects.equals(
-                        payment.getShippingAmount(),
-                        order.shippingAmount()
-                )
-                        && Objects.equals(
-                        payment.getTotalAmount(),
-                        order.totalAmount()
+                        payment.getShippingFeeAmount(),
+                        order.shippingFeeAmount()
                 )
                         && Objects.equals(
                         payment.getCurrency(),
@@ -240,30 +222,19 @@ public class PaymentAttemptReservationTransactionalService {
         }
     }
 
-    private void validateSnapshotAmounts(
+    private void validateSnapshotAmount(
             OnlinePaymentOrderSnapshot order
     ) {
-        if (order.goodsAmount() == null
-                || order.shippingAmount() == null
-                || order.totalAmount() == null
+        if (order.shippingFeeAmount() == null
+                || order.shippingFeeAmount() <= 0
                 || order.currency() == null
                 || order.paymentDueAt() == null) {
             throw new IllegalStateException(
-                    "Order payment snapshot is incomplete"
-            );
-        }
-
-        long expectedTotal = Math.addExact(
-                order.goodsAmount(),
-                order.shippingAmount()
-        );
-
-        if (order.totalAmount() != expectedTotal) {
-            throw new IllegalStateException(
-                    "Order payment total is inconsistent"
+                    "ONLINE shipping fee snapshot is invalid"
             );
         }
     }
+
     private Instant resolveCheckoutExpiry(Instant paymentDueAt) {
         Instant now = Instant.now();
         Instant providerExpiry =

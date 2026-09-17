@@ -1,11 +1,13 @@
 package com.project.order_and_delivery_management.order.internal.service.impl;
 
 import com.project.order_and_delivery_management.core.constant.ErrorCode;
-import com.project.order_and_delivery_management.core.constant.OrderPaymentMethod;
 import com.project.order_and_delivery_management.core.constant.OrderStatus;
+import com.project.order_and_delivery_management.core.constant.ShippingFeePayer;
+import com.project.order_and_delivery_management.core.constant.ShippingFeePaymentMethod;
 import com.project.order_and_delivery_management.core.exception.BusinessException;
 import com.project.order_and_delivery_management.order.api.dto.response.OnlinePaymentExpiryCandidate;
 import com.project.order_and_delivery_management.order.api.dto.response.OnlinePaymentOrderSnapshot;
+import com.project.order_and_delivery_management.order.api.event.OrderPaymentConfirmedEvent;
 import com.project.order_and_delivery_management.order.api.service.OnlinePaymentOrderService;
 import com.project.order_and_delivery_management.order.internal.entity.Order;
 import com.project.order_and_delivery_management.order.internal.mapper.OrderMapper;
@@ -13,6 +15,7 @@ import com.project.order_and_delivery_management.order.internal.repository.Onlin
 import com.project.order_and_delivery_management.order.internal.repository.OrderRepository;
 import com.project.order_and_delivery_management.order.internal.service.OrderCancellationTransactionalService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -31,22 +34,21 @@ public class OnlinePaymentOrderServiceImpl
     private final OrderCancellationTransactionalService
             cancellationService;
     private final OrderMapper orderMapper;
-
-
+    private final ApplicationEventPublisher eventPublisher;
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public OnlinePaymentOrderSnapshot lockForReceiverPayment(
+    public OnlinePaymentOrderSnapshot lockForOwnerPayment(
             Long orderId,
-            Long receiverCustomerId
+            Long ownerCustomerId
     ) {
         validateId(orderId, "Order ID");
-        validateId(receiverCustomerId, "Receiver Customer ID");
+        validateId(ownerCustomerId, "Owner Customer ID");
 
         Order order = orderRepository
-                .findReceivedOrderForUpdate(
+                .findOwnedOrderForUpdate(
                         orderId,
-                        receiverCustomerId
+                        ownerCustomerId
                 )
                 .orElseThrow(() -> new BusinessException(
                         HttpStatus.NOT_FOUND,
@@ -54,7 +56,6 @@ public class OnlinePaymentOrderServiceImpl
                 ));
 
         validateOnlinePaymentSnapshot(order);
-
         return orderMapper.toOnlinePaymentSnapshot(order);
     }
 
@@ -103,7 +104,21 @@ public class OnlinePaymentOrderServiceImpl
 
         Order order = findOrderForUpdate(orderId);
 
-        order.confirmOnlinePayment();
+        boolean confirmed = order.confirmOnlinePayment();
+
+        if (!confirmed) {
+            return;
+        }
+
+        eventPublisher.publishEvent(
+                new OrderPaymentConfirmedEvent(
+                        order.getId(),
+                        order.getOrderCode(),
+                        order.getCustomerId(),
+                        order.getReceiverCustomerId(),
+                        Instant.now()
+                )
+        );
     }
 
     @Override
@@ -163,21 +178,18 @@ public class OnlinePaymentOrderServiceImpl
     }
 
     @Override
-    @Transactional(
-            propagation = Propagation.MANDATORY,
-            readOnly = true
-    )
-    public OnlinePaymentOrderSnapshot getForReceiverPayment(
+    @Transactional(readOnly = true)
+    public OnlinePaymentOrderSnapshot getForOwnerPayment(
             Long orderId,
-            Long receiverCustomerId
+            Long ownerCustomerId
     ) {
         validateId(orderId, "Order ID");
-        validateId(receiverCustomerId, "Receiver Customer ID");
+        validateId(ownerCustomerId, "Owner Customer ID");
 
         Order order = orderRepository
-                .findByIdAndReceiverCustomerId(
+                .findByIdAndCustomerId(
                         orderId,
-                        receiverCustomerId
+                        ownerCustomerId
                 )
                 .orElseThrow(() -> new BusinessException(
                         HttpStatus.NOT_FOUND,
@@ -185,7 +197,6 @@ public class OnlinePaymentOrderServiceImpl
                 ));
 
         validateOnlinePaymentSnapshot(order);
-
         return orderMapper.toOnlinePaymentSnapshot(order);
     }
 
@@ -199,20 +210,40 @@ public class OnlinePaymentOrderServiceImpl
     }
 
     private void validateOnlinePaymentSnapshot(Order order) {
-        if (order.getPaymentMethod()
-                != OrderPaymentMethod.ONLINE) {
+        if (order.getShippingFeePaymentMethod()
+                != ShippingFeePaymentMethod.ONLINE
+                || order.getShippingFeePayer()
+                != ShippingFeePayer.SENDER) {
             throw new BusinessException(
                     HttpStatus.CONFLICT,
                     ErrorCode.ORDER_ONLINE_PAYMENT_NOT_ALLOWED
             );
         }
 
-        if (order.getPaymentDueAt() == null
-                || order.getGoodsCollectionAmount() == null
-                || order.getPayableShippingFee() == null
+        Long shippingFeeAmount = order.getPayableShippingFee();
+
+        if (shippingFeeAmount == null
+                || shippingFeeAmount < 0
                 || order.getPricingCurrency() == null) {
             throw new IllegalStateException(
-                    "ONLINE Order payment snapshot is incomplete"
+                    "ONLINE shipping fee payment snapshot is incomplete"
+            );
+        }
+
+        /*
+         * Voucher đã giảm hết phí: Order dùng lựa chọn ONLINE
+         * nhưng không cần tạo Payment hoặc checkout.
+         */
+        if (shippingFeeAmount == 0) {
+            throw new BusinessException(
+                    HttpStatus.CONFLICT,
+                    ErrorCode.ORDER_ONLINE_PAYMENT_NOT_ALLOWED
+            );
+        }
+
+        if (order.getPaymentDueAt() == null) {
+            throw new IllegalStateException(
+                    "ONLINE shipping fee payment deadline is missing"
             );
         }
     }

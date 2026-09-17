@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet
+            id="20260909-002-add-order-return-fee-snapshot"
+            author="thanh">
+
+        <addColumn tableName="orders">
+            <column name="return_fee_amount" type="bigint"/>
+            <column name="return_fee_rate_percent" type="int"/>
+            <column name="return_fee_payer" type="varchar(20)"/>
+        </addColumn>
+
+        <rollback>
+            <dropColumn tableName="orders" columnName="return_fee_payer"/>
+            <dropColumn tableName="orders" columnName="return_fee_rate_percent"/>
+            <dropColumn tableName="orders" columnName="return_fee_amount"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

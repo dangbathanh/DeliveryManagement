@@ -117,7 +117,7 @@ public class PayosPaymentResponseProcessor {
                 )
                         && Objects.equals(
                         data.amount(),
-                        reservation.totalAmount()
+                        reservation.amount()
                 )
                         && BaseConstant.VND_CURRENCY.equals(
                         data.currency()
@@ -254,7 +254,7 @@ public class PayosPaymentResponseProcessor {
                 )
                         && Objects.equals(
                         data.amount(),
-                        reservation.totalAmount()
+                        reservation.amount()
                 )
                         && data.amountPaid() != null
                         && data.amountPaid() >= 0

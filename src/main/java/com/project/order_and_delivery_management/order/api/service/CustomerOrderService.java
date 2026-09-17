@@ -4,11 +4,19 @@ import com.project.order_and_delivery_management.core.constant.OrderStatus;
 import com.project.order_and_delivery_management.core.model.PagedData;
 import com.project.order_and_delivery_management.order.api.dto.request.CreateCustomerOrderRequest;
 import com.project.order_and_delivery_management.order.api.dto.response.CustomerOrderSummaryResponse;
+import com.project.order_and_delivery_management.order.api.dto.response.OrderOutcomeVerificationResponse;
 import com.project.order_and_delivery_management.order.api.dto.response.OrderResponse;
 
 import java.time.Instant;
+import com.project.order_and_delivery_management.order.api.dto.request.PreviewCustomerOrderPricingRequest;
+import com.project.order_and_delivery_management.order.api.dto.response.CustomerOrderPricingPreviewResponse;
 
 public interface CustomerOrderService {
+
+    CustomerOrderPricingPreviewResponse previewOrder(
+            Long customerId,
+            PreviewCustomerOrderPricingRequest request
+    );
 
     OrderResponse createOrder(
             Long customerId,
@@ -31,6 +39,16 @@ public interface CustomerOrderService {
             Long customerId,
             Long orderId,
             String reason
+    );
+
+    OrderOutcomeVerificationResponse confirmDeliveryReceived(
+            Long customerId,
+            Long orderId
+    );
+
+    OrderOutcomeVerificationResponse confirmReturnReceived(
+            Long customerId,
+            Long orderId
     );
 
 }

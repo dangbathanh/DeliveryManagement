@@ -5,6 +5,9 @@ import java.time.Duration;
 
 public class BaseConstant {
 
+    public static final int RETURN_FEE_RATE_PERCENT = 50;
+    public static final int PERCENT_DENOMINATOR = 100;
+
     private BaseConstant() {
     }
 
@@ -133,7 +136,7 @@ public class BaseConstant {
     public static final long ORDER_MAX_DECLARED_GOODS_VALUE_VND =
             1_000_000_000L;
     public static final long ORDER_MAX_GOODS_COLLECTION_AMOUNT_VND =
-            1_000_000_000L;
+            1_000_000L;
 
     public static final int ORDER_CODE_MAX_LENGTH = 50;
     public static final int ORDER_MAX_PAGE_SIZE = 100;
@@ -148,6 +151,29 @@ public class BaseConstant {
             "PAY";
 
     public static final int PAYMENT_PROVIDER_MESSAGE_MAX_LENGTH = 255;
+
+    public static final Duration DELIVERY_OFFER_TTL =
+            Duration.ofSeconds(20);
+
+    public static final int ASSIGNMENT_CANCELLATION_REASON_MAX_LENGTH =
+            500;
+
+    public static final int ASSIGNMENT_MAX_PAGE_SIZE =
+            100;
+
+    public static final int DELIVERY_PROOF_MIN_IMAGE_COUNT = 1;
+    public static final int DELIVERY_PROOF_MAX_IMAGE_COUNT = 3;
+
+    public static final long DELIVERY_PROOF_IMAGE_MAX_SIZE_BYTES =
+            5L * 1024 * 1024;
+
+    public static final Duration DELIVERY_PROOF_URL_TTL =
+            Duration.ofMinutes(15);
+
+    public static final int DELIVERY_FAILURE_NOTE_MAX_LENGTH = 500;
+
+    public static final int WALLET_OPERATION_KEY_MAX_LENGTH = 100;
+    public static final int WALLET_MAX_PAGE_SIZE = 100;
 
 
 }

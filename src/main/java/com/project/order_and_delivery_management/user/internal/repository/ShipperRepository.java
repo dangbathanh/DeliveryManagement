@@ -51,4 +51,19 @@ public interface ShipperRepository extends JpaRepository<Shipper, Long> {
             @Param("onlineStatus") ShipperOnlineStatus onlineStatus
     );
 
+    @Query("""
+        SELECT
+            shipper.id AS shipperId,
+            shipper.fullName AS fullName,
+            shipper.vehicleType AS vehicleType,
+            shipper.licensePlate AS licensePlate,
+            shipper.phoneNumber AS phoneNumber,
+            shipper.rating AS rating
+        FROM Shipper shipper
+        WHERE shipper.id IN :shipperIds
+        """)
+    List<ShipperPublicSummaryProjection> findPublicSummariesByIdIn(
+            @Param("shipperIds") Collection<Long> shipperIds
+    );
+
 }

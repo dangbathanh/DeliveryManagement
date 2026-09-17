@@ -104,7 +104,7 @@ public class PayosPaymentReconciliationService {
 
         if (!Objects.equals(
                 query.amountPaid(),
-                reservation.totalAmount()
+                reservation.amount()
         )
                 || !Objects.equals(
                 query.amountRemaining(),
@@ -127,7 +127,7 @@ public class PayosPaymentReconciliationService {
 
         if (!Objects.equals(
                 transaction.amount(),
-                reservation.totalAmount()
+                reservation.amount()
         )
                 || reference == null
                 || reference.length() > 100) {
@@ -176,7 +176,7 @@ public class PayosPaymentReconciliationService {
                 Objects.equals(query.amountPaid(), 0L)
                         && Objects.equals(
                         query.amountRemaining(),
-                        reservation.totalAmount()
+                        reservation.amount()
                 )
                         && query.transactions() != null
                         && query.transactions().isEmpty();

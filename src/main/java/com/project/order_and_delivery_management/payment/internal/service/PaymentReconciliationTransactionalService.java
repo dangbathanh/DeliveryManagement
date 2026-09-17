@@ -308,28 +308,16 @@ public class PaymentReconciliationTransactionalService {
                         order.orderId()
                 )
                         && Objects.equals(
-                        payment.getOwnerCustomerId(),
-                        order.ownerCustomerId()
-                )
-                        && Objects.equals(
                         payment.getPayerCustomerId(),
-                        order.receiverCustomerId()
+                        order.payerCustomerId()
                 )
                         && Objects.equals(
-                        payment.getGoodsAmount(),
-                        order.goodsAmount()
+                        payment.getShippingFeeAmount(),
+                        order.shippingFeeAmount()
                 )
                         && Objects.equals(
-                        payment.getShippingAmount(),
-                        order.shippingAmount()
-                )
-                        && Objects.equals(
-                        payment.getTotalAmount(),
-                        order.totalAmount()
-                )
-                        && Objects.equals(
-                        payment.getTotalAmount(),
-                        reservation.totalAmount()
+                        payment.getShippingFeeAmount(),
+                        reservation.amount()
                 )
                         && Objects.equals(
                         payment.getCurrency(),

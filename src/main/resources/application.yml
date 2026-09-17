@@ -164,3 +164,25 @@ payment:
     batch-size: "${PAYMENT_RECONCILIATION_BATCH_SIZE:50}"
     fixed-delay: "${PAYMENT_RECONCILIATION_FIXED_DELAY:30s}"
     initial-delay: "${PAYMENT_RECONCILIATION_INITIAL_DELAY:10s}"
+
+assignment:
+  matching:
+    enabled: "${ASSIGNMENT_MATCHING_ENABLED:true}"
+    batch-size: "${ASSIGNMENT_MATCHING_BATCH_SIZE:50}"
+    radius-kilometers: "${ASSIGNMENT_MATCHING_RADIUS_KILOMETERS:2.0}"
+    candidate-limit: "${ASSIGNMENT_MATCHING_CANDIDATE_LIMIT:50}"
+    search-window: "${ASSIGNMENT_MATCHING_SEARCH_WINDOW:30m}"
+    retry-delay: "${ASSIGNMENT_MATCHING_RETRY_DELAY:10s}"
+    fixed-delay: "${ASSIGNMENT_MATCHING_FIXED_DELAY:5s}"
+    initial-delay: "${ASSIGNMENT_MATCHING_INITIAL_DELAY:10s}"
+
+notification:
+  firebase:
+    enabled: "${FIREBASE_ENABLED:false}"
+    project-id: "${FIREBASE_PROJECT_ID:}"
+
+  async:
+    core-pool-size: "${NOTIFICATION_ASYNC_CORE_POOL_SIZE:1}"
+    max-pool-size: "${NOTIFICATION_ASYNC_MAX_POOL_SIZE:4}"
+    queue-capacity: "${NOTIFICATION_ASYNC_QUEUE_CAPACITY:200}"
+    thread-name-prefix: "${NOTIFICATION_ASYNC_THREAD_NAME_PREFIX:NotificationExecutor-}"

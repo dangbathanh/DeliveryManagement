@@ -1,5 +1,6 @@
 package com.project.order_and_delivery_management.order.api.dto.response;
 
+import com.project.order_and_delivery_management.assignment.api.dto.response.OrderMatchingView;
 import com.project.order_and_delivery_management.core.constant.*;
 
 import java.math.BigDecimal;
@@ -15,7 +16,8 @@ public record OrderResponse(
         GoodsWeightTier goodsWeightTier,
         Long declaredGoodsValue,
         Long goodsCollectionAmount,
-        OrderPaymentMethod paymentMethod,
+        ShippingFeePayer shippingFeePayer,
+        ShippingFeePaymentMethod shippingFeePaymentMethod,
         int packageQuantity,
         String goodsDescription,
         String notes,
@@ -56,9 +58,23 @@ public record OrderResponse(
         Long voucherMinimumGrossShippingFee,
         Long shippingDiscountAmount,
         Long payableShippingFee,
-        Long totalPayableAmount,
+        Long returnFeeAmount,
+        Integer returnFeeRatePercent,
+        ShippingFeePayer returnFeePayer,
+        ExpectedOrderCashFlowResponse expectedCashFlow,
         Instant paymentDueAt,
 
-        Instant createdAt
+        Instant createdAt,
+
+        OrderMatchingView matching,
+
+        DeliveryFailureReason deliveryFailureReason,
+        String deliveryFailureNote,
+        Instant returnStartedAt,
+        Instant returnedAt,
+
+        OrderOutcomeVerificationResponse outcomeVerification
+
+
 ) {
 }

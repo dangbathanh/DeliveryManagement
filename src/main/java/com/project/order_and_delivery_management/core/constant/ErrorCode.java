@@ -2,6 +2,16 @@ package com.project.order_and_delivery_management.core.constant;
 
 public class ErrorCode {
 
+    public static final String COD_RETURN_NOT_ALLOWED =
+            "error.cod.return.not.allowed";
+    public static final String COD_RETURN_RECEIVER_ALREADY_COLLECTED =
+            "error.cod.return.receiver.already.collected";
+    public static final String ORDER_RETURN_PRICING_MISSING =
+            "error.order.return.pricing.missing";
+
+    public static final String ORDER_PRICING_PREVIEW_CHANGED =
+            "error.order.pricing.preview.changed";
+
 
     private ErrorCode() {
     }
@@ -206,5 +216,124 @@ public class ErrorCode {
     public static final String PAYMENT_WEBHOOK_INVALID =
             "error.payment.webhook.invalid";
 
+    public static final String ORDER_COD_AMOUNT_OUT_OF_RANGE =
+            "error.order.cod.amount.out.of.range";
+
+    public static final String ORDER_GOODS_COLLECTION_AMOUNT_OUT_OF_RANGE =
+            "error.order.goods.collection.amount.out.of.range";
+
+    public static final String ORDER_ASSIGNMENT_NOT_ALLOWED =
+            "error.order.assignment.not.allowed";
+
+    public static final String ORDER_SHIPPING_FEE_PAYMENT_SELECTION_INVALID =
+            "error.order.shipping.fee.payment.selection.invalid";
+
+    public static final String DELIVERY_OFFER_NOT_FOUND =
+            "error.assignment.offer.not.found";
+
+    public static final String DELIVERY_OFFER_NOT_PENDING =
+            "error.assignment.offer.not.pending";
+
+    public static final String DELIVERY_OFFER_EXPIRED =
+            "error.assignment.offer.expired";
+
+    public static final String DELIVERY_OFFER_ACCEPT_NOT_ALLOWED =
+            "error.assignment.offer.accept.not.allowed";
+
+    public static final String SHIPPER_ACTIVE_ASSIGNMENT_EXISTS =
+            "error.assignment.shipper.active.exists";
+
+    public static final String DELIVERY_ASSIGNMENT_NOT_FOUND =
+            "error.assignment.current.not.found";
+
+    public static final String ORDER_MATCHING_NOT_FOUND =
+            "error.assignment.matching.not.found";
+
+    public static final String ORDER_MATCHING_RETRY_NOT_ALLOWED =
+            "error.assignment.matching.retry.not.allowed";
+
+    public static final String DELIVERY_ASSIGNMENT_CANCEL_NOT_ALLOWED =
+            "error.assignment.cancel.not.allowed";
+
+    public static final String NOTIFICATION_DEVICE_NOT_FOUND =
+            "error.notification.device.not.found";
+
+    public static final String DELIVERY_PROOF_IMAGE_COUNT_INVALID =
+            "error.delivery.proof.image.count.invalid";
+
+    public static final String DELIVERY_PROOF_IMAGE_REQUIRED =
+            "error.delivery.proof.image.required";
+
+    public static final String DELIVERY_PROOF_IMAGE_SIZE_EXCEEDED =
+            "error.delivery.proof.image.size.exceeded";
+
+    public static final String DELIVERY_PROOF_IMAGE_FORMAT_UNSUPPORTED =
+            "error.delivery.proof.image.format.unsupported";
+
+    public static final String DELIVERY_PROOF_IMAGE_INVALID =
+            "error.delivery.proof.image.invalid";
+
+    public static final String DELIVERY_PROOF_ALREADY_EXISTS =
+            "error.delivery.proof.already.exists";
+
+    public static final String ORDER_PICKUP_NOT_ALLOWED =
+            "error.order.pickup.not.allowed";
+
+    public static final String DELIVERY_PICKUP_NOT_ALLOWED =
+            "error.assignment.pickup.not.allowed";
+
+    public static final String DELIVERY_RECEIVER_COLLECTION_NOT_ALLOWED =
+            "error.assignment.receiver.collection.not.allowed";
+
+    public static final String ORDER_DELIVERY_START_NOT_ALLOWED =
+            "error.order.delivery.start.not.allowed";
+
+    public static final String ORDER_DELIVERY_COMPLETION_NOT_ALLOWED =
+            "error.order.delivery.completion.not.allowed";
+
+    public static final String DELIVERY_START_NOT_ALLOWED =
+            "error.assignment.delivery.start.not.allowed";
+
+    public static final String DELIVERY_COMPLETION_NOT_ALLOWED =
+            "error.assignment.delivery.completion.not.allowed";
+
+    public static final String DELIVERY_CASH_COLLECTION_INCOMPLETE =
+            "error.assignment.delivery.cash.collection.incomplete";
+
+    public static final String DELIVERY_ACTION_NOT_ALLOWED =
+            "error.delivery.action.not.allowed";
+
+    public static final String ORDER_RETURN_NOT_ALLOWED =
+            "error.order.return.not.allowed";
+
+    public static final String ORDER_RETURN_COMPLETION_NOT_ALLOWED =
+            "error.order.return.completion.not.allowed";
+
+    public static final String DELIVERY_FAILURE_REPLAY_MISMATCH =
+            "error.delivery.failure.replay.mismatch";
+
+    public static final String ORDER_DELIVERY_VERIFICATION_NOT_ALLOWED =
+            "error.order.delivery.verification.not.allowed";
+
+    public static final String ORDER_RETURN_VERIFICATION_NOT_ALLOWED =
+            "error.order.return.verification.not.allowed";
+
+    public static final String MANUAL_ASSIGNMENT_NOT_ALLOWED =
+            "error.assignment.manual.not.allowed";
+
+    public static final String MANUAL_ASSIGNMENT_SHIPPER_UNAVAILABLE =
+            "error.assignment.manual.shipper.unavailable";
+
+    public static final String SHIPPER_WALLET_OPERATION_INVALID =
+            "error.shipper.wallet.operation.invalid";
+
+    public static final String SHIPPER_WALLET_OPERATION_REPLAY_MISMATCH =
+            "error.shipper.wallet.operation.replay.mismatch";
+
+    public static final String SHIPPER_WALLET_AVAILABLE_BALANCE_INSUFFICIENT =
+            "error.shipper.wallet.available.balance.insufficient";
+
+    public static final String SHIPPER_WALLET_HELD_BALANCE_INSUFFICIENT =
+            "error.shipper.wallet.held.balance.insufficient";
 
 }

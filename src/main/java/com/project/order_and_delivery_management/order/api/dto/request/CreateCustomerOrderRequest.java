@@ -1,9 +1,6 @@
 package com.project.order_and_delivery_management.order.api.dto.request;
 
-import com.project.order_and_delivery_management.core.constant.BaseConstant;
-import com.project.order_and_delivery_management.core.constant.GoodsType;
-import com.project.order_and_delivery_management.core.constant.GoodsWeightTier;
-import com.project.order_and_delivery_management.core.constant.OrderPaymentMethod;
+import com.project.order_and_delivery_management.core.constant.*;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.PositiveOrZero;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -18,6 +15,7 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
+import jakarta.validation.Valid;
 
 public record CreateCustomerOrderRequest(
         @NotNull
@@ -41,7 +39,10 @@ public record CreateCustomerOrderRequest(
         Long goodsCollectionAmount,
 
         @NotNull
-        OrderPaymentMethod paymentMethod,
+        ShippingFeePayer shippingFeePayer,
+
+        @NotNull
+        ShippingFeePaymentMethod shippingFeePaymentMethod,
 
         @Min(1)
         @Schema(defaultValue = "1")
@@ -87,7 +88,11 @@ public record CreateCustomerOrderRequest(
 
         @Size(max = BaseConstant.VOUCHER_CODE_MAX_LENGTH)
         @Pattern(regexp = "[A-Za-z0-9_-]+")
-        String voucherCode
+        String voucherCode,
+
+        @NotNull
+        @Valid
+        AcceptedPricingPreviewRequest acceptedPricingPreview
 
 ) {
 }

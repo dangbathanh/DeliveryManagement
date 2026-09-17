@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet
+            id="20260916-001-create-shipper-wallets"
+            author="thanh">
+
+        <createTable tableName="shipper_wallets">
+            <column name="id" type="bigint" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+
+            <column name="shipper_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column
+                    name="available_balance"
+                    type="bigint"
+                    defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+
+            <column
+                    name="held_balance"
+                    type="bigint"
+                    defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="currency" type="varchar(3)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column
+                    name="created_at"
+                    type="timestamp"
+                    defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+
+            <column
+                    name="created_by"
+                    type="varchar(255)"
+                    defaultValue="SYSTEM">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="updated_at" type="timestamp"/>
+            <column name="updated_by" type="varchar(255)"/>
+
+            <column
+                    name="is_deleted"
+                    type="boolean"
+                    defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addUniqueConstraint
+                tableName="shipper_wallets"
+                columnNames="shipper_id"
+                constraintName="uk_shipper_wallets_shipper"/>
+
+        <addForeignKeyConstraint
+                baseTableName="shipper_wallets"
+                baseColumnNames="shipper_id"
+                referencedTableName="shippers"
+                referencedColumnNames="id"
+                constraintName="fk_shipper_wallets_shipper"/>
+
+        <createTable tableName="shipper_wallet_entries">
+            <column name="id" type="bigint" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+
+            <column name="wallet_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="type" type="varchar(30)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="amount" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="currency" type="varchar(3)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="available_delta" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="held_delta" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="available_balance_after" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="held_balance_after" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="operation_key" type="varchar(100)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="reference_type" type="varchar(30)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="reference_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="occurred_at" type="timestamp(6)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column
+                    name="created_at"
+                    type="timestamp"
+                    defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+
+            <column
+                    name="created_by"
+                    type="varchar(255)"
+                    defaultValue="SYSTEM">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="updated_at" type="timestamp"/>
+            <column name="updated_by" type="varchar(255)"/>
+
+            <column
+                    name="is_deleted"
+                    type="boolean"
+                    defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addUniqueConstraint
+                tableName="shipper_wallet_entries"
+                columnNames="wallet_id,operation_key"
+                constraintName="uk_wallet_entries_wallet_operation"/>
+
+        <addForeignKeyConstraint
+                baseTableName="shipper_wallet_entries"
+                baseColumnNames="wallet_id"
+                referencedTableName="shipper_wallets"
+                referencedColumnNames="id"
+                constraintName="fk_wallet_entries_wallet"/>
+
+        <createIndex
+                tableName="shipper_wallet_entries"
+                indexName="idx_wallet_entries_history">
+            <column name="wallet_id"/>
+            <column name="occurred_at"/>
+            <column name="id"/>
+        </createIndex>
+
+        <rollback>
+            <dropTable tableName="shipper_wallet_entries"/>
+            <dropTable tableName="shipper_wallets"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

@@ -3,7 +3,7 @@ package com.project.order_and_delivery_management.payment.internal.mapper;
 import com.project.order_and_delivery_management.order.api.dto.response.OnlinePaymentOrderSnapshot;
 import com.project.order_and_delivery_management.payment.api.dto.response.PaymentAttemptResponse;
 import com.project.order_and_delivery_management.payment.api.dto.response.PaymentAttemptSummaryResponse;
-import com.project.order_and_delivery_management.payment.api.dto.response.ReceiverPaymentResponse;
+import com.project.order_and_delivery_management.payment.api.dto.response.ShippingFeePaymentResponse;
 import com.project.order_and_delivery_management.payment.internal.entity.Payment;
 import com.project.order_and_delivery_management.payment.internal.entity.PaymentAttempt;
 import com.project.order_and_delivery_management.payment.internal.model.PaymentAttemptReservation;
@@ -23,19 +23,10 @@ public interface PaymentMapper {
             target = "providerPaymentLinkId",
             source = "attempt.providerPaymentLinkId"
     )
-    @Mapping(
-            target = "checkoutUrl",
-            source = "attempt.checkoutUrl"
-    )
-    @Mapping(
-            target = "totalAmount",
-            source = "payment.totalAmount"
-    )
+    @Mapping(target = "checkoutUrl", source = "attempt.checkoutUrl")
+    @Mapping(target = "amount", source = "payment.shippingFeeAmount")
     @Mapping(target = "currency", source = "payment.currency")
-    @Mapping(
-            target = "expiresAt",
-            source = "attempt.expiresAt"
-    )
+    @Mapping(target = "expiresAt", source = "attempt.expiresAt")
     @Mapping(target = "reused", source = "reused")
     PaymentAttemptReservation toAttemptReservation(
             OnlinePaymentOrderSnapshot order,
@@ -54,20 +45,15 @@ public interface PaymentMapper {
     @Mapping(target = "orderCode", source = "order.orderCode")
     @Mapping(target = "paymentId", source = "payment.id")
     @Mapping(target = "paymentStatus", source = "payment.status")
-    @Mapping(target = "goodsAmount", source = "payment.goodsAmount")
     @Mapping(
-            target = "shippingAmount",
-            source = "payment.shippingAmount"
+            target = "shippingFeeAmount",
+            source = "payment.shippingFeeAmount"
     )
-    @Mapping(target = "totalAmount", source = "payment.totalAmount")
     @Mapping(target = "currency", source = "payment.currency")
-    @Mapping(
-            target = "paymentDueAt",
-            source = "order.paymentDueAt"
-    )
+    @Mapping(target = "paymentDueAt", source = "order.paymentDueAt")
     @Mapping(target = "paidAt", source = "payment.paidAt")
     @Mapping(target = "latestAttempt", source = "attempt")
-    ReceiverPaymentResponse toReceiverPaymentResponse(
+    ShippingFeePaymentResponse toShippingFeePaymentResponse(
             OnlinePaymentOrderSnapshot order,
             Payment payment,
             PaymentAttempt attempt
@@ -77,17 +63,22 @@ public interface PaymentMapper {
     @Mapping(target = "orderCode", source = "orderCode")
     @Mapping(target = "paymentId", ignore = true)
     @Mapping(target = "paymentStatus", constant = "UNPAID")
-    @Mapping(target = "goodsAmount", source = "goodsAmount")
-    @Mapping(target = "shippingAmount", source = "shippingAmount")
-    @Mapping(target = "totalAmount", source = "totalAmount")
+    @Mapping(
+            target = "shippingFeeAmount",
+            source = "shippingFeeAmount"
+    )
     @Mapping(target = "currency", source = "currency")
     @Mapping(target = "paymentDueAt", source = "paymentDueAt")
     @Mapping(target = "paidAt", ignore = true)
     @Mapping(target = "latestAttempt", ignore = true)
-    ReceiverPaymentResponse toUnpaidReceiverPaymentResponse(
+    ShippingFeePaymentResponse toUnpaidShippingFeePaymentResponse(
             OnlinePaymentOrderSnapshot order
     );
 
+    @Mapping(
+            target = "shippingFeeAmount",
+            source = "amount"
+    )
     PaymentAttemptResponse toPaymentAttemptResponse(
             PaymentAttemptReservation reservation
     );

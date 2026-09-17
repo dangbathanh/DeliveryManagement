@@ -11,7 +11,7 @@ public record PaymentAttemptResponse(
         Long attemptId,
         PaymentAttemptStatus attemptStatus,
         String checkoutUrl,
-        Long totalAmount,
+        Long shippingFeeAmount,
         String currency,
         Instant expiresAt,
         boolean reused

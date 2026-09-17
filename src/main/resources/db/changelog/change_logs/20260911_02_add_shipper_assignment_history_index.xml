@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet
+            id="20260911-002-add-shipper-assignment-history-index"
+            author="thanh">
+
+        <createIndex
+                tableName="delivery_assignments"
+                indexName="idx_delivery_assignments_shipper_history">
+            <column name="shipper_id"/>
+            <column name="is_deleted"/>
+            <column name="ended_at"/>
+            <column name="id"/>
+            <column name="status"/>
+        </createIndex>
+
+        <rollback>
+            <dropIndex
+                    tableName="delivery_assignments"
+                    indexName="idx_delivery_assignments_shipper_history"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

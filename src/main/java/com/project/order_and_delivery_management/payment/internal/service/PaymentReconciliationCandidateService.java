@@ -139,24 +139,12 @@ public class PaymentReconciliationCandidateService {
     ) {
         boolean matches =
                 Objects.equals(
-                        payment.getOwnerCustomerId(),
-                        order.ownerCustomerId()
-                )
-                        && Objects.equals(
                         payment.getPayerCustomerId(),
-                        order.receiverCustomerId()
+                        order.payerCustomerId()
                 )
                         && Objects.equals(
-                        payment.getGoodsAmount(),
-                        order.goodsAmount()
-                )
-                        && Objects.equals(
-                        payment.getShippingAmount(),
-                        order.shippingAmount()
-                )
-                        && Objects.equals(
-                        payment.getTotalAmount(),
-                        order.totalAmount()
+                        payment.getShippingFeeAmount(),
+                        order.shippingFeeAmount()
                 )
                         && Objects.equals(
                         payment.getCurrency(),

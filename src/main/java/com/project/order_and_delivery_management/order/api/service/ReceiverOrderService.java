@@ -2,6 +2,7 @@ package com.project.order_and_delivery_management.order.api.service;
 
 import com.project.order_and_delivery_management.core.constant.OrderStatus;
 import com.project.order_and_delivery_management.core.model.PagedData;
+import com.project.order_and_delivery_management.order.api.dto.response.OrderOutcomeVerificationResponse;
 import com.project.order_and_delivery_management.order.api.dto.response.ReceiverOrderResponse;
 import com.project.order_and_delivery_management.order.api.dto.response.ReceiverOrderSummaryResponse;
 
@@ -29,4 +30,10 @@ public interface ReceiverOrderService {
             Long orderId,
             String reason
     );
+
+    OrderOutcomeVerificationResponse confirmDeliveryReceived(
+            Long receiverCustomerId,
+            Long orderId
+    );
+
 }

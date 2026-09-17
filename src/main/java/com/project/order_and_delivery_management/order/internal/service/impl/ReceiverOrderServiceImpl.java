@@ -1,9 +1,11 @@
 package com.project.order_and_delivery_management.order.internal.service.impl;
 
+import com.project.order_and_delivery_management.assignment.api.dto.response.OrderMatchingView;
 import com.project.order_and_delivery_management.core.constant.ErrorCode;
 import com.project.order_and_delivery_management.core.constant.OrderStatus;
 import com.project.order_and_delivery_management.core.exception.BusinessException;
 import com.project.order_and_delivery_management.core.model.PagedData;
+import com.project.order_and_delivery_management.order.api.dto.response.OrderOutcomeVerificationResponse;
 import com.project.order_and_delivery_management.order.api.dto.response.ReceiverOrderResponse;
 import com.project.order_and_delivery_management.order.api.dto.response.ReceiverOrderSummaryResponse;
 import com.project.order_and_delivery_management.order.api.service.ReceiverOrderService;
@@ -13,6 +15,8 @@ import com.project.order_and_delivery_management.order.internal.model.OrderQuery
 import com.project.order_and_delivery_management.order.internal.repository.OrderRepository;
 import com.project.order_and_delivery_management.order.internal.repository.OrderSpecifications;
 import com.project.order_and_delivery_management.order.internal.service.OrderCancellationTransactionalService;
+import com.project.order_and_delivery_management.order.internal.service.OrderMatchingViewResolver;
+import com.project.order_and_delivery_management.order.internal.service.OrderOutcomeVerificationTransactionalService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
@@ -20,6 +24,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 
 
 @Service
@@ -29,8 +35,10 @@ public class ReceiverOrderServiceImpl
 
     private final OrderRepository orderRepository;
     private final OrderMapper orderMapper;
+    private final OrderMatchingViewResolver matchingViewResolver;
     private final OrderCancellationTransactionalService
             cancellationService;
+    private final OrderOutcomeVerificationTransactionalService outcomeVerificationService;
 
     @Override
     @Transactional(readOnly = true)
@@ -62,17 +70,28 @@ public class ReceiverOrderServiceImpl
                 criteria.pageRequest()
         );
 
+        List<Order> content = orders.getContent();
+
+        Map<Long, OrderMatchingView> matchingViews =
+                matchingViewResolver.resolveAll(content);
+
+        List<ReceiverOrderSummaryResponse> responses =
+                content.stream()
+                        .map(order ->
+                                orderMapper.toReceiverSummaryResponse(
+                                        order,
+                                        matchingViews.get(order.getId())
+                                )
+                        )
+                        .toList();
+
         return PagedData
                 .<ReceiverOrderSummaryResponse>builder()
                 .page(orders.getNumber())
                 .size(orders.getSize())
                 .totalElements(orders.getTotalElements())
                 .totalPages(orders.getTotalPages())
-                .content(
-                        orderMapper.toReceiverSummaryResponses(
-                                orders.getContent()
-                        )
-                )
+                .content(responses)
                 .build();
     }
 
@@ -95,7 +114,10 @@ public class ReceiverOrderServiceImpl
                         ErrorCode.ORDER_NOT_FOUND
                 ));
 
-        return orderMapper.toReceiverResponse(order);
+        return orderMapper.toReceiverResponse(
+                order,
+                matchingViewResolver.resolveOne(order.getId())
+        );
     }
 
     @Override
@@ -113,9 +135,25 @@ public class ReceiverOrderServiceImpl
                 reason
         );
 
-        return orderMapper.toReceiverResponse(order);
+        return orderMapper.toReceiverResponse(
+                order,
+                matchingViewResolver.resolveOne(order.getId())
+        );
     }
 
+    @Override
+    public OrderOutcomeVerificationResponse confirmDeliveryReceived(
+            Long receiverCustomerId,
+            Long orderId
+    ) {
+        validateReceiverCustomerId(receiverCustomerId);
+        validateOrderId(orderId);
+
+        return outcomeVerificationService.confirmDeliveryByReceiver(
+                receiverCustomerId,
+                orderId
+        );
+    }
     private void validateReceiverCustomerId(
             Long receiverCustomerId
     ) {
@@ -135,5 +173,6 @@ public class ReceiverOrderServiceImpl
             );
         }
     }
+
 
 }

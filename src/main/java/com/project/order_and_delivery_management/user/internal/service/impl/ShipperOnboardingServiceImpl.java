@@ -3,7 +3,7 @@ package com.project.order_and_delivery_management.user.internal.service.impl;
 import com.project.order_and_delivery_management.core.constant.AuthDomain;
 import com.project.order_and_delivery_management.core.constant.ErrorCode;
 import com.project.order_and_delivery_management.core.exception.BusinessException;
-import com.project.order_and_delivery_management.core.exception.ObjectStorageException;
+import com.project.order_and_delivery_management.core.model.ProcessedImage;
 import com.project.order_and_delivery_management.core.service.ObjectStorageService;
 import com.project.order_and_delivery_management.user.api.dto.request.SubmitShipperRegistrationFiles;
 import com.project.order_and_delivery_management.user.api.dto.request.SubmitShipperRegistrationRequest;
@@ -14,7 +14,6 @@ import com.project.order_and_delivery_management.user.internal.entity.ShipperReg
 import com.project.order_and_delivery_management.user.internal.mapper.ShipperOnboardingMapper;
 import com.project.order_and_delivery_management.user.internal.model.ShipperProfileDocumentType;
 import com.project.order_and_delivery_management.user.internal.model.ShipperProfileImageKeys;
-import com.project.order_and_delivery_management.user.internal.model.SupportedImageFormat;
 import com.project.order_and_delivery_management.user.internal.repository.ShipperRegistrationRepository;
 import com.project.order_and_delivery_management.user.internal.repository.ShipperRepository;
 import com.project.order_and_delivery_management.user.internal.service.ShipperOnboardingTransactionalService;
@@ -27,8 +26,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.IOException;
-import java.io.InputStream;
+import java.io.ByteArrayInputStream;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.Optional;
@@ -36,7 +34,8 @@ import java.util.Optional;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class ShipperOnboardingServiceImpl implements ShipperOnboardingService {
+public class ShipperOnboardingServiceImpl
+        implements ShipperOnboardingService {
 
     private final ShipperRepository shipperRepository;
     private final ShipperRegistrationRepository registrationRepository;
@@ -57,16 +56,16 @@ public class ShipperOnboardingServiceImpl implements ShipperOnboardingService {
         EnumMap<ShipperProfileDocumentType, MultipartFile> imageFiles =
                 createImageFileMap(files);
 
-        EnumMap<ShipperProfileDocumentType, SupportedImageFormat> imageFormats =
-                validateImages(imageFiles);
+        EnumMap<ShipperProfileDocumentType, ProcessedImage>
+                processedImages = validateImages(imageFiles);
 
-        EnumMap<ShipperProfileDocumentType, ShipperProfileImageKeys> uploadedImages =
+        EnumMap<ShipperProfileDocumentType, ShipperProfileImageKeys>
+                uploadedImages =
                 new EnumMap<>(ShipperProfileDocumentType.class);
 
         try {
             uploadImagesToTemp(
-                    imageFiles,
-                    imageFormats,
+                    processedImages,
                     uploadedImages
             );
 
@@ -78,7 +77,8 @@ public class ShipperOnboardingServiceImpl implements ShipperOnboardingService {
                     );
 
             log.info(
-                    "Shipper onboarding submitted. shipperId={}, registrationId={}, status={}",
+                    "Shipper onboarding submitted. "
+                            + "shipperId={}, registrationId={}, status={}",
                     shipperId,
                     response.registrationId(),
                     response.registrationStatus()
@@ -103,9 +103,10 @@ public class ShipperOnboardingServiceImpl implements ShipperOnboardingService {
                 .orElseThrow(this::shipperNotFound);
 
         Optional<ShipperRegistration> latestRegistration =
-                registrationRepository.findFirstByShipper_IdOrderByCreatedAtDesc(
-                        shipperId
-                );
+                registrationRepository
+                        .findFirstByShipper_IdOrderByCreatedAtDesc(
+                                shipperId
+                        );
 
         if (latestRegistration.isEmpty()) {
             return new ShipperOnboardingStatusResponse(
@@ -123,7 +124,8 @@ public class ShipperOnboardingServiceImpl implements ShipperOnboardingService {
         );
     }
 
-    private EnumMap<ShipperProfileDocumentType, MultipartFile> createImageFileMap(
+    private EnumMap<ShipperProfileDocumentType, MultipartFile>
+    createImageFileMap(
             SubmitShipperRegistrationFiles files
     ) {
         if (files == null) {
@@ -132,21 +134,25 @@ public class ShipperOnboardingServiceImpl implements ShipperOnboardingService {
             );
         }
 
-        EnumMap<ShipperProfileDocumentType, MultipartFile> imageFiles =
+        EnumMap<ShipperProfileDocumentType, MultipartFile>
+                imageFiles =
                 new EnumMap<>(ShipperProfileDocumentType.class);
 
         imageFiles.put(
                 ShipperProfileDocumentType.IDENTITY_FRONT,
                 files.identityImageFront()
         );
+
         imageFiles.put(
                 ShipperProfileDocumentType.IDENTITY_BACK,
                 files.identityImageBack()
         );
+
         imageFiles.put(
                 ShipperProfileDocumentType.DRIVER_LICENSE_FRONT,
                 files.driverLicenseFront()
         );
+
         imageFiles.put(
                 ShipperProfileDocumentType.VEHICLE_REGISTRATION,
                 files.vehicleRegistration()
@@ -155,82 +161,106 @@ public class ShipperOnboardingServiceImpl implements ShipperOnboardingService {
         return imageFiles;
     }
 
-    private EnumMap<ShipperProfileDocumentType, SupportedImageFormat> validateImages(
-            Map<ShipperProfileDocumentType, MultipartFile> imageFiles
+    private EnumMap<ShipperProfileDocumentType, ProcessedImage>
+    validateImages(
+            Map<ShipperProfileDocumentType, MultipartFile>
+                    imageFiles
     ) {
-        EnumMap<ShipperProfileDocumentType, SupportedImageFormat> imageFormats =
+        EnumMap<ShipperProfileDocumentType, ProcessedImage>
+                processedImages =
                 new EnumMap<>(ShipperProfileDocumentType.class);
 
         for (ShipperProfileDocumentType documentType
                 : ShipperProfileDocumentType.values()) {
-            SupportedImageFormat imageFormat = imageValidator.validate(
-                    imageFiles.get(documentType),
-                    documentType
-            );
+            ProcessedImage processedImage =
+                    imageValidator.validate(
+                            imageFiles.get(documentType),
+                            documentType
+                    );
 
-            imageFormats.put(documentType, imageFormat);
+            processedImages.put(
+                    documentType,
+                    processedImage
+            );
         }
 
-        return imageFormats;
+        return processedImages;
     }
 
     private void uploadImagesToTemp(
-            Map<ShipperProfileDocumentType, MultipartFile> imageFiles,
-            Map<ShipperProfileDocumentType, SupportedImageFormat> imageFormats,
-            EnumMap<ShipperProfileDocumentType, ShipperProfileImageKeys> uploadedImages
+            Map<ShipperProfileDocumentType, ProcessedImage>
+                    processedImages,
+            EnumMap<ShipperProfileDocumentType,
+                    ShipperProfileImageKeys> uploadedImages
     ) {
         for (ShipperProfileDocumentType documentType
                 : ShipperProfileDocumentType.values()) {
+            ProcessedImage processedImage =
+                    processedImages.get(documentType);
+
+            if (processedImage == null) {
+                throw new IllegalStateException(
+                        "Missing processed Shipper profile image for "
+                                + documentType
+                );
+            }
+
             uploadImageToTemp(
-                    imageFiles.get(documentType),
                     documentType,
-                    imageFormats.get(documentType),
+                    processedImage,
                     uploadedImages
             );
         }
     }
 
     private void uploadImageToTemp(
-            MultipartFile file,
             ShipperProfileDocumentType documentType,
-            SupportedImageFormat imageFormat,
-            EnumMap<ShipperProfileDocumentType, ShipperProfileImageKeys> uploadedImages
+            ProcessedImage processedImage,
+            EnumMap<ShipperProfileDocumentType,
+                    ShipperProfileImageKeys> uploadedImages
     ) {
         String tempObjectKey =
                 ShipperProfileStorageKeyFactory.createTemp(
                         documentType,
-                        imageFormat
+                        processedImage.format()
                 );
 
         String finalObjectKey =
-                ShipperProfileStorageKeyFactory.toFinal(tempObjectKey);
+                ShipperProfileStorageKeyFactory.toFinal(
+                        tempObjectKey
+                );
 
-        ShipperProfileImageKeys imageKeys = new ShipperProfileImageKeys(
-                tempObjectKey,
-                finalObjectKey
-        );
+        ShipperProfileImageKeys imageKeys =
+                new ShipperProfileImageKeys(
+                        tempObjectKey,
+                        finalObjectKey
+                );
 
+        /*
+         * Đưa key vào collection trước khi upload để outer catch
+         * vẫn cleanup được nếu upload thất bại một phần.
+         */
         uploadedImages.put(documentType, imageKeys);
 
-        try (InputStream inputStream = file.getInputStream()) {
-            objectStorageService.upload(
-                    tempObjectKey,
-                    inputStream,
-                    file.getSize(),
-                    imageFormat.getContentType()
-            );
-        } catch (IOException exception) {
-            throw new ObjectStorageException(
-                    "Cannot read Shipper profile image for upload",
-                    exception
-            );
-        }
+        ByteArrayInputStream inputStream =
+                new ByteArrayInputStream(
+                        processedImage.content()
+                );
+
+        objectStorageService.upload(
+                tempObjectKey,
+                inputStream,
+                processedImage.contentLength(),
+                processedImage.format().getContentType()
+        );
     }
 
     private void cleanupImages(
-            Map<ShipperProfileDocumentType, ShipperProfileImageKeys> images
+            Map<ShipperProfileDocumentType,
+                    ShipperProfileImageKeys> images
     ) {
-        for (Map.Entry<ShipperProfileDocumentType, ShipperProfileImageKeys> entry
+        for (Map.Entry<ShipperProfileDocumentType,
+                ShipperProfileImageKeys> entry
                 : images.entrySet()) {
             cleanupObject(
                     entry.getKey(),
@@ -255,7 +285,8 @@ public class ShipperOnboardingServiceImpl implements ShipperOnboardingService {
             objectStorageService.delete(objectKey);
         } catch (RuntimeException cleanupException) {
             log.error(
-                    "Failed to clean up Shipper profile object. documentType={}, phase={}",
+                    "Failed to clean up Shipper profile object. "
+                            + "documentType={}, phase={}",
                     documentType,
                     phase,
                     cleanupException

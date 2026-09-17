@@ -5,11 +5,8 @@ import java.time.Instant;
 public record OnlinePaymentOrderSnapshot(
         Long orderId,
         String orderCode,
-        Long ownerCustomerId,
-        Long receiverCustomerId,
-        Long goodsAmount,
-        Long shippingAmount,
-        Long totalAmount,
+        Long payerCustomerId,
+        Long shippingFeeAmount,
         String currency,
         Instant paymentDueAt
 ) {

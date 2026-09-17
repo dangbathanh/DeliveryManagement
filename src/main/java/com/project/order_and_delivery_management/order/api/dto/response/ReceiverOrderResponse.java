@@ -1,12 +1,7 @@
 package com.project.order_and_delivery_management.order.api.dto.response;
 
-import com.project.order_and_delivery_management.core.constant.GoodsType;
-import com.project.order_and_delivery_management.core.constant.GoodsWeightTier;
-import com.project.order_and_delivery_management.core.constant.OrderCancelledBy;
-import com.project.order_and_delivery_management.core.constant.OrderPaymentMethod;
-import com.project.order_and_delivery_management.core.constant.OrderStatus;
-import com.project.order_and_delivery_management.core.constant.OrderVehicleType;
-import com.project.order_and_delivery_management.core.constant.RouteScope;
+import com.project.order_and_delivery_management.assignment.api.dto.response.OrderMatchingView;
+import com.project.order_and_delivery_management.core.constant.*;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -44,19 +39,32 @@ public record ReceiverOrderResponse(
 
         Long declaredGoodsValue,
         Long goodsCollectionAmount,
-        OrderPaymentMethod paymentMethod,
+        ShippingFeePayer shippingFeePayer,
+        ShippingFeePaymentMethod shippingFeePaymentMethod,
         String pricingCurrency,
         Long grossShippingFee,
         String voucherCode,
         Long shippingDiscountAmount,
         Long payableShippingFee,
-        Long totalPayableAmount,
+        Long returnFeeAmount,
+        Integer returnFeeRatePercent,
+        ShippingFeePayer returnFeePayer,
+        ExpectedOrderCashFlowResponse expectedCashFlow,
         Instant paymentDueAt,
 
         Instant cancelledAt,
         OrderCancelledBy cancelledBy,
         String cancellationReason,
 
-        Instant createdAt
+        Instant createdAt,
+
+        OrderMatchingView matching,
+
+        DeliveryFailureReason deliveryFailureReason,
+        String deliveryFailureNote,
+        Instant returnStartedAt,
+        Instant returnedAt,
+
+        OrderOutcomeVerificationResponse outcomeVerification
 ) {
 }

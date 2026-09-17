@@ -32,9 +32,6 @@ public class Payment extends BaseEntity {
     @Column(name = "order_id", nullable = false)
     Long orderId;
 
-    @Column(name = "owner_customer_id", nullable = false)
-    Long ownerCustomerId;
-
     @Column(name = "payer_customer_id", nullable = false)
     Long payerCustomerId;
 
@@ -42,14 +39,8 @@ public class Payment extends BaseEntity {
     @Column(nullable = false, length = 20)
     PaymentStatus status;
 
-    @Column(name = "goods_amount", nullable = false)
-    Long goodsAmount;
-
-    @Column(name = "shipping_amount", nullable = false)
-    Long shippingAmount;
-
-    @Column(name = "total_amount", nullable = false)
-    Long totalAmount;
+    @Column(name = "shipping_fee_amount", nullable = false)
+    Long shippingFeeAmount;
 
     @Column(nullable = false, length = 3)
     String currency;

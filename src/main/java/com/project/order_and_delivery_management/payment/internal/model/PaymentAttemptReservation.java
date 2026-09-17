@@ -14,7 +14,7 @@ public record PaymentAttemptReservation(
         PaymentAttemptStatus attemptStatus,
         String providerPaymentLinkId,
         String checkoutUrl,
-        Long totalAmount,
+        Long amount,
         String currency,
         Instant expiresAt,
         boolean reused

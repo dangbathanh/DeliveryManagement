@@ -7,6 +7,7 @@ import com.project.order_and_delivery_management.core.model.PagedData;
 import com.project.order_and_delivery_management.core.security.JwtClaims;
 import com.project.order_and_delivery_management.core.util.ResponseUtils;
 import com.project.order_and_delivery_management.order.api.dto.request.CancelOrderRequest;
+import com.project.order_and_delivery_management.order.api.dto.response.OrderOutcomeVerificationResponse;
 import com.project.order_and_delivery_management.order.api.dto.response.ReceiverOrderResponse;
 import com.project.order_and_delivery_management.order.api.dto.response.ReceiverOrderSummaryResponse;
 import com.project.order_and_delivery_management.order.api.service.ReceiverOrderService;
@@ -103,4 +104,20 @@ public class ReceiverOrderController {
                 )
         );
     }
+
+    @PostMapping("/{orderId}/delivery-verification")
+    @Operation(summary = "Receiver xác nhận đã nhận hàng")
+    public ResponseEntity<ApiResponse<OrderOutcomeVerificationResponse>>
+    confirmDeliveryReceived(
+            @AuthenticationPrincipal JwtClaims principal,
+            @PathVariable Long orderId
+    ) {
+        return ResponseUtils.success(
+                receiverOrderService.confirmDeliveryReceived(
+                        principal.subjectId(),
+                        orderId
+                )
+        );
+    }
+
 }
