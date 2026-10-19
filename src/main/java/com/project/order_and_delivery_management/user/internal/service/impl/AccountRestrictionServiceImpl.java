@@ -2,6 +2,7 @@ package com.project.order_and_delivery_management.user.internal.service.impl;
 
 import com.project.order_and_delivery_management.core.constant.AuthDomain;
 import com.project.order_and_delivery_management.core.constant.ErrorCode;
+import com.project.order_and_delivery_management.core.constant.ShipperAvailabilitySessionEndReason;
 import com.project.order_and_delivery_management.core.constant.ShipperOnlineStatus;
 import com.project.order_and_delivery_management.core.exception.BusinessException;
 import com.project.order_and_delivery_management.user.api.dto.request.BanAccountRequest;
@@ -15,6 +16,7 @@ import com.project.order_and_delivery_management.user.internal.entity.Shipper;
 import com.project.order_and_delivery_management.user.internal.mapper.AccountRestrictionMapper;
 import com.project.order_and_delivery_management.user.internal.repository.CustomerRepository;
 import com.project.order_and_delivery_management.user.internal.repository.ShipperRepository;
+import com.project.order_and_delivery_management.user.internal.service.ShipperAvailabilitySessionService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
@@ -34,6 +36,7 @@ public class AccountRestrictionServiceImpl implements AccountRestrictionService 
     private final AccountRestrictionMapper accountRestrictionMapper;
     private final AuthTokenService authTokenService;
     private final ApplicationEventPublisher eventPublisher;
+    private final ShipperAvailabilitySessionService availabilitySessionService;
 
     @Override
     @Transactional
@@ -123,6 +126,13 @@ public class AccountRestrictionServiceImpl implements AccountRestrictionService 
             );
         }
 
+        recordAvailabilityTransitionIfNeeded(
+                shipper,
+                previousOnlineStatus,
+                now,
+                ShipperAvailabilitySessionEndReason.ACCOUNT_SUSPENDED
+        );
+
         shipperRepository.saveAndFlush(shipper);
         authTokenService.revokeAll(
                 AuthDomain.SHIPPER,
@@ -189,6 +199,13 @@ public class AccountRestrictionServiceImpl implements AccountRestrictionService 
                     shipper.getAccountStatus()
             );
         }
+
+        recordAvailabilityTransitionIfNeeded(
+                shipper,
+                previousOnlineStatus,
+                now,
+                ShipperAvailabilitySessionEndReason.ACCOUNT_BANNED
+        );
 
         shipperRepository.saveAndFlush(shipper);
         authTokenService.revokeAll(
@@ -265,6 +282,28 @@ public class AccountRestrictionServiceImpl implements AccountRestrictionService 
                         shipper.getId(),
                         shipper.getOnlineStatus()
                 )
+        );
+    }
+
+    private void recordAvailabilityTransitionIfNeeded(
+            Shipper shipper,
+            ShipperOnlineStatus previousStatus,
+            Instant occurredAt,
+            ShipperAvailabilitySessionEndReason endReason
+    ) {
+        ShipperOnlineStatus currentStatus =
+                shipper.getOnlineStatus();
+
+        if (previousStatus == currentStatus) {
+            return;
+        }
+
+        availabilitySessionService.recordTransition(
+                shipper.getId(),
+                previousStatus,
+                currentStatus,
+                occurredAt,
+                endReason
         );
     }
 

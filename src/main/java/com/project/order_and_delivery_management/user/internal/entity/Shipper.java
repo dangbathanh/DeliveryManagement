@@ -1,6 +1,7 @@
 package com.project.order_and_delivery_management.user.internal.entity;
 
 import com.project.order_and_delivery_management.core.constant.AccountStatus;
+import com.project.order_and_delivery_management.core.constant.BaseConstant;
 import com.project.order_and_delivery_management.core.constant.ShipperOnlineStatus;
 import com.project.order_and_delivery_management.core.constant.ShipperRegistrationStatus;
 import com.project.order_and_delivery_management.core.entity.BaseEntity;
@@ -9,7 +10,6 @@ import lombok.*;
 import lombok.experimental.FieldDefaults;
 import org.hibernate.annotations.SQLDelete;
 import org.hibernate.annotations.SQLRestriction;
-import java.math.BigDecimal;
 import java.time.Instant;
 
 @Entity
@@ -72,9 +72,9 @@ public class Shipper extends BaseEntity {
     @Builder.Default
     ShipperOnlineStatus onlineStatus = ShipperOnlineStatus.OFFLINE;
 
-    @Column(nullable = false, precision = 3, scale = 2)
+    @Column(name = "rating_score_total", nullable = false)
     @Builder.Default
-    BigDecimal rating = BigDecimal.valueOf(5.0);
+    Long ratingScoreTotal = 0L;
 
     @Column(name = "rating_count", nullable = false)
     @Builder.Default
@@ -225,6 +225,22 @@ public class Shipper extends BaseEntity {
 
         onlineStatus = targetStatus;
         return true;
+    }
+
+    public void recordRating(int score) {
+        if (score < BaseConstant.SHIPPER_RATING_MIN_SCORE
+                || score > BaseConstant.SHIPPER_RATING_MAX_SCORE) {
+            throw new IllegalArgumentException(
+                    "Rating score is outside the supported range"
+            );
+        }
+
+        ratingScoreTotal = Math.addExact(
+                ratingScoreTotal,
+                (long) score
+        );
+
+        ratingCount = Math.addExact(ratingCount, 1);
     }
 
 }

@@ -1,6 +1,7 @@
 package com.project.order_and_delivery_management.wallet.internal.entity;
 
 import com.project.order_and_delivery_management.core.constant.BaseConstant;
+import com.project.order_and_delivery_management.core.constant.WalletAccountType;
 import com.project.order_and_delivery_management.core.entity.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -18,11 +19,17 @@ public class ShipperWallet extends BaseEntity {
     @Column(name = "shipper_id", nullable = false, unique = true)
     private Long shipperId;
 
-    @Column(name = "available_balance", nullable = false)
-    private Long availableBalance;
+    @Column(name = "earnings_available_balance", nullable = false)
+    private Long earningsAvailableBalance;
 
-    @Column(name = "held_balance", nullable = false)
-    private Long heldBalance;
+    @Column(name = "earnings_held_balance", nullable = false)
+    private Long earningsHeldBalance;
+
+    @Column(name = "operating_available_balance", nullable = false)
+    private Long operatingAvailableBalance;
+
+    @Column(name = "operating_held_balance", nullable = false)
+    private Long operatingHeldBalance;
 
     @Column(nullable = false, length = 3)
     private String currency;
@@ -32,74 +39,182 @@ public class ShipperWallet extends BaseEntity {
 
         ShipperWallet wallet = new ShipperWallet();
         wallet.shipperId = shipperId;
-        wallet.availableBalance = 0L;
-        wallet.heldBalance = 0L;
+        wallet.earningsAvailableBalance = 0L;
+        wallet.earningsHeldBalance = 0L;
+        wallet.operatingAvailableBalance = 0L;
+        wallet.operatingHeldBalance = 0L;
         wallet.currency = BaseConstant.VND_CURRENCY;
         return wallet;
     }
 
-    public void creditAvailable(Long amount, String currency) {
+    public void creditAvailable(
+            WalletAccountType accountType,
+            Long amount,
+            String currency
+    ) {
+        requireAccountType(accountType);
         requireAmount(amount);
         requireCurrency(currency);
-        availableBalance = Math.addExact(availableBalance, amount);
+
+        if (accountType == WalletAccountType.EARNINGS) {
+            earningsAvailableBalance = Math.addExact(
+                    earningsAvailableBalance,
+                    amount
+            );
+        } else {
+            operatingAvailableBalance = Math.addExact(
+                    operatingAvailableBalance,
+                    amount
+            );
+        }
     }
 
-    public void debitAvailable(Long amount, String currency) {
+    public void debitAvailable(
+            WalletAccountType accountType,
+            Long amount,
+            String currency
+    ) {
+        requireAccountType(accountType);
         requireAmount(amount);
         requireCurrency(currency);
-        requireAvailable(amount);
-        availableBalance -= amount;
+        requireAvailable(accountType, amount);
+
+        if (accountType == WalletAccountType.EARNINGS) {
+            earningsAvailableBalance -= amount;
+        } else {
+            operatingAvailableBalance -= amount;
+        }
     }
 
-    public void hold(Long amount, String currency) {
+    public void hold(
+            WalletAccountType accountType,
+            Long amount,
+            String currency
+    ) {
+        requireAccountType(accountType);
         requireAmount(amount);
         requireCurrency(currency);
-        requireAvailable(amount);
+        requireAvailable(accountType, amount);
 
-        availableBalance -= amount;
-        heldBalance = Math.addExact(heldBalance, amount);
+        if (accountType == WalletAccountType.EARNINGS) {
+            earningsAvailableBalance -= amount;
+            earningsHeldBalance = Math.addExact(
+                    earningsHeldBalance,
+                    amount
+            );
+        } else {
+            operatingAvailableBalance -= amount;
+            operatingHeldBalance = Math.addExact(
+                    operatingHeldBalance,
+                    amount
+            );
+        }
     }
 
-    public void releaseHeld(Long amount, String currency) {
+    public void releaseHeld(
+            WalletAccountType accountType,
+            Long amount,
+            String currency
+    ) {
+        requireAccountType(accountType);
         requireAmount(amount);
         requireCurrency(currency);
-        requireHeld(amount);
+        requireHeld(accountType, amount);
 
-        heldBalance -= amount;
-        availableBalance = Math.addExact(availableBalance, amount);
+        if (accountType == WalletAccountType.EARNINGS) {
+            earningsHeldBalance -= amount;
+            earningsAvailableBalance = Math.addExact(
+                    earningsAvailableBalance,
+                    amount
+            );
+        } else {
+            operatingHeldBalance -= amount;
+            operatingAvailableBalance = Math.addExact(
+                    operatingAvailableBalance,
+                    amount
+            );
+        }
     }
 
-    public void captureHeld(Long amount, String currency) {
+    public void captureHeld(
+            WalletAccountType accountType,
+            Long amount,
+            String currency
+    ) {
+        requireAccountType(accountType);
         requireAmount(amount);
         requireCurrency(currency);
-        requireHeld(amount);
-        heldBalance -= amount;
+        requireHeld(accountType, amount);
+
+        if (accountType == WalletAccountType.EARNINGS) {
+            earningsHeldBalance -= amount;
+        } else {
+            operatingHeldBalance -= amount;
+        }
     }
 
-    public boolean hasAvailableBalance(Long amount) {
+    public boolean hasAvailableBalance(
+            WalletAccountType accountType,
+            Long amount
+    ) {
         return amount != null
                 && amount > 0
-                && availableBalance >= amount;
+                && getAvailableBalance(accountType) >= amount;
     }
 
-    public boolean hasHeldBalance(Long amount) {
+    public boolean hasHeldBalance(
+            WalletAccountType accountType,
+            Long amount
+    ) {
         return amount != null
                 && amount > 0
-                && heldBalance >= amount;
+                && getHeldBalance(accountType) >= amount;
     }
 
-    private void requireAvailable(Long amount) {
-        if (availableBalance < amount) {
+    public long getAvailableBalance(
+            WalletAccountType accountType
+    ) {
+        requireAccountType(accountType);
+        return accountType == WalletAccountType.EARNINGS
+                ? earningsAvailableBalance
+                : operatingAvailableBalance;
+    }
+
+    public long getHeldBalance(WalletAccountType accountType) {
+        requireAccountType(accountType);
+        return accountType == WalletAccountType.EARNINGS
+                ? earningsHeldBalance
+                : operatingHeldBalance;
+    }
+
+    private void requireAvailable(
+            WalletAccountType accountType,
+            Long amount
+    ) {
+        if (getAvailableBalance(accountType) < amount) {
             throw new IllegalStateException(
                     "Shipper wallet available balance is insufficient"
             );
         }
     }
 
-    private void requireHeld(Long amount) {
-        if (heldBalance < amount) {
+    private void requireHeld(
+            WalletAccountType accountType,
+            Long amount
+    ) {
+        if (getHeldBalance(accountType) < amount) {
             throw new IllegalStateException(
                     "Shipper wallet held balance is insufficient"
+            );
+        }
+    }
+
+    private static void requireAccountType(
+            WalletAccountType accountType
+    ) {
+        if (accountType == null) {
+            throw new IllegalArgumentException(
+                    "Wallet account type is required"
             );
         }
     }

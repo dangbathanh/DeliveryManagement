@@ -7,15 +7,17 @@ import com.project.order_and_delivery_management.assignment.api.event.OrderMatch
 import com.project.order_and_delivery_management.assignment.api.event.OrderMatchingRetriedEvent;
 import com.project.order_and_delivery_management.core.constant.AuthDomain;
 import com.project.order_and_delivery_management.core.constant.DeliveryAssignmentCancelledBy;
+import com.project.order_and_delivery_management.core.constant.NotificationCategory;
 import com.project.order_and_delivery_management.core.constant.PushNotificationType;
 import com.project.order_and_delivery_management.notification.internal.model.PushNotificationCommand;
-import com.project.order_and_delivery_management.notification.internal.service.FirebasePushNotificationSender;
+import com.project.order_and_delivery_management.notification.internal.service.NotificationDispatchService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
@@ -25,7 +27,8 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class AssignmentNotificationListener {
 
-    private final FirebasePushNotificationSender pushSender;
+    private final NotificationDispatchService
+            notificationDispatcher;
 
     @Async("notificationTaskExecutor")
     @TransactionalEventListener(
@@ -36,15 +39,14 @@ public class AssignmentNotificationListener {
     ) {
         PushNotificationCommand command =
                 new PushNotificationCommand(
+                        NotificationCategory.ORDER,
+                        PushNotificationType
+                                .DELIVERY_OFFER_CREATED,
                         "Có đề xuất giao hàng mới",
                         "Bạn có đề xuất giao đơn "
                                 + event.orderCode()
                                 + ". Hãy phản hồi trước khi hết hạn.",
                         Map.of(
-                                "type",
-                                PushNotificationType
-                                        .DELIVERY_OFFER_CREATED
-                                        .name(),
                                 "orderId",
                                 event.orderId().toString(),
                                 "orderCode",
@@ -56,10 +58,11 @@ public class AssignmentNotificationListener {
                         )
                 );
 
-        pushSender.send(
+        notificationDispatcher.dispatch(
                 AuthDomain.SHIPPER,
                 event.shipperId(),
-                command
+                command,
+                event.occurredAt()
         );
     }
 
@@ -72,12 +75,6 @@ public class AssignmentNotificationListener {
     ) {
         Map<String, String> data = new HashMap<>();
 
-        data.put(
-                "type",
-                PushNotificationType
-                        .DELIVERY_ASSIGNMENT_CREATED
-                        .name()
-        );
         data.put("orderId", event.orderId().toString());
         data.put("orderCode", event.orderCode());
         data.put(
@@ -86,11 +83,17 @@ public class AssignmentNotificationListener {
         );
 
         if (event.offerId() != null) {
-            data.put("offerId", event.offerId().toString());
+            data.put(
+                    "offerId",
+                    event.offerId().toString()
+            );
         }
 
         PushNotificationCommand command =
                 new PushNotificationCommand(
+                        NotificationCategory.ORDER,
+                        PushNotificationType
+                                .DELIVERY_ASSIGNMENT_CREATED,
                         event.offerId() == null
                                 ? "Bạn được phân công đơn giao hàng"
                                 : "Nhận đơn thành công",
@@ -99,10 +102,11 @@ public class AssignmentNotificationListener {
                         data
                 );
 
-        pushSender.send(
+        notificationDispatcher.dispatch(
                 AuthDomain.SHIPPER,
                 event.shipperId(),
-                command
+                command,
+                event.occurredAt()
         );
     }
 
@@ -115,15 +119,14 @@ public class AssignmentNotificationListener {
     ) {
         PushNotificationCommand command =
                 new PushNotificationCommand(
+                        NotificationCategory.ORDER,
+                        PushNotificationType
+                                .ORDER_MATCHING_EXHAUSTED,
                         "Chưa tìm thấy Shipper",
                         "Đơn " + event.orderCode()
                                 + " chưa tìm được Shipper. "
                                 + "Bạn có thể thử tìm lại hoặc hủy đơn.",
                         Map.of(
-                                "type",
-                                PushNotificationType
-                                        .ORDER_MATCHING_EXHAUSTED
-                                        .name(),
                                 "matchingId",
                                 event.matchingId().toString(),
                                 "orderId",
@@ -136,7 +139,8 @@ public class AssignmentNotificationListener {
         sendToCustomers(
                 event.customerId(),
                 event.receiverCustomerId(),
-                command
+                command,
+                event.occurredAt()
         );
     }
 
@@ -149,14 +153,13 @@ public class AssignmentNotificationListener {
     ) {
         PushNotificationCommand command =
                 new PushNotificationCommand(
+                        NotificationCategory.ORDER,
+                        PushNotificationType
+                                .ORDER_MATCHING_RETRIED,
                         "Đang tìm lại Shipper",
                         "Hệ thống đang tìm lại Shipper cho đơn "
                                 + event.orderCode() + ".",
                         Map.of(
-                                "type",
-                                PushNotificationType
-                                        .ORDER_MATCHING_RETRIED
-                                        .name(),
                                 "matchingId",
                                 event.matchingId().toString(),
                                 "orderId",
@@ -169,7 +172,8 @@ public class AssignmentNotificationListener {
         sendToCustomers(
                 event.customerId(),
                 event.receiverCustomerId(),
-                command
+                command,
+                event.occurredAt()
         );
     }
 
@@ -180,48 +184,23 @@ public class AssignmentNotificationListener {
     public void handleAssignmentCancelled(
             DeliveryAssignmentCancelledEvent event
     ) {
-
-        if (event.cancelledBy()
-                == DeliveryAssignmentCancelledBy.ADMIN) {
-            PushNotificationCommand command =
-                    new PushNotificationCommand(
-                            "Phân công đã được thay đổi",
-                            "Admin đã điều phối lại đơn "
-                                    + event.orderCode() + ".",
-                            Map.of(
-                                    "type",
-                                    PushNotificationType
-                                            .DELIVERY_ASSIGNMENT_CANCELLED
-                                            .name(),
-                                    "assignmentId",
-                                    event.assignmentId().toString(),
-                                    "orderId",
-                                    event.orderId().toString(),
-                                    "orderCode",
-                                    event.orderCode()
-                            )
-                    );
-
-            pushSender.send(
-                    AuthDomain.SHIPPER,
-                    event.shipperId(),
-                    command
-            );
-
-            return;
-        }
-
         PushNotificationCommand command =
                 new PushNotificationCommand(
-                        "Shipper đã hủy nhận đơn",
-                        "Shipper đã hủy giao đơn "
+                        NotificationCategory.ORDER,
+                        PushNotificationType
+                                .DELIVERY_ASSIGNMENT_CANCELLED,
+                        event.cancelledBy()
+                                == DeliveryAssignmentCancelledBy.ADMIN
+                                ? "Phân công đã được thay đổi"
+                                : "Shipper đã hủy nhận đơn",
+                        event.cancelledBy()
+                                == DeliveryAssignmentCancelledBy.ADMIN
+                                ? "Admin đã điều phối lại đơn "
+                                + event.orderCode() + "."
+                                : "Shipper đã hủy giao đơn "
                                 + event.orderCode()
                                 + ". Hệ thống đang tìm Shipper khác.",
                         Map.of(
-                                "type",
-                                PushNotificationType
-                                        .DELIVERY_ASSIGNMENT_CANCELLED
-                                        .name(),
                                 "assignmentId",
                                 event.assignmentId().toString(),
                                 "orderId",
@@ -231,17 +210,31 @@ public class AssignmentNotificationListener {
                         )
                 );
 
+        if (event.cancelledBy()
+                == DeliveryAssignmentCancelledBy.ADMIN) {
+            notificationDispatcher.dispatch(
+                    AuthDomain.SHIPPER,
+                    event.shipperId(),
+                    command,
+                    event.occurredAt()
+            );
+
+            return;
+        }
+
         sendToCustomers(
                 event.customerId(),
                 event.receiverCustomerId(),
-                command
+                command,
+                event.occurredAt()
         );
     }
 
     private void sendToCustomers(
             Long customerId,
             Long receiverCustomerId,
-            PushNotificationCommand command
+            PushNotificationCommand command,
+            Instant occurredAt
     ) {
         Set<Long> recipientIds = new LinkedHashSet<>();
 
@@ -254,10 +247,11 @@ public class AssignmentNotificationListener {
         }
 
         for (Long recipientId : recipientIds) {
-            pushSender.send(
+            notificationDispatcher.dispatch(
                     AuthDomain.CUSTOMER,
                     recipientId,
-                    command
+                    command,
+                    occurredAt
             );
         }
     }

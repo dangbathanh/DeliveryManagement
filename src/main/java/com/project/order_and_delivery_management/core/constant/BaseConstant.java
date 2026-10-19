@@ -175,5 +175,82 @@ public class BaseConstant {
     public static final int WALLET_OPERATION_KEY_MAX_LENGTH = 100;
     public static final int WALLET_MAX_PAGE_SIZE = 100;
 
+    public static final long WALLET_TOP_UP_MIN_AMOUNT_VND = 1_000L;
+    public static final long WALLET_TOP_UP_MAX_AMOUNT_VND = 100_000L;
+
+    public static final String WALLET_TOP_UP_OPERATION_KEY_PREFIX =
+            "WALLET_TOP_UP:";
+
+    public static final int ASSIGNMENT_COMMISSION_RATE_PERCENT = 20;
+
+    public static final String COMMISSION_HOLD_OPERATION_KEY_PREFIX =
+            "COMMISSION:HOLD:";
+
+    public static final String COMMISSION_CAPTURE_OPERATION_KEY_PREFIX =
+            "COMMISSION:CAPTURE:";
+
+    public static final String COMMISSION_RELEASE_OPERATION_KEY_PREFIX =
+            "COMMISSION:RELEASE:";
+
+    public static final String SETTLEMENT_CREDIT_OPERATION_KEY_PREFIX =
+            "SETTLEMENT:CREDIT:";
+
+    public static final int SHIPPER_RATING_MIN_SCORE = 1;
+    public static final int SHIPPER_RATING_MAX_SCORE = 5;
+    public static final int SHIPPER_RATING_COMMENT_MAX_LENGTH = 1_000;
+
+    public static final int SHIPPER_RATING_MAX_PAGE_SIZE = 100;
+
+    public static final int PAYOUT_BANK_BIN_MAX_LENGTH = 20;
+    public static final int PAYOUT_ACCOUNT_NUMBER_MAX_LENGTH = 50;
+    public static final int PAYOUT_ACCOUNT_NAME_MAX_LENGTH = 255;
+    public static final int PAYOUT_MASKED_ACCOUNT_NUMBER_MAX_LENGTH = 32;
+    public static final int PAYOUT_ENCRYPTION_KEY_ID_MAX_LENGTH = 50;
+    public static final int PAYOUT_CIPHERTEXT_MAX_LENGTH = 1_024;
+    public static final int PAYOUT_PROVIDER_REFERENCE_MAX_LENGTH = 100;
+    public static final int PAYOUT_PROVIDER_ID_MAX_LENGTH = 100;
+    public static final int WITHDRAWAL_MAX_PAGE_SIZE = 100;
+    public static final int WITHDRAWAL_IDEMPOTENCY_KEY_MAX_LENGTH = 100;
+
+    public static final String WITHDRAWAL_HOLD_OPERATION_KEY_PREFIX =
+            "WITHDRAWAL:HOLD:";
+
+    public static final String WITHDRAWAL_CAPTURE_OPERATION_KEY_PREFIX =
+            "WITHDRAWAL:CAPTURE:";
+
+    public static final String WITHDRAWAL_RELEASE_OPERATION_KEY_PREFIX =
+            "WITHDRAWAL:RELEASE:";
+
+    public static final int NOTIFICATION_TITLE_MAX_LENGTH = 255;
+    public static final int NOTIFICATION_BODY_MAX_LENGTH = 1_000;
+    public static final int NOTIFICATION_RECENT_LIMIT = 10;
+
+    public static final Duration DELIVERY_TRACKING_LOCATION_TTL =
+            Duration.ofSeconds(45);
+
+    public static final Duration DELIVERY_TRACKING_SESSION_TTL =
+            Duration.ofSeconds(30);
+
+    public static final Duration DELIVERY_TRACKING_PUBLISH_INTERVAL =
+            Duration.ofSeconds(5);
+
+    public static final Duration DELIVERY_TRACKING_MAX_CAPTURE_AGE =
+            Duration.ofSeconds(45);
+
+    public static final Duration DELIVERY_TRACKING_MAX_FUTURE_SKEW =
+            Duration.ofSeconds(10);
+
+    public static final double DELIVERY_TRACKING_MIN_PUBLISH_DISTANCE_METERS =
+            20.0;
+
+    public static final int DELIVERY_TRACKING_CAS_MAX_ATTEMPTS = 5;
+
+    public static final String DELIVERY_TRACKING_SESSION_KEY_PREFIX =
+            "delivery:tracking:session:";
+
+    public static final String DELIVERY_TRACKING_LOCATION_KEY_PREFIX =
+            "delivery:tracking:location:";
+
+    public static final int SHIPPER_AVAILABILITY_MAX_PAGE_SIZE = 100;
 
 }

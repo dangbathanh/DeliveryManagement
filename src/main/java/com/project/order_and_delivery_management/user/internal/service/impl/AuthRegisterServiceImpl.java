@@ -3,7 +3,6 @@ package com.project.order_and_delivery_management.user.internal.service.impl;
 import com.project.order_and_delivery_management.core.constant.AuthDomain;
 import com.project.order_and_delivery_management.core.service.RedisService;
 import com.project.order_and_delivery_management.user.api.service.AuthTokenService;
-import lombok.extern.slf4j.Slf4j;
 import com.project.order_and_delivery_management.core.constant.AccountStatus;
 import com.project.order_and_delivery_management.core.constant.RegisterRole;
 import com.project.order_and_delivery_management.core.exception.BusinessException;
@@ -22,6 +21,9 @@ import com.project.order_and_delivery_management.user.internal.mapper.RegisterOt
 import com.project.order_and_delivery_management.user.internal.repository.CustomerRepository;
 import com.project.order_and_delivery_management.user.internal.repository.ShipperRepository;
 import com.project.order_and_delivery_management.user.internal.service.PendingRegisterData;
+import com.project.order_and_delivery_management.user.internal.registration.RegistrationRedisKeyFactory;
+
+import lombok.extern.slf4j.Slf4j;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -31,6 +33,7 @@ import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Set;
+import java.util.Locale;
 
 import static com.project.order_and_delivery_management.core.constant.BaseConstant.*;
 
@@ -48,75 +51,167 @@ public class AuthRegisterServiceImpl implements AuthRegisterService {
     private final RegisterOtpMapper registerOtpMapper;
 
     @Override
-    public RegisterOtpResponse registerCustomer(CustomerRegisterRequest request) {
-        rejectIfCustomerExists(request.email(), request.phoneNumber());
+    public RegisterOtpResponse registerCustomer(
+            CustomerRegisterRequest request
+    ) {
+        String normalizedEmail =
+                normalizeEmail(request.email());
 
-        PendingRegisterData data = newPendingCustomer(request);
-        if (savePendingIfAbsent(data)) {
-            registerOtpEmailService.sendRegisterOtp(data.email(), data.otp());
+        String normalizedPhoneNumber =
+                normalizePhoneNumber(request.phoneNumber());
+
+        String normalizedUsername =
+                normalizeUsername(request.username());
+
+        rejectIfCustomerExists(
+                normalizedEmail,
+                normalizedPhoneNumber
+        );
+
+        PendingRegisterData candidate = newPendingCustomer(
+                normalizedEmail,
+                normalizedPhoneNumber,
+                normalizedUsername,
+                request.password()
+        );
+
+        if (savePendingIfAbsent(
+                AuthDomain.CUSTOMER,
+                candidate
+        )) {
+            registerOtpEmailService.sendRegisterOtp(
+                    candidate.email(),
+                    candidate.otp()
+            );
 
             log.info(
                     "Customer registration session created. email={}",
-                    maskEmail(data.email())
+                    maskEmail(candidate.email())
             );
 
-            return registerOtpMapper.toResponse(data);
+            return registerOtpMapper.toResponse(candidate);
         }
 
-        PendingRegisterData existing = getPending(request.email());
-        validatePendingRegisterRequest(existing, RegisterRole.CUSTOMER, request.phoneNumber(), request.username());
+        PendingRegisterData existing = getPending(
+                AuthDomain.CUSTOMER,
+                normalizedEmail
+        );
+
+        validatePendingRegisterRequest(
+                existing,
+                RegisterRole.CUSTOMER,
+                normalizedPhoneNumber,
+                normalizedUsername
+        );
+
         log.info(
                 "Existing customer registration session returned. email={}",
                 maskEmail(existing.email())
         );
+
         return registerOtpMapper.toResponse(existing);
     }
 
     @Override
-    public RegisterOtpResponse registerShipper(ShipperRegisterRequest request) {
-        rejectIfShipperExists(request.email(), request.phoneNumber());
+    public RegisterOtpResponse registerShipper(
+            ShipperRegisterRequest request
+    ) {
+        String normalizedEmail =
+                normalizeEmail(request.email());
 
-        PendingRegisterData data = newPendingShipper(request);
-        if (savePendingIfAbsent(data)) {
-            registerOtpEmailService.sendRegisterOtp(data.email(), data.otp());
+        String normalizedPhoneNumber =
+                normalizePhoneNumber(request.phoneNumber());
+
+        rejectIfShipperExists(
+                normalizedEmail,
+                normalizedPhoneNumber
+        );
+
+        PendingRegisterData candidate = newPendingShipper(
+                normalizedEmail,
+                normalizedPhoneNumber,
+                request.password()
+        );
+
+        if (savePendingIfAbsent(
+                AuthDomain.SHIPPER,
+                candidate
+        )) {
+            registerOtpEmailService.sendRegisterOtp(
+                    candidate.email(),
+                    candidate.otp()
+            );
 
             log.info(
                     "Shipper registration session created. email={}",
-                    maskEmail(data.email())
+                    maskEmail(candidate.email())
             );
 
-            return registerOtpMapper.toResponse(data);
+            return registerOtpMapper.toResponse(candidate);
         }
 
-        PendingRegisterData existing = getPending(request.email());
-        validatePendingRegisterRequest(existing, RegisterRole.SHIPPER, request.phoneNumber(), null);
+        PendingRegisterData existing = getPending(
+                AuthDomain.SHIPPER,
+                normalizedEmail
+        );
+
+        validatePendingRegisterRequest(
+                existing,
+                RegisterRole.SHIPPER,
+                normalizedPhoneNumber,
+                null
+        );
+
         log.info(
                 "Existing shipper registration session returned. email={}",
                 maskEmail(existing.email())
         );
+
         return registerOtpMapper.toResponse(existing);
     }
 
     @Override
     @Transactional
-    public AuthTokenResponse verifyOtp(VerifyOtpRequest request) {
-        PendingRegisterData data = getPending(request.email());
+    public AuthTokenResponse verifyOtp(
+            AuthDomain accountType,
+            VerifyOtpRequest request
+    ) {
+        String normalizedEmail =
+                normalizeEmail(request.email());
+
+        PendingRegisterData data = getPending(
+                accountType,
+                normalizedEmail
+        );
+
         Instant now = Instant.now();
 
         if (now.isAfter(data.registrationExpiredAt())) {
-            redisService.delete(redisKey(data.email()));
-            throw new BusinessException("error.register.session.expired");
+            redisService.delete(
+                    RegistrationRedisKeyFactory.pending(
+                            accountType,
+                            data.email()
+                    )
+            );
+
+            throw new BusinessException(
+                    "error.register.session.expired"
+            );
         }
 
         if (now.isAfter(data.otpExpiredAt())) {
             throw new BusinessException("error.otp.expired");
         }
+
         if (data.attemptCount() >= REGISTER_MAX_ATTEMPT) {
             throw new BusinessException("error.otp.blocked");
         }
+
         if (!data.otp().equals(request.otp())) {
-            PendingRegisterData updated = data.withWrongAttempt();
-            updatePending(updated);
+            PendingRegisterData updated =
+                    data.withWrongAttempt();
+
+            updatePending(accountType, updated);
 
             log.warn(
                     "OTP verification rejected. role={}, email={}, attemptCount={}",
@@ -128,28 +223,53 @@ public class AuthRegisterServiceImpl implements AuthRegisterService {
             throw new BusinessException("error.otp.invalid");
         }
 
-        return switch (data.role()) {
+        return switch (accountType) {
             case CUSTOMER -> verifyCustomer(data);
             case SHIPPER -> verifyShipper(data);
+            case ADMIN -> throw new IllegalArgumentException(
+                    "Admin registration is not supported"
+            );
         };
     }
 
     @Override
-    public RegisterOtpResponse resendOtp(ResendOtpRequest request) {
-        PendingRegisterData data = getPending(request.email());
+    public RegisterOtpResponse resendOtp(
+            AuthDomain accountType,
+            ResendOtpRequest request
+    ) {
+        String normalizedEmail =
+                normalizeEmail(request.email());
+
+        PendingRegisterData data = getPending(
+                accountType,
+                normalizedEmail
+        );
+
         Instant now = Instant.now();
 
         if (now.isAfter(data.registrationExpiredAt())) {
-            redisService.delete(redisKey(data.email()));
-            throw new BusinessException("error.register.session.expired");
+            redisService.delete(
+                    RegistrationRedisKeyFactory.pending(
+                            accountType,
+                            data.email()
+                    )
+            );
+
+            throw new BusinessException(
+                    "error.register.session.expired"
+            );
         }
 
         if (now.isBefore(data.resendAvailableAt())) {
-            throw new BusinessException("error.otp.resend.not.available");
+            throw new BusinessException(
+                    "error.otp.resend.not.available"
+            );
         }
 
         if (data.resendCount() >= REGISTER_MAX_RESEND) {
-            throw new BusinessException("error.otp.resend.exceeded");
+            throw new BusinessException(
+                    "error.otp.resend.exceeded"
+            );
         }
 
         PendingRegisterData updated = data.withNewOtp(
@@ -158,14 +278,20 @@ public class AuthRegisterServiceImpl implements AuthRegisterService {
                 now.plus(REGISTER_RESEND_COOLDOWN)
         );
 
-        updatePending(updated);
-        registerOtpEmailService.sendRegisterOtp(updated.email(), updated.otp());
+        updatePending(accountType, updated);
+
+        registerOtpEmailService.sendRegisterOtp(
+                updated.email(),
+                updated.otp()
+        );
+
         log.info(
                 "Registration OTP resent. role={}, email={}, resendCount={}",
                 updated.role(),
                 maskEmail(updated.email()),
                 updated.resendCount()
         );
+
         return registerOtpMapper.toResponse(updated);
     }
 
@@ -198,11 +324,12 @@ public class AuthRegisterServiceImpl implements AuthRegisterService {
                         AccountStatus.ACTIVE.name()
                 );
 
-        /*
-         * Chỉ xóa pending registration sau khi đã lưu account
-         * và tạo refresh session thành công.
-         */
-        redisService.delete(redisKey(data.email()));
+        redisService.delete(
+                RegistrationRedisKeyFactory.pending(
+                        AuthDomain.CUSTOMER,
+                        data.email()
+                )
+        );
 
         log.info(
                 "Customer registration completed. customerId={}, accountStatus={}",
@@ -238,7 +365,12 @@ public class AuthRegisterServiceImpl implements AuthRegisterService {
                         shipper.getAccountStatus().name()
                 );
 
-        redisService.delete(redisKey(data.email()));
+        redisService.delete(
+                RegistrationRedisKeyFactory.pending(
+                        AuthDomain.SHIPPER,
+                        data.email()
+                )
+        );
 
         log.info(
                 "Shipper registration completed. shipperId={}, accountStatus={}",
@@ -249,13 +381,19 @@ public class AuthRegisterServiceImpl implements AuthRegisterService {
         return tokenResponse;
     }
 
-    private PendingRegisterData newPendingCustomer(CustomerRegisterRequest request) {
+    private PendingRegisterData newPendingCustomer(
+            String normalizedEmail,
+            String normalizedPhoneNumber,
+            String normalizedUsername,
+            String rawPassword
+    ) {
         Instant now = Instant.now();
+
         return new PendingRegisterData(
-                request.email(),
-                request.phoneNumber(),
-                request.username(),
-                passwordEncoder.encode(request.password()),
+                normalizedEmail,
+                normalizedPhoneNumber,
+                normalizedUsername,
+                passwordEncoder.encode(rawPassword),
                 RegisterRole.CUSTOMER,
                 generateOtp(),
                 0,
@@ -266,13 +404,18 @@ public class AuthRegisterServiceImpl implements AuthRegisterService {
         );
     }
 
-    private PendingRegisterData newPendingShipper(ShipperRegisterRequest request) {
+    private PendingRegisterData newPendingShipper(
+            String normalizedEmail,
+            String normalizedPhoneNumber,
+            String rawPassword
+    ) {
         Instant now = Instant.now();
+
         return new PendingRegisterData(
-                request.email(),
-                request.phoneNumber(),
+                normalizedEmail,
+                normalizedPhoneNumber,
                 null,
-                passwordEncoder.encode(request.password()),
+                passwordEncoder.encode(rawPassword),
                 RegisterRole.SHIPPER,
                 generateOtp(),
                 0,
@@ -283,30 +426,79 @@ public class AuthRegisterServiceImpl implements AuthRegisterService {
         );
     }
 
-    private boolean savePendingIfAbsent(PendingRegisterData data) {
+    private boolean savePendingIfAbsent(
+            AuthDomain accountType,
+            PendingRegisterData data
+    ) {
         return redisService.setIfAbsent(
-                redisKey(data.email()),
+                RegistrationRedisKeyFactory.pending(
+                        accountType,
+                        data.email()
+                ),
                 data,
                 REGISTER_SESSION_TTL
         );
     }
 
-    private void updatePending(PendingRegisterData data) {
+    private void updatePending(
+            AuthDomain accountType,
+            PendingRegisterData data
+    ) {
         Duration ttl = Duration.between(
                 Instant.now(),
                 data.registrationExpiredAt()
         );
+
         if (ttl.isNegative() || ttl.isZero()) {
-            redisService.delete(redisKey(data.email()));
-            throw new BusinessException("error.register.session.expired");
+            redisService.delete(
+                    RegistrationRedisKeyFactory.pending(
+                            accountType,
+                            data.email()
+                    )
+            );
+
+            throw new BusinessException(
+                    "error.register.session.expired"
+            );
         }
-        redisService.set(redisKey(data.email()), data, ttl);
+
+        redisService.set(
+                RegistrationRedisKeyFactory.pending(
+                        accountType,
+                        data.email()
+                ),
+                data,
+                ttl
+        );
     }
 
-    private PendingRegisterData getPending(String email) {
-        return redisService
-                .get(redisKey(email), PendingRegisterData.class)
-                .orElseThrow(() -> new BusinessException("error.otp.expired"));
+    private PendingRegisterData getPending(
+            AuthDomain accountType,
+            String normalizedEmail
+    ) {
+        RegisterRole expectedRole =
+                registrationRole(accountType);
+
+        PendingRegisterData data = redisService.get(
+                        RegistrationRedisKeyFactory.pending(
+                                accountType,
+                                normalizedEmail
+                        ),
+                        PendingRegisterData.class
+                )
+                .orElseThrow(
+                        () -> new BusinessException(
+                                "error.otp.expired"
+                        )
+                );
+
+        if (data.role() != expectedRole) {
+            throw new IllegalStateException(
+                    "Registration account type does not match pending state"
+            );
+        }
+
+        return data;
     }
 
     private void rejectIfCustomerExists(String email, String phoneNumber) {
@@ -346,12 +538,29 @@ public class AuthRegisterServiceImpl implements AuthRegisterService {
         }
     }
 
-    private String redisKey(String email) {
-        return REGISTER_KEY_PREFIX + email;
+    private RegisterRole registrationRole(
+            AuthDomain accountType
+    ) {
+        if (accountType == null) {
+            throw new IllegalArgumentException(
+                    "Registration account type must not be null"
+            );
+        }
+
+        return switch (accountType) {
+            case CUSTOMER -> RegisterRole.CUSTOMER;
+            case SHIPPER -> RegisterRole.SHIPPER;
+            case ADMIN -> throw new IllegalArgumentException(
+                    "Admin registration is not supported"
+            );
+        };
     }
 
     private String generateOtp() {
-        return String.format("%06d", new SecureRandom().nextInt(1_000_000));
+        return String.format(
+                "%06d",
+                new SecureRandom().nextInt(1_000_000)
+        );
     }
 
     private void validatePendingRegisterRequest(
@@ -361,15 +570,38 @@ public class AuthRegisterServiceImpl implements AuthRegisterService {
             String username
     ) {
         if (existing.role() != expectedRole) {
-            throw new BusinessException("error.otp.pending.role.mismatch");
+            throw new BusinessException(
+                    "error.otp.pending.role.mismatch"
+            );
         }
+
         if (!existing.phoneNumber().equals(phoneNumber)) {
-            throw new BusinessException("error.otp.pending.request.mismatch");
+            throw new BusinessException(
+                    "error.otp.pending.request.mismatch"
+            );
         }
-        if (expectedRole == RegisterRole.CUSTOMER && !existing.username().equals(username)) {
-            throw new BusinessException("error.otp.pending.request.mismatch");
+
+        if (expectedRole == RegisterRole.CUSTOMER
+                && !existing.username().equals(username)) {
+            throw new BusinessException(
+                    "error.otp.pending.request.mismatch"
+            );
         }
     }
+
+    private String normalizeEmail(String email) {
+        return email.strip()
+                .toLowerCase(Locale.ROOT);
+    }
+
+    private String normalizePhoneNumber(String phoneNumber) {
+        return phoneNumber.strip();
+    }
+
+    private String normalizeUsername(String username) {
+        return username.strip();
+    }
+
 
     private String maskEmail(String email) {
         if (email == null || email.isBlank()) {

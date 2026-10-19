@@ -234,6 +234,17 @@ public class OrderAssignmentServiceImpl
                     "ASSIGNED Order was not marked as picked up"
             );
         }
+
+        eventPublisher.publishEvent(
+                new OrderPickedUpEvent(
+                        order.getId(),
+                        order.getOrderCode(),
+                        order.getCustomerId(),
+                        order.getReceiverCustomerId(),
+                        pickedUpAt
+                )
+        );
+
     }
 
     @Override
@@ -285,7 +296,7 @@ public class OrderAssignmentServiceImpl
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public void markDelivered(
+    public AssignmentOrderStateSnapshot markDelivered(
             Long orderId,
             Instant deliveredAt
     ) {
@@ -300,7 +311,8 @@ public class OrderAssignmentServiceImpl
         Order order = findOrderForUpdate(orderId);
 
         if (order.getStatus() == OrderStatus.DELIVERED) {
-            return;
+            return orderMapper
+                    .toAssignmentOrderStateSnapshot(order);
         }
 
         if (order.getStatus() != OrderStatus.IN_DELIVERY) {
@@ -325,6 +337,8 @@ public class OrderAssignmentServiceImpl
                         deliveredAt
                 )
         );
+
+        return orderMapper.toAssignmentOrderStateSnapshot(order);
     }
 
     @Override

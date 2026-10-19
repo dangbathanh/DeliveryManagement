@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet
+            id="20260920-001-create-assignment-commissions"
+            author="thanh">
+
+        <createTable tableName="assignment_commissions">
+            <column name="id" type="bigint" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+
+            <column name="assignment_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="order_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="shipper_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="status" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="commission_base_amount" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="commission_rate_percent" type="int">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="commission_amount" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="currency" type="varchar(3)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="held_at" type="timestamp(6)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="captured_at" type="timestamp(6)"/>
+            <column name="released_at" type="timestamp(6)"/>
+
+            <column
+                    name="created_at"
+                    type="timestamp"
+                    defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+
+            <column
+                    name="created_by"
+                    type="varchar(255)"
+                    defaultValue="SYSTEM">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="updated_at" type="timestamp"/>
+            <column name="updated_by" type="varchar(255)"/>
+
+            <column
+                    name="is_deleted"
+                    type="boolean"
+                    defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addUniqueConstraint
+                tableName="assignment_commissions"
+                columnNames="assignment_id"
+                constraintName="uk_assignment_commissions_assignment"/>
+
+        <addForeignKeyConstraint
+                baseTableName="assignment_commissions"
+                baseColumnNames="assignment_id"
+                referencedTableName="delivery_assignments"
+                referencedColumnNames="id"
+                constraintName="fk_assignment_commissions_assignment"/>
+
+        <addForeignKeyConstraint
+                baseTableName="assignment_commissions"
+                baseColumnNames="order_id"
+                referencedTableName="orders"
+                referencedColumnNames="id"
+                constraintName="fk_assignment_commissions_order"/>
+
+        <addForeignKeyConstraint
+                baseTableName="assignment_commissions"
+                baseColumnNames="shipper_id"
+                referencedTableName="shippers"
+                referencedColumnNames="id"
+                constraintName="fk_assignment_commissions_shipper"/>
+
+        <rollback>
+            <dropTable tableName="assignment_commissions"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

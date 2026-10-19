@@ -1,0 +1,219 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet
+            id="20260924-001-create-customer-refund-foundation"
+            author="thanh">
+
+        <createTable tableName="customer_refund_accounts">
+            <column name="id" type="bigint" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+
+            <column name="customer_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="bank_bin" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column
+                    name="account_number_ciphertext"
+                    type="varchar(1024)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column
+                    name="account_number_key_id"
+                    type="varchar(50)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column
+                    name="masked_account_number"
+                    type="varchar(32)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column
+                    name="provider_account_name"
+                    type="varchar(255)"/>
+
+            <column
+                    name="active"
+                    type="boolean"
+                    defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+
+            <column
+                    name="created_at"
+                    type="timestamp(6)"
+                    defaultValueComputed="CURRENT_TIMESTAMP(6)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column
+                    name="created_by"
+                    type="varchar(255)"
+                    defaultValue="SYSTEM">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="updated_at" type="timestamp(6)"/>
+            <column name="updated_by" type="varchar(255)"/>
+
+            <column
+                    name="is_deleted"
+                    type="boolean"
+                    defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addUniqueConstraint
+                tableName="customer_refund_accounts"
+                columnNames="customer_id"
+                constraintName="uk_customer_refund_accounts_customer"/>
+
+        <addForeignKeyConstraint
+                baseTableName="customer_refund_accounts"
+                baseColumnNames="customer_id"
+                referencedTableName="customers"
+                referencedColumnNames="id"
+                constraintName="fk_customer_refund_accounts_customer"/>
+
+        <createTable tableName="payment_refunds">
+            <column name="id" type="bigint" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+
+            <column name="payment_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="order_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="recipient_customer_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="amount" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="currency" type="varchar(3)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="status" type="varchar(30)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="requested_at" type="timestamp(6)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="processing_at" type="timestamp(6)"/>
+            <column name="completed_at" type="timestamp(6)"/>
+            <column name="manual_review_at" type="timestamp(6)"/>
+
+            <column
+                    name="manual_review_reason"
+                    type="varchar(255)"/>
+
+            <column
+                    name="created_at"
+                    type="timestamp(6)"
+                    defaultValueComputed="CURRENT_TIMESTAMP(6)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column
+                    name="created_by"
+                    type="varchar(255)"
+                    defaultValue="SYSTEM">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="updated_at" type="timestamp(6)"/>
+            <column name="updated_by" type="varchar(255)"/>
+
+            <column
+                    name="is_deleted"
+                    type="boolean"
+                    defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addUniqueConstraint
+                tableName="payment_refunds"
+                columnNames="payment_id"
+                constraintName="uk_payment_refunds_payment"/>
+
+        <addUniqueConstraint
+                tableName="payment_refunds"
+                columnNames="order_id"
+                constraintName="uk_payment_refunds_order"/>
+
+        <addForeignKeyConstraint
+                baseTableName="payment_refunds"
+                baseColumnNames="payment_id"
+                referencedTableName="payments"
+                referencedColumnNames="id"
+                constraintName="fk_payment_refunds_payment"/>
+
+        <addForeignKeyConstraint
+                baseTableName="payment_refunds"
+                baseColumnNames="order_id"
+                referencedTableName="orders"
+                referencedColumnNames="id"
+                constraintName="fk_payment_refunds_order"/>
+
+        <addForeignKeyConstraint
+                baseTableName="payment_refunds"
+                baseColumnNames="recipient_customer_id"
+                referencedTableName="customers"
+                referencedColumnNames="id"
+                constraintName="fk_payment_refunds_recipient_customer"/>
+
+        <sql>
+            ALTER TABLE payment_refunds
+            ADD CONSTRAINT ck_payment_refunds_positive_amount
+            CHECK (amount > 0)
+        </sql>
+
+        <sql>
+            ALTER TABLE payment_refunds
+            ADD CONSTRAINT ck_payment_refunds_currency
+            CHECK (currency = 'VND')
+        </sql>
+
+        <sql>
+            ALTER TABLE payment_refunds
+            ADD CONSTRAINT ck_payment_refunds_status
+            CHECK (
+            status IN (
+            'PENDING',
+            'PROCESSING',
+            'SUCCEEDED',
+            'MANUAL_REVIEW'
+            )
+            )
+        </sql>
+
+        <rollback>
+            <dropTable tableName="payment_refunds"/>
+            <dropTable tableName="customer_refund_accounts"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

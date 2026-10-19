@@ -1,6 +1,7 @@
 package com.project.order_and_delivery_management.assignment.internal.service;
 
 import com.project.order_and_delivery_management.assignment.api.dto.request.FailDeliveryRequest;
+import com.project.order_and_delivery_management.assignment.api.event.DeliveryAssignmentUpdatedEvent;
 import com.project.order_and_delivery_management.assignment.internal.entity.DeliveryAssignment;
 import com.project.order_and_delivery_management.assignment.internal.mapper.DeliveryAssignmentMapper;
 import com.project.order_and_delivery_management.assignment.internal.model.*;
@@ -13,7 +14,9 @@ import com.project.order_and_delivery_management.core.constant.*;
 import com.project.order_and_delivery_management.core.exception.BusinessException;
 import com.project.order_and_delivery_management.order.api.dto.response.AssignmentOrderStateSnapshot;
 import com.project.order_and_delivery_management.order.api.service.OrderAssignmentService;
+import com.project.order_and_delivery_management.settlement.api.service.AssignmentSettlementService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,6 +36,8 @@ public class ShipperReturnTransactionalService {
     private final CodReturnService codReturnService;
     private final DeliveryProofService proofService;
     private final DeliveryAssignmentMapper assignmentMapper;
+    private final AssignmentSettlementService settlementService;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public ShipperReturnResult failDelivery(
@@ -93,6 +98,17 @@ public class ShipperReturnTransactionalService {
                 images));
 
         assignmentRepository.flush();
+
+        eventPublisher.publishEvent(
+                new DeliveryAssignmentUpdatedEvent(
+                        assignmentId,
+                        orderId,
+                        shipperId,
+                        DeliveryAssignmentUpdateType.RETURN_STARTED,
+                        startedAt
+                )
+        );
+
         return result(returningOrder, assignment, cashFlow, true);
     }
 
@@ -142,6 +158,26 @@ public class ShipperReturnTransactionalService {
                 images));
 
         assignmentRepository.flush();
+
+        settlementService.settle(
+                assignmentMapper.toSettlementCommand(
+                        assignment,
+                        returnedOrder,
+                        OrderOutcomeType.RETURN,
+                        completedAt
+                )
+        );
+
+        eventPublisher.publishEvent(
+                new DeliveryAssignmentUpdatedEvent(
+                        assignmentId,
+                        orderId,
+                        shipperId,
+                        DeliveryAssignmentUpdateType.RETURN_COMPLETED,
+                        completedAt
+                )
+        );
+
         return result(returnedOrder, assignment, collected, true);
     }
 

@@ -1,6 +1,7 @@
 package com.project.order_and_delivery_management.wallet.internal.entity;
 
 import com.project.order_and_delivery_management.core.constant.BaseConstant;
+import com.project.order_and_delivery_management.core.constant.WalletAccountType;
 import com.project.order_and_delivery_management.core.constant.WalletEntryType;
 import com.project.order_and_delivery_management.core.constant.WalletReferenceType;
 import com.project.order_and_delivery_management.core.entity.BaseEntity;
@@ -24,6 +25,10 @@ public class ShipperWalletEntry extends BaseEntity {
 
     @Column(name = "wallet_id", nullable = false)
     private Long walletId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "account_type", nullable = false, length = 20)
+    private WalletAccountType accountType;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
@@ -62,6 +67,7 @@ public class ShipperWalletEntry extends BaseEntity {
 
     public static ShipperWalletEntry create(
             Long walletId,
+            WalletAccountType accountType,
             WalletEntryType type,
             Long amount,
             String currency,
@@ -73,6 +79,11 @@ public class ShipperWalletEntry extends BaseEntity {
             Instant occurredAt
     ) {
         requireId(walletId, "Wallet ID");
+        if (accountType == null) {
+            throw new IllegalArgumentException(
+                    "Wallet account type is required"
+            );
+        }
         requireAmount(amount);
         requireCurrency(currency);
         requireBalances(availableBalanceAfter, heldBalanceAfter);
@@ -99,6 +110,7 @@ public class ShipperWalletEntry extends BaseEntity {
 
         ShipperWalletEntry entry = new ShipperWalletEntry();
         entry.walletId = walletId;
+        entry.accountType = accountType;
         entry.type = type;
         entry.amount = amount;
         entry.currency = currency;
@@ -114,6 +126,7 @@ public class ShipperWalletEntry extends BaseEntity {
     }
 
     public boolean matches(
+            WalletAccountType accountType,
             WalletEntryType type,
             Long amount,
             String currency,
@@ -121,7 +134,8 @@ public class ShipperWalletEntry extends BaseEntity {
             Long referenceId,
             Instant occurredAt
     ) {
-        return this.type == type
+        return this.accountType == accountType
+                && this.type == type
                 && Objects.equals(this.amount, amount)
                 && Objects.equals(this.currency, currency)
                 && this.referenceType == referenceType

@@ -36,7 +36,10 @@ public interface OrderAssignmentService {
 
     void startDelivery(Long orderId, Instant deliveryStartedAt);
 
-    void markDelivered(Long orderId, Instant deliveredAt);
+    AssignmentOrderStateSnapshot markDelivered(
+            Long orderId,
+            Instant deliveredAt
+    );
 
     AssignmentOrderStateSnapshot startReturn(
             Long orderId,

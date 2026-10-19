@@ -7,8 +7,10 @@ import com.project.order_and_delivery_management.cod.api.dto.response.CodAdvance
 import com.project.order_and_delivery_management.cod.api.dto.response.CodCollectionSnapshot;
 import com.project.order_and_delivery_management.cod.api.dto.response.CodReturnSnapshot;
 import com.project.order_and_delivery_management.core.constant.CodReceivableStatus;
+import com.project.order_and_delivery_management.core.constant.OrderOutcomeType;
 import com.project.order_and_delivery_management.order.api.dto.response.AssignedOrderSnapshot;
 import com.project.order_and_delivery_management.order.api.dto.response.AssignmentOrderStateSnapshot;
+import com.project.order_and_delivery_management.settlement.api.dto.request.SettleAssignmentCommand;
 import com.project.order_and_delivery_management.user.api.dto.response.ShipperPublicSummary;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
@@ -180,6 +182,33 @@ public interface DeliveryAssignmentMapper {
     AdminOrderAssignmentResponse toAdminOrderAssignmentResponse(
             DeliveryAssignment assignment,
             ShipperPublicSummary shipper
+    );
+
+    @Mapping(
+            target = "assignmentId",
+            source = "assignment.id"
+    )
+    @Mapping(
+            target = "orderId",
+            source = "order.orderId"
+    )
+    @Mapping(
+            target = "shipperId",
+            source = "assignment.shipperId"
+    )
+    @Mapping(target = "outcome", source = "outcome")
+    @Mapping(target = "settledAt", source = "settledAt")
+    SettleAssignmentCommand toSettlementCommand(
+            DeliveryAssignment assignment,
+            AssignmentOrderStateSnapshot order,
+            OrderOutcomeType outcome,
+            Instant settledAt
+    );
+
+    @Mapping(target = "assignmentId", source = "id")
+    @Mapping(target = "completedAt", source = "endedAt")
+    CompletedAssignmentSnapshot toCompletedAssignmentSnapshot(
+            DeliveryAssignment assignment
     );
 
 }

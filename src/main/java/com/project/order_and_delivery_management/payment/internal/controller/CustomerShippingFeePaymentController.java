@@ -48,7 +48,9 @@ public class CustomerShippingFeePaymentController {
     }
 
     @GetMapping("/{orderId}/shipping-fee/payment")
-    @Operation(summary = "Xem trạng thái thanh toán phí giao hàng")
+    @Operation(
+            summary = "Xem trạng thái thanh toán và hoàn phí giao"
+    )
     public ResponseEntity<ApiResponse<ShippingFeePaymentResponse>>
     getPayment(
             @AuthenticationPrincipal JwtClaims principal,

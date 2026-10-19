@@ -15,9 +15,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import com.project.order_and_delivery_management.notification.internal.service.impl.NotificationDeviceServiceImpl;
 
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 
 @Slf4j
 @Service
@@ -128,7 +126,7 @@ public class FirebasePushNotificationSender {
                                         .setBody(command.body())
                                         .build()
                         )
-                        .putAllData(command.data())
+                        .putAllData(toFirebaseData(command))
                         .addAllFids(installationIds)
                         .build();
 
@@ -164,6 +162,18 @@ public class FirebasePushNotificationSender {
                 response.getFailureCount(),
                 invalidInstallationIds
         );
+    }
+
+    private Map<String, String> toFirebaseData(
+            PushNotificationCommand command
+    ) {
+        Map<String, String> data =
+                new HashMap<>(command.data());
+
+        data.put("category", command.category().name());
+        data.put("type", command.type().name());
+
+        return data;
     }
 
     private record BatchResult(

@@ -2,7 +2,7 @@ package com.project.order_and_delivery_management.user.internal.service.impl;
 
 import com.project.order_and_delivery_management.user.api.dto.response.ShipperPublicSummary;
 import com.project.order_and_delivery_management.user.api.service.ShipperPublicQueryService;
-import com.project.order_and_delivery_management.user.internal.repository.ShipperPublicSummaryProjection;
+import com.project.order_and_delivery_management.user.internal.mapper.ShipperPublicSummaryMapper;
 import com.project.order_and_delivery_management.user.internal.repository.ShipperRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -20,6 +20,7 @@ public class ShipperPublicQueryServiceImpl
         implements ShipperPublicQueryService {
 
     private final ShipperRepository shipperRepository;
+    private final ShipperPublicSummaryMapper shipperPublicSummaryMapper;
 
     @Override
     public Map<Long, ShipperPublicSummary> getPublicSummaries(
@@ -34,24 +35,11 @@ public class ShipperPublicQueryServiceImpl
         return shipperRepository
                 .findPublicSummariesByIdIn(shipperIds)
                 .stream()
-                .map(this::toSummary)
+                .map(shipperPublicSummaryMapper::toSummary)
                 .collect(Collectors.toUnmodifiableMap(
                         ShipperPublicSummary::shipperId,
                         Function.identity()
                 ));
-    }
-
-    private ShipperPublicSummary toSummary(
-            ShipperPublicSummaryProjection projection
-    ) {
-        return new ShipperPublicSummary(
-                projection.getShipperId(),
-                projection.getFullName(),
-                projection.getVehicleType(),
-                projection.getLicensePlate(),
-                projection.getPhoneNumber(),
-                projection.getRating()
-        );
     }
 
     private void validateShipperIds(Set<Long> shipperIds) {

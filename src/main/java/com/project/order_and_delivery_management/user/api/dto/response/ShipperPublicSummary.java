@@ -8,6 +8,7 @@ public record ShipperPublicSummary(
         String vehicleType,
         String licensePlate,
         String phoneNumber,
-        BigDecimal rating
+        BigDecimal rating,
+        Integer ratingCount
 ) {
 }

@@ -1,5 +1,6 @@
 package com.project.order_and_delivery_management.assignment.internal.service;
 
+import com.project.order_and_delivery_management.assignment.api.event.DeliveryAssignmentUpdatedEvent;
 import com.project.order_and_delivery_management.assignment.internal.entity.DeliveryAssignment;
 import com.project.order_and_delivery_management.assignment.internal.mapper.DeliveryAssignmentMapper;
 import com.project.order_and_delivery_management.assignment.internal.model.*;
@@ -10,14 +11,12 @@ import com.project.order_and_delivery_management.cod.api.dto.response.CodAdvance
 import com.project.order_and_delivery_management.cod.api.dto.response.CodCollectionSnapshot;
 import com.project.order_and_delivery_management.cod.api.service.CodAdvanceService;
 import com.project.order_and_delivery_management.cod.api.service.CodCollectionService;
-import com.project.order_and_delivery_management.core.constant.DeliveryAssignmentStatus;
-import com.project.order_and_delivery_management.core.constant.DeliveryProofType;
-import com.project.order_and_delivery_management.core.constant.ErrorCode;
-import com.project.order_and_delivery_management.core.constant.OrderStatus;
+import com.project.order_and_delivery_management.core.constant.*;
 import com.project.order_and_delivery_management.core.exception.BusinessException;
 import com.project.order_and_delivery_management.order.api.dto.response.AssignmentOrderStateSnapshot;
 import com.project.order_and_delivery_management.order.api.service.OrderAssignmentService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,6 +36,7 @@ public class ShipperPickupTransactionalService {
     private final CodCollectionService codCollectionService;
     private final AssignmentDeliveryStateService stateService;
     private final DeliveryAssignmentMapper assignmentMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public ShipperPickupResult confirm(
@@ -117,6 +117,16 @@ public class ShipperPickupTransactionalService {
 
         orderService.markPickedUp(orderId, pickedUpAt);
         assignmentRepository.flush();
+
+        eventPublisher.publishEvent(
+                new DeliveryAssignmentUpdatedEvent(
+                        assignmentId,
+                        orderId,
+                        shipperId,
+                        DeliveryAssignmentUpdateType.PICKED_UP,
+                        pickedUpAt
+                )
+        );
 
         return new ShipperPickupResult(
                 assignmentMapper.toPickupResponse(

@@ -1,7 +1,5 @@
 package com.project.order_and_delivery_management.user.internal.repository;
 
-import java.math.BigDecimal;
-
 public interface ShipperPublicSummaryProjection {
 
     Long getShipperId();
@@ -14,5 +12,7 @@ public interface ShipperPublicSummaryProjection {
 
     String getPhoneNumber();
 
-    BigDecimal getRating();
+    Long getRatingScoreTotal();
+
+    Integer getRatingCount();
 }

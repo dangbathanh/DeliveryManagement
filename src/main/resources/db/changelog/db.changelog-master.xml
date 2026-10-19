@@ -40,5 +40,18 @@
     <include file="/db/changelog/change_logs/20260911_01_add_manual_assignment.xml"/>
     <include file="/db/changelog/change_logs/20260911_02_add_shipper_assignment_history_index.xml"/>
     <include file="/db/changelog/change_logs/20260916_01_create_shipper_wallets.xml"/>
+    <include file="/db/changelog/change_logs/20260918_01_create_wallet_top_ups.xml"/>
+    <include file="/db/changelog/change_logs/20260920_01_create_assignment_commissions.xml"/>
+    <include file="/db/changelog/change_logs/20260921_01_create_assignment_settlements.xml"/>
+    <include file="/db/changelog/change_logs/20260921_02_create_shipper_ratings.xml"/>
+    <include file="/db/changelog/change_logs/20260921_03_add_shipper_rating_history_index.xml"/>
+    <include file="/db/changelog/change_logs/20260922_01_split_shipper_wallet_accounts.xml"/>
+    <include file="/db/changelog/change_logs/20260922_02_create_payout_accounts_and_withdrawals.xml"/>
+    <include file="/db/changelog/change_logs/20260922_03_create_recipient_notifications.xml"/>
+    <include file="/db/changelog/change_logs/20260924_01_create_customer_refund_foundation.xml"/>
+    <include file="/db/changelog/change_logs/20260924_02_create_refund_disbursements.xml"/>
+    <include file="/db/changelog/change_logs/20260925_01_create_shipper_availability_sessions.xml"/>
+    <include file="/db/changelog/change_logs/20260928_01_add_admin_dashboard_indexes.xml"/>
+    <include file="/db/changelog/change_logs/20260928_02_add_admin_detailed_statistics_indexes.xml"/>
 
 </databaseChangeLog>

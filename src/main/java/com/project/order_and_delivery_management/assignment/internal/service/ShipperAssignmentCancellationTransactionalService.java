@@ -6,6 +6,8 @@ import com.project.order_and_delivery_management.assignment.internal.entity.Deli
 import com.project.order_and_delivery_management.assignment.internal.entity.OrderMatching;
 import com.project.order_and_delivery_management.assignment.internal.repository.DeliveryAssignmentRepository;
 import com.project.order_and_delivery_management.assignment.internal.repository.OrderMatchingRepository;
+import com.project.order_and_delivery_management.commission.api.dto.request.SettleAssignmentCommissionCommand;
+import com.project.order_and_delivery_management.commission.api.service.AssignmentCommissionService;
 import com.project.order_and_delivery_management.core.constant.DeliveryAssignmentCancelledBy;
 import com.project.order_and_delivery_management.core.constant.DeliveryAssignmentStatus;
 import com.project.order_and_delivery_management.core.constant.ErrorCode;
@@ -35,6 +37,7 @@ public class ShipperAssignmentCancellationTransactionalService {
     private final DeliveryAssignmentRepository assignmentRepository;
     private final AssignmentMatchingProperties properties;
     private final ApplicationEventPublisher eventPublisher;
+    private final AssignmentCommissionService commissionService;
 
     @Transactional
     public DeliveryAssignment cancel(
@@ -144,6 +147,15 @@ public class ShipperAssignmentCancellationTransactionalService {
                     "Assigned Matching was not reopened"
             );
         }
+
+        commissionService.release(
+                new SettleAssignmentCommissionCommand(
+                        assignment.getId(),
+                        assignment.getOrderId(),
+                        assignment.getShipperId(),
+                        cancelledAt
+                )
+        );
 
         eventPublisher.publishEvent(
                 new DeliveryAssignmentCancelledEvent(

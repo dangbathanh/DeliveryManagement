@@ -1,17 +1,20 @@
 package com.project.order_and_delivery_management.assignment.internal.service;
 
 import com.project.order_and_delivery_management.assignment.api.dto.response.ShipperDeliveryStartResponse;
+import com.project.order_and_delivery_management.assignment.api.event.DeliveryAssignmentUpdatedEvent;
 import com.project.order_and_delivery_management.assignment.internal.entity.DeliveryAssignment;
 import com.project.order_and_delivery_management.assignment.internal.mapper.DeliveryAssignmentMapper;
 import com.project.order_and_delivery_management.assignment.internal.model.LockedAssignmentDelivery;
 import com.project.order_and_delivery_management.assignment.internal.repository.DeliveryAssignmentRepository;
 import com.project.order_and_delivery_management.core.constant.DeliveryAssignmentStatus;
+import com.project.order_and_delivery_management.core.constant.DeliveryAssignmentUpdateType;
 import com.project.order_and_delivery_management.core.constant.ErrorCode;
 import com.project.order_and_delivery_management.core.constant.OrderStatus;
 import com.project.order_and_delivery_management.core.exception.BusinessException;
 import com.project.order_and_delivery_management.order.api.dto.response.AssignmentOrderStateSnapshot;
 import com.project.order_and_delivery_management.order.api.service.OrderAssignmentService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,6 +30,7 @@ public class ShipperDeliveryStartTransactionalService {
     private final DeliveryAssignmentRepository assignmentRepository;
     private final AssignmentDeliveryStateService stateService;
     private final DeliveryAssignmentMapper assignmentMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public ShipperDeliveryStartResponse start(
@@ -79,6 +83,16 @@ public class ShipperDeliveryStartTransactionalService {
 
         orderService.startDelivery(orderId, startedAt);
         assignmentRepository.flush();
+
+        eventPublisher.publishEvent(
+                new DeliveryAssignmentUpdatedEvent(
+                        assignmentId,
+                        orderId,
+                        shipperId,
+                        DeliveryAssignmentUpdateType.DELIVERY_STARTED,
+                        startedAt
+                )
+        );
 
         return assignmentMapper.toDeliveryStartResponse(
                 assignmentId,

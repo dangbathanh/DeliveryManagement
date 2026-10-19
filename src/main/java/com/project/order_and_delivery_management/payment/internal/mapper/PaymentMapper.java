@@ -4,8 +4,10 @@ import com.project.order_and_delivery_management.order.api.dto.response.OnlinePa
 import com.project.order_and_delivery_management.payment.api.dto.response.PaymentAttemptResponse;
 import com.project.order_and_delivery_management.payment.api.dto.response.PaymentAttemptSummaryResponse;
 import com.project.order_and_delivery_management.payment.api.dto.response.ShippingFeePaymentResponse;
+import com.project.order_and_delivery_management.payment.api.dto.response.ShippingFeeRefundSummaryResponse;
 import com.project.order_and_delivery_management.payment.internal.entity.Payment;
 import com.project.order_and_delivery_management.payment.internal.entity.PaymentAttempt;
+import com.project.order_and_delivery_management.payment.internal.entity.Refund;
 import com.project.order_and_delivery_management.payment.internal.model.PaymentAttemptReservation;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
@@ -53,10 +55,12 @@ public interface PaymentMapper {
     @Mapping(target = "paymentDueAt", source = "order.paymentDueAt")
     @Mapping(target = "paidAt", source = "payment.paidAt")
     @Mapping(target = "latestAttempt", source = "attempt")
+    @Mapping(target = "refund", source = "refund")
     ShippingFeePaymentResponse toShippingFeePaymentResponse(
             OnlinePaymentOrderSnapshot order,
             Payment payment,
-            PaymentAttempt attempt
+            PaymentAttempt attempt,
+            Refund refund
     );
 
     @Mapping(target = "orderId", source = "orderId")
@@ -71,6 +75,7 @@ public interface PaymentMapper {
     @Mapping(target = "paymentDueAt", source = "paymentDueAt")
     @Mapping(target = "paidAt", ignore = true)
     @Mapping(target = "latestAttempt", ignore = true)
+    @Mapping(target = "refund", ignore = true)
     ShippingFeePaymentResponse toUnpaidShippingFeePaymentResponse(
             OnlinePaymentOrderSnapshot order
     );
@@ -82,4 +87,12 @@ public interface PaymentMapper {
     PaymentAttemptResponse toPaymentAttemptResponse(
             PaymentAttemptReservation reservation
     );
+
+    @Mapping(target = "refundId", source = "id")
+    ShippingFeeRefundSummaryResponse
+    toShippingFeeRefundSummaryResponse(
+            Refund refund
+    );
+
+
 }

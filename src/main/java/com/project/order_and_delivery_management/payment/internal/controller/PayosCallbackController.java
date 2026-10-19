@@ -3,7 +3,7 @@ package com.project.order_and_delivery_management.payment.internal.controller;
 import com.project.order_and_delivery_management.core.model.ApiResponse;
 import com.project.order_and_delivery_management.core.util.ResponseUtils;
 import com.project.order_and_delivery_management.payment.api.dto.response.PayosRedirectResponse;
-import com.project.order_and_delivery_management.payment.internal.service.PayosWebhookService;
+import com.project.order_and_delivery_management.payment.internal.service.payos.WebhookService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import com.project.order_and_delivery_management.payment.internal.dto.request.PayosWebhookRequest;
@@ -25,7 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 )
 public class PayosCallbackController {
 
-    private final PayosWebhookService webhookService;
+    private final WebhookService webhookService;
 
     @GetMapping("/return")
     @Operation(summary = "Nhận browser return từ payOS")

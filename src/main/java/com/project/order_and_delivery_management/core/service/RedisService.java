@@ -5,7 +5,6 @@ import com.project.order_and_delivery_management.core.exception.BusinessExceptio
 import com.project.order_and_delivery_management.core.model.RedisCompareAndDeleteResult;
 import com.project.order_and_delivery_management.core.model.RedisGeoSearchResult;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.geo.Distance;
 import org.springframework.data.geo.GeoResults;
 import org.springframework.data.geo.Point;
@@ -13,8 +12,7 @@ import org.springframework.data.redis.connection.RedisGeoCommands;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.domain.geo.GeoReference;
 import org.springframework.stereotype.Service;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.annotation.Qualifier;
 
 import java.time.Duration;
 import java.util.*;
@@ -22,63 +20,306 @@ import java.util.*;
 import com.project.order_and_delivery_management.core.model.RedisCompareAndSetResult;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 
-@Slf4j
 @Service
 @RequiredArgsConstructor
 public class RedisService {
 
-    private static final DefaultRedisScript<Long> COMPARE_AND_SET_SCRIPT =
-            new DefaultRedisScript<>(
-                    """
-                    local current = redis.call('GET', KEYS[1])
-    
-                    if not current then
-                        return 0
-                    end
-    
-                    if current ~= ARGV[1] then
-                        return -1
-                    end
-    
-                    redis.call(
-                        'SET',
-                        KEYS[1],
-                        ARGV[2],
-                        'PX',
-                        ARGV[3]
-                    )
-    
-                    return 1
-                    """,
-                    Long.class
-            );
+    private final StringRedisTemplate redisTemplate;
+    private final RedisJsonCodec redisJsonCodec;
 
-    private static final DefaultRedisScript<Long>
-            COMPARE_AND_DELETE_SCRIPT =
-            new DefaultRedisScript<>(
-                    """
-                    local current = redis.call(
-                        'GET',
-                        KEYS[1]
-                    )
-    
-                    if not current then
-                        return 0
-                    end
-    
-                    if current ~= ARGV[1] then
-                        return -1
-                    end
-    
-                    redis.call(
-                        'DEL',
-                        KEYS[1]
-                    )
-    
-                    return 1
-                    """,
-                    Long.class
+    @Qualifier("compareAndSetRedisScript")
+    private final DefaultRedisScript<Long> compareAndSetScript;
+
+    @Qualifier("compareAndSetKeepTtlRedisScript")
+    private final DefaultRedisScript<Long> compareAndSetKeepTtlScript;
+
+    @Qualifier("compareAndDeleteRedisScript")
+    private final DefaultRedisScript<Long> compareAndDeleteScript;
+
+    public <T> void set(String key, T value, Duration ttl) {
+        validateRedisKey(key);
+        validateTtl(ttl);
+
+        redisTemplate.opsForValue().set(
+                key,
+                redisJsonCodec.serialize(value),
+                ttl
+        );
+    }
+
+    public <T> boolean setIfAbsent(
+            String key,
+            T value,
+            Duration ttl
+    ) {
+        validateRedisKey(key);
+        validateTtl(ttl);
+
+        Boolean saved = redisTemplate.opsForValue()
+                .setIfAbsent(
+                        key,
+                        redisJsonCodec.serialize(value),
+                        ttl
+                );
+
+        return Boolean.TRUE.equals(saved);
+    }
+
+    public <T> Optional<T> get(String key, Class<T> type) {
+        validateRedisKey(key);
+        validateTargetType(type);
+
+        String jsonValue =
+                redisTemplate.opsForValue().get(key);
+
+        if (jsonValue == null) {
+            return Optional.empty();
+        }
+
+        return Optional.of(
+                redisJsonCodec.deserialize(jsonValue, type)
+        );
+    }
+
+    public <T> Map<String, T> getAll(
+            Collection<String> keys,
+            Class<T> type
+    ) {
+        validateRedisKeys(keys);
+        validateTargetType(type);
+
+        if (keys.isEmpty()) {
+            return Map.of();
+        }
+
+        List<String> orderedKeys = List.copyOf(keys);
+
+        List<String> jsonValues =
+                redisTemplate.opsForValue()
+                        .multiGet(orderedKeys);
+
+        if (jsonValues == null
+                || jsonValues.size() != orderedKeys.size()) {
+            throw new IllegalStateException(
+                    "Redis MGET returned an invalid result"
             );
+        }
+
+        Map<String, T> values = new LinkedHashMap<>();
+
+        for (int index = 0;
+             index < orderedKeys.size();
+             index++) {
+            String jsonValue = jsonValues.get(index);
+
+            if (jsonValue == null) {
+                continue;
+            }
+
+            values.put(
+                    orderedKeys.get(index),
+                    redisJsonCodec.deserialize(
+                            jsonValue,
+                            type
+                    )
+            );
+        }
+
+        return Map.copyOf(values);
+    }
+
+    public <T> RedisCompareAndSetResult compareAndSet(
+            String key,
+            T expectedValue,
+            T newValue,
+            Duration ttl
+    ) {
+        validateRedisKey(key);
+        validateTtl(ttl);
+
+        Long result = redisTemplate.execute(
+                compareAndSetScript,
+                List.of(key),
+                redisJsonCodec.serialize(expectedValue),
+                redisJsonCodec.serialize(newValue),
+                String.valueOf(ttl.toMillis())
+        );
+
+        return toCompareAndSetResult(
+                result,
+                "compareAndSet"
+        );
+    }
+
+    public <T> RedisCompareAndSetResult compareAndSetKeepTtl(
+            String key,
+            T expectedValue,
+            T newValue
+    ) {
+        validateRedisKey(key);
+
+        Long result = redisTemplate.execute(
+                compareAndSetKeepTtlScript,
+                List.of(key),
+                redisJsonCodec.serialize(expectedValue),
+                redisJsonCodec.serialize(newValue)
+        );
+
+        return toCompareAndSetResult(
+                result,
+                "compareAndSetKeepTtl"
+        );
+    }
+
+    public <T> RedisCompareAndDeleteResult compareAndDelete(
+            String key,
+            T expectedValue
+    ) {
+        validateRedisKey(key);
+
+        Long result = redisTemplate.execute(
+                compareAndDeleteScript,
+                List.of(key),
+                redisJsonCodec.serialize(expectedValue)
+        );
+
+        int resultCode = requireScriptResult(
+                result,
+                "compareAndDelete"
+        );
+
+        return switch (resultCode) {
+            case 1 -> RedisCompareAndDeleteResult.DELETED;
+            case 0 -> RedisCompareAndDeleteResult.NOT_FOUND;
+            case -1 -> RedisCompareAndDeleteResult.MISMATCH;
+            default -> throw unexpectedScriptResult(
+                    "compareAndDelete",
+                    resultCode
+            );
+        };
+    }
+
+    public boolean delete(String key) {
+        validateRedisKey(key);
+
+        return Boolean.TRUE.equals(
+                redisTemplate.delete(key)
+        );
+    }
+
+    public long deleteAll(Collection<String> keys) {
+        validateRedisKeys(keys);
+
+        if (keys.isEmpty()) {
+            return 0;
+        }
+
+        Long deleted = redisTemplate.delete(keys);
+
+        return deleted == null ? 0 : deleted;
+    }
+
+    public boolean exists(String key) {
+        validateRedisKey(key);
+
+        return Boolean.TRUE.equals(
+                redisTemplate.hasKey(key)
+        );
+    }
+
+    private RedisCompareAndSetResult toCompareAndSetResult(
+            Long result,
+            String operation
+    ) {
+        int resultCode =
+                requireScriptResult(result, operation);
+
+        return switch (resultCode) {
+            case 1 -> RedisCompareAndSetResult.UPDATED;
+            case 0 -> RedisCompareAndSetResult.NOT_FOUND;
+            case -1 -> RedisCompareAndSetResult.MISMATCH;
+            default -> throw unexpectedScriptResult(
+                    operation,
+                    resultCode
+            );
+        };
+    }
+
+    private int requireScriptResult(
+            Long result,
+            String operation
+    ) {
+        if (result == null) {
+            throw new IllegalStateException(
+                    "Redis script returned null operation="
+                            + operation
+            );
+        }
+
+        return result.intValue();
+    }
+
+    private IllegalStateException unexpectedScriptResult(
+            String operation,
+            int result
+    ) {
+        return new IllegalStateException(
+                "Unexpected Redis script result operation="
+                        + operation
+                        + " result="
+                        + result
+        );
+    }
+
+    private void validateRedisKey(String key) {
+        if (key == null || key.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Redis key must not be blank"
+            );
+        }
+    }
+
+    private void validateRedisKeys(Collection<String> keys) {
+        if (keys == null) {
+            throw new IllegalArgumentException(
+                    "Redis keys must not be null"
+            );
+        }
+
+        if (keys.stream().anyMatch(
+                key -> key == null || key.isBlank()
+        )) {
+            throw new IllegalArgumentException(
+                    "Redis keys must not contain blank values"
+            );
+        }
+    }
+
+    private void validateTargetType(Class<?> type) {
+        if (type == null) {
+            throw new IllegalArgumentException(
+                    "Redis target type must not be null"
+            );
+        }
+    }
+
+    private void validateTtl(Duration ttl) {
+        if (ttl == null || ttl.isZero() || ttl.isNegative()) {
+            throw new IllegalArgumentException(
+                    "Redis TTL must be greater than zero"
+            );
+        }
+    }
+
+
+
+
+
+
+
+
+
+
 
     private static final DefaultRedisScript<Long> ADD_TO_SET_SCRIPT =
             new DefaultRedisScript<>(
@@ -118,138 +359,11 @@ public class RedisService {
                     Long.class
             );
 
-    private final StringRedisTemplate redisTemplate;
-    private final ObjectMapper objectMapper;
 
-    public <T> void set(String key, T value, Duration ttl) {
-        redisTemplate.opsForValue().set(key, serialize(value), ttl);
-    }
 
-    public <T> boolean setIfAbsent(String key, T value, Duration ttl) {
-        Boolean saved = redisTemplate.opsForValue()
-                .setIfAbsent(key, serialize(value), ttl);
 
-        return Boolean.TRUE.equals(saved);
-    }
 
-    public <T> Optional<T> get(String key, Class<T> type) {
-        String jsonValue = redisTemplate.opsForValue().get(key);
 
-        if (jsonValue == null) {
-            return Optional.empty();
-        }
-
-        return Optional.of(
-                deserialize(key, jsonValue, type)
-        );
-    }
-
-    public <T> Map<String, T> getAll(
-            Collection<String> keys,
-            Class<T> type
-    ) {
-        validateRedisKeys(keys);
-
-        if (type == null) {
-            throw new IllegalArgumentException(
-                    "Redis target type must not be null"
-            );
-        }
-
-        if (keys.isEmpty()) {
-            return Map.of();
-        }
-
-        List<String> orderedKeys = List.copyOf(keys);
-
-        List<String> jsonValues =
-                redisTemplate.opsForValue().multiGet(orderedKeys);
-
-        if (jsonValues == null
-                || jsonValues.size() != orderedKeys.size()) {
-            throw new BusinessException(ErrorCode.SYSTEM_ERROR);
-        }
-
-        Map<String, T> values = new LinkedHashMap<>();
-
-        for (int index = 0; index < orderedKeys.size(); index++) {
-            String jsonValue = jsonValues.get(index);
-
-            if (jsonValue == null) {
-                continue;
-            }
-
-            String key = orderedKeys.get(index);
-
-            values.put(
-                    key,
-                    deserialize(key, jsonValue, type)
-            );
-        }
-
-        return Map.copyOf(values);
-    }
-
-    public <T> RedisCompareAndSetResult compareAndSet(
-            String key,
-            T expectedValue,
-            T newValue,
-            Duration ttl
-    ) {
-        validateTtl(ttl);
-
-        Long result = redisTemplate.execute(
-                COMPARE_AND_SET_SCRIPT,
-                List.of(key),
-                serialize(expectedValue),
-                serialize(newValue),
-                String.valueOf(ttl.toMillis())
-        );
-
-        if (result == null) {
-            throw new BusinessException(ErrorCode.SYSTEM_ERROR);
-        }
-
-        return switch (result.intValue()) {
-            case 1 -> RedisCompareAndSetResult.UPDATED;
-            case 0 -> RedisCompareAndSetResult.NOT_FOUND;
-            case -1 -> RedisCompareAndSetResult.MISMATCH;
-            default -> throw new BusinessException(ErrorCode.SYSTEM_ERROR);
-        };
-    }
-
-    public <T> RedisCompareAndDeleteResult compareAndDelete(
-            String key,
-            T expectedValue
-    ) {
-        Long result = redisTemplate.execute(
-                COMPARE_AND_DELETE_SCRIPT,
-                List.of(key),
-                serialize(expectedValue)
-        );
-
-        if (result == null) {
-            throw new BusinessException(
-                    ErrorCode.SYSTEM_ERROR
-            );
-        }
-
-        return switch (result.intValue()) {
-            case 1 ->
-                    RedisCompareAndDeleteResult.DELETED;
-
-            case 0 ->
-                    RedisCompareAndDeleteResult.NOT_FOUND;
-
-            case -1 ->
-                    RedisCompareAndDeleteResult.MISMATCH;
-
-            default ->
-                    throw new BusinessException(
-                            ErrorCode.SYSTEM_ERROR
-                    );
-        };
-    }
 
     public boolean addToSet(
             String key,
@@ -299,44 +413,9 @@ public class RedisService {
         return result == 1L;
     }
 
-    public long deleteAll(Collection<String> keys) {
-        if (keys == null || keys.isEmpty()) {
-            return 0;
-        }
 
-        Long deleted = redisTemplate.delete(keys);
 
-        return deleted == null ? 0 : deleted;
-    }
 
-    private void validateTtl(Duration ttl) {
-        if (ttl == null || ttl.isZero() || ttl.isNegative()) {
-            throw new IllegalArgumentException(
-                    "Redis TTL must be greater than zero"
-            );
-        }
-    }
-
-    public boolean delete(String key) {
-        return Boolean.TRUE.equals(redisTemplate.delete(key));
-    }
-
-    public boolean exists(String key) {
-        return Boolean.TRUE.equals(redisTemplate.hasKey(key));
-    }
-
-    private String serialize(Object value) {
-        try {
-            return objectMapper.writeValueAsString(value);
-        } catch (JacksonException exception) {
-            log.error(
-                    "Failed to serialize Redis value. valueType={}",
-                    value == null ? null : value.getClass().getName(),
-                    exception
-            );
-            throw new BusinessException(ErrorCode.SYSTEM_ERROR);
-        }
-    }
 
     public void addGeoLocation(
             String key,
@@ -501,38 +580,7 @@ public class RedisService {
         }
     }
 
-    private void validateRedisKeys(Collection<String> keys) {
-        if (keys == null) {
-            throw new IllegalArgumentException(
-                    "Redis keys must not be null"
-            );
-        }
 
-        if (keys.stream().anyMatch(
-                key -> key == null || key.isBlank()
-        )) {
-            throw new IllegalArgumentException(
-                    "Redis keys must not contain blank values"
-            );
-        }
-    }
 
-    private <T> T deserialize(
-            String key,
-            String jsonValue,
-            Class<T> type
-    ) {
-        try {
-            return objectMapper.readValue(jsonValue, type);
-        } catch (JacksonException exception) {
-            log.error(
-                    "Failed to deserialize Redis value. key={}, targetType={}",
-                    key,
-                    type.getName(),
-                    exception
-            );
-            throw new BusinessException(ErrorCode.SYSTEM_ERROR);
-        }
-    }
 
 }

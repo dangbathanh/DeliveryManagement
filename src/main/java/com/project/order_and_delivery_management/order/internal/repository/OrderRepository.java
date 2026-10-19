@@ -20,6 +20,35 @@ public interface OrderRepository
         extends JpaRepository<Order, Long>,
         JpaSpecificationExecutor<Order> {
 
+    @Query("""
+            SELECT
+                order.status AS status,
+                COUNT(order.id) AS total
+            FROM Order order
+            GROUP BY order.status
+            """)
+    List<OrderStatusCountProjection> countOperationalOrdersByStatus();
+
+    long countByCreatedAtGreaterThanEqualAndCreatedAtLessThan(
+            Instant from,
+            Instant to
+    );
+
+    long countByDeliveredAtGreaterThanEqualAndDeliveredAtLessThan(
+            Instant from,
+            Instant to
+    );
+
+    long countByReturnedAtGreaterThanEqualAndReturnedAtLessThan(
+            Instant from,
+            Instant to
+    );
+
+    long countByCancelledAtGreaterThanEqualAndCancelledAtLessThan(
+            Instant from,
+            Instant to
+    );
+
     Optional<Order> findByIdAndCustomerId(
             Long orderId,
             Long customerId

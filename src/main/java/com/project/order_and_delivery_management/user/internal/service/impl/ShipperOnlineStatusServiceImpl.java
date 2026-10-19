@@ -1,23 +1,24 @@
 package com.project.order_and_delivery_management.user.internal.service.impl;
 
-import com.project.order_and_delivery_management.core.constant.AccountStatus;
-import com.project.order_and_delivery_management.core.constant.AuthDomain;
-import com.project.order_and_delivery_management.core.constant.ErrorCode;
+import com.project.order_and_delivery_management.core.constant.*;
 import com.project.order_and_delivery_management.core.exception.BusinessException;
 import com.project.order_and_delivery_management.user.api.dto.request.UpdateShipperOnlineStatusRequest;
 import com.project.order_and_delivery_management.user.api.dto.response.ShipperOnlineStatusResponse;
 import com.project.order_and_delivery_management.user.api.service.ShipperOnlineStatusService;
 import com.project.order_and_delivery_management.user.internal.entity.Shipper;
 import com.project.order_and_delivery_management.user.internal.repository.ShipperRepository;
+import com.project.order_and_delivery_management.user.internal.service.ShipperAvailabilitySessionService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.project.order_and_delivery_management.core.constant.ShipperOnlineStatus;
 import com.project.order_and_delivery_management.user.api.event.ShipperOnlineStatusChangedEvent;
 import org.springframework.context.ApplicationEventPublisher;
+
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 @Slf4j
 @Service
@@ -26,6 +27,7 @@ public class ShipperOnlineStatusServiceImpl implements ShipperOnlineStatusServic
 
     private final ShipperRepository shipperRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final ShipperAvailabilitySessionService availabilitySessionService;
 
     @Override
     @Transactional(readOnly = true)
@@ -56,49 +58,59 @@ public class ShipperOnlineStatusServiceImpl implements ShipperOnlineStatusServic
                         ErrorCode.SHIPPER_NOT_FOUND
                 ));
 
-        ShipperOnlineStatus previousOnlineStatus =
+        ShipperOnlineStatus previousStatus =
                 shipper.getOnlineStatus();
 
-        if (!shipper.changeOnlineStatus(
-                request.onlineStatus()
-        )) {
+        if (!shipper.changeOnlineStatus(request.onlineStatus())) {
             throw onlineStatusNotAllowed(
                     shipper.getAccountStatus()
             );
         }
 
-        shipperRepository.saveAndFlush(shipper);
+        ShipperOnlineStatus currentStatus =
+                shipper.getOnlineStatus();
 
-        publishOnlineStatusChangedIfNeeded(
-                shipper.getId(),
-                previousOnlineStatus,
-                shipper.getOnlineStatus()
-        );
-
-        log.info(
-                "Shipper online status updated. shipperId={}, onlineStatus={}",
-                shipperId,
-                shipper.getOnlineStatus()
-        );
-
-        return toResponse(shipper);
-    }
-
-    private void publishOnlineStatusChangedIfNeeded(
-            Long shipperId,
-            ShipperOnlineStatus previousStatus,
-            ShipperOnlineStatus currentStatus
-    ) {
+        /*
+         * Idempotent no-op:
+         * - Không save/flush.
+         * - Không ghi session.
+         * - Không publish event.
+         * - Không log như transition.
+         */
         if (previousStatus == currentStatus) {
-            return;
+            return toResponse(shipper);
         }
+
+        Instant occurredAt =
+                Instant.now().truncatedTo(ChronoUnit.MICROS);
+
+        availabilitySessionService.recordTransition(
+                shipper.getId(),
+                previousStatus,
+                currentStatus,
+                occurredAt,
+                currentStatus == ShipperOnlineStatus.OFFLINE
+                        ? ShipperAvailabilitySessionEndReason.SHIPPER_REQUEST
+                        : null
+        );
+
+        shipperRepository.saveAndFlush(shipper);
 
         eventPublisher.publishEvent(
                 new ShipperOnlineStatusChangedEvent(
-                        shipperId,
+                        shipper.getId(),
                         currentStatus
                 )
         );
+
+        log.info(
+                "Shipper online status changed shipperId={} previousStatus={} currentStatus={}",
+                shipper.getId(),
+                previousStatus,
+                currentStatus
+        );
+
+        return toResponse(shipper);
     }
 
     private void validateDomain(AuthDomain domain) {

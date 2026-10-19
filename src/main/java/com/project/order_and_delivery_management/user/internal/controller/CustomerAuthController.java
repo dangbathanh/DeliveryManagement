@@ -64,7 +64,12 @@ public class CustomerAuthController {
             )
     })
     public ResponseEntity<ApiResponse<AuthTokenResponse>> verifyOtp(@Valid @RequestBody VerifyOtpRequest request) {
-        return ResponseUtils.success(authRegisterService.verifyOtp(request));
+        return ResponseUtils.success(
+                authRegisterService.verifyOtp(
+                        AuthDomain.CUSTOMER,
+                        request
+                )
+        );
     }
 
     @PostMapping("/resend-otp")
@@ -83,7 +88,12 @@ public class CustomerAuthController {
             )
     })
     public ResponseEntity<ApiResponse<RegisterOtpResponse>> resendOtp(@Valid @RequestBody ResendOtpRequest request) {
-        return ResponseUtils.success(authRegisterService.resendOtp(request));
+        return ResponseUtils.success(
+                authRegisterService.resendOtp(
+                        AuthDomain.CUSTOMER,
+                        request
+                )
+        );
     }
 
     @PostMapping("/login")

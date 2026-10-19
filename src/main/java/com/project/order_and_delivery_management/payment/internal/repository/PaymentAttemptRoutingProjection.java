@@ -6,5 +6,7 @@ public interface PaymentAttemptRoutingProjection {
 
     Long getPaymentId();
 
+    Long getWalletTopUpId();
+
     Long getAttemptId();
 }

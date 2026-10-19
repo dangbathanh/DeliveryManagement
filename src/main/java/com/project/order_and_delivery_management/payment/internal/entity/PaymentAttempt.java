@@ -34,8 +34,11 @@ import java.time.Instant;
 @SQLRestriction("is_deleted = false")
 public class PaymentAttempt extends BaseEntity {
 
-    @Column(name = "payment_id", nullable = false)
+    @Column(name = "payment_id")
     Long paymentId;
+
+    @Column(name = "wallet_top_up_id")
+    Long walletTopUpId;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)

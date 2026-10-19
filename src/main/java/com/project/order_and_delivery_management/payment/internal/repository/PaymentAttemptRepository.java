@@ -51,12 +51,13 @@ ORDER BY attempt.id ASC
 
     @Query("""
     SELECT
-    payment.orderId AS orderId,
-    payment.id AS paymentId,
-    attempt.id AS attemptId
+        payment.orderId AS orderId,
+        payment.id AS paymentId,
+        attempt.walletTopUpId AS walletTopUpId,
+        attempt.id AS attemptId
     FROM PaymentAttempt attempt
-    JOIN Payment payment
-    ON payment.id = attempt.paymentId
+    LEFT JOIN Payment payment
+        ON payment.id = attempt.paymentId
     WHERE attempt.id = :attemptId
     """)
     Optional<PaymentAttemptRoutingProjection> findRoutingByAttemptId(
@@ -91,5 +92,9 @@ ORDER BY attempt.id ASC
 
     Optional<PaymentAttempt>
     findFirstByPaymentIdOrderByIdDesc(Long paymentId);
+
+    Optional<PaymentAttempt>
+    findFirstByWalletTopUpIdOrderByIdDesc(Long walletTopUpId);
+
 
 }

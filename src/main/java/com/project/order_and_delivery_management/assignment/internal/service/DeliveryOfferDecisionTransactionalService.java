@@ -9,6 +9,8 @@ import com.project.order_and_delivery_management.assignment.internal.model.Deliv
 import com.project.order_and_delivery_management.assignment.internal.repository.DeliveryAssignmentRepository;
 import com.project.order_and_delivery_management.assignment.internal.repository.DeliveryOfferRepository;
 import com.project.order_and_delivery_management.assignment.internal.repository.OrderMatchingRepository;
+import com.project.order_and_delivery_management.commission.api.dto.request.HoldAssignmentCommissionCommand;
+import com.project.order_and_delivery_management.commission.api.service.AssignmentCommissionService;
 import com.project.order_and_delivery_management.core.constant.DeliveryAssignmentStatus;
 import com.project.order_and_delivery_management.core.constant.DeliveryOfferStatus;
 import com.project.order_and_delivery_management.core.constant.ErrorCode;
@@ -41,6 +43,7 @@ public class DeliveryOfferDecisionTransactionalService {
     private final DeliveryOfferRepository offerRepository;
     private final DeliveryAssignmentRepository assignmentRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final AssignmentCommissionService commissionService;
 
     @Transactional
     public DeliveryOfferDecisionResult accept(
@@ -157,6 +160,17 @@ public class DeliveryOfferDecisionTransactionalService {
 
         assignment =
                 assignmentRepository.saveAndFlush(assignment);
+
+        commissionService.hold(
+                new HoldAssignmentCommissionCommand(
+                        assignment.getId(),
+                        assignment.getOrderId(),
+                        assignment.getShipperId(),
+                        order.grossShippingFee(),
+                        order.currency(),
+                        assignment.getAssignedAt()
+                )
+        );
 
         eventPublisher.publishEvent(
                 new DeliveryAssignmentCreatedEvent(

@@ -13,6 +13,7 @@ public record ShippingFeePaymentResponse(
         String currency,
         Instant paymentDueAt,
         Instant paidAt,
-        PaymentAttemptSummaryResponse latestAttempt
+        PaymentAttemptSummaryResponse latestAttempt,
+        ShippingFeeRefundSummaryResponse refund
 ) {
 }

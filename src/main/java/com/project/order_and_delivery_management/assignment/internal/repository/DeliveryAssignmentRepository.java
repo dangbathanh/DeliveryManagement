@@ -22,6 +22,109 @@ public interface DeliveryAssignmentRepository
         extends JpaRepository<DeliveryAssignment, Long>,
         JpaSpecificationExecutor<DeliveryAssignment> {
 
+    @Query("""
+            SELECT
+                assignment.status AS status,
+                COUNT(assignment.id) AS total
+            FROM DeliveryAssignment assignment
+            GROUP BY assignment.status
+            """)
+    List<DeliveryAssignmentStatusCountProjection>
+    countOperationalAssignmentsByStatus();
+
+    long countByAssignedAtGreaterThanEqualAndAssignedAtLessThan(
+            Instant from,
+            Instant to
+    );
+
+    long countByStatusAndEndedAtGreaterThanEqualAndEndedAtLessThan(
+            DeliveryAssignmentStatus status,
+            Instant from,
+            Instant to
+    );
+
+    @Query("""
+            SELECT COUNT(DISTINCT assignment.shipperId)
+            FROM DeliveryAssignment assignment
+            WHERE assignment.assignedAt >= :from
+              AND assignment.assignedAt < :to
+            """)
+    long countDistinctAssignedShippers(
+            @Param("from") Instant from,
+            @Param("to") Instant to
+    );
+
+    @Query("""
+            SELECT COUNT(DISTINCT assignment.shipperId)
+            FROM DeliveryAssignment assignment
+            WHERE assignment.status = :status
+              AND assignment.endedAt >= :from
+              AND assignment.endedAt < :to
+            """)
+    long countDistinctCompletedShippers(
+            @Param("status") DeliveryAssignmentStatus status,
+            @Param("from") Instant from,
+            @Param("to") Instant to
+    );
+
+    @Query(value = """
+            SELECT AVG(
+                TIMESTAMPDIFF(
+                    MICROSECOND,
+                    assigned_at,
+                    picked_up_at
+                )
+            ) / 1000000.0
+            FROM delivery_assignments
+            WHERE is_deleted = false
+              AND picked_up_at >= :from
+              AND picked_up_at < :to
+            """, nativeQuery = true)
+    Double averagePickupWaitSeconds(
+            @Param("from") Instant from,
+            @Param("to") Instant to
+    );
+
+    @Query(value = """
+            SELECT AVG(
+                TIMESTAMPDIFF(
+                    MICROSECOND,
+                    delivery_started_at,
+                    ended_at
+                )
+            ) / 1000000.0
+            FROM delivery_assignments
+            WHERE is_deleted = false
+              AND status = 'COMPLETED'
+              AND return_started_at IS NULL
+              AND ended_at >= :from
+              AND ended_at < :to
+            """, nativeQuery = true)
+    Double averageDeliverySeconds(
+            @Param("from") Instant from,
+            @Param("to") Instant to
+    );
+
+    @Query(value = """
+            SELECT AVG(
+                TIMESTAMPDIFF(
+                    MICROSECOND,
+                    return_started_at,
+                    ended_at
+                )
+            ) / 1000000.0
+            FROM delivery_assignments
+            WHERE is_deleted = false
+              AND status = 'COMPLETED'
+              AND return_started_at IS NOT NULL
+              AND ended_at >= :from
+              AND ended_at < :to
+            """, nativeQuery = true)
+    Double averageReturnSeconds(
+            @Param("from") Instant from,
+            @Param("to") Instant to
+    );
+
     boolean existsByOrderIdAndStatus(
             Long orderId,
             DeliveryAssignmentStatus status

@@ -9,11 +9,11 @@ import com.project.order_and_delivery_management.payment.internal.dto.request.Pa
 import com.project.order_and_delivery_management.payment.internal.dto.request.PayosCreatePaymentRequest;
 import com.project.order_and_delivery_management.payment.internal.dto.response.PayosApiResponse;
 import com.project.order_and_delivery_management.payment.internal.dto.response.PayosCreatePaymentData;
-import com.project.order_and_delivery_management.payment.internal.model.PaymentAttemptReservation;
 import com.project.order_and_delivery_management.payment.internal.model.PaymentCheckoutResult;
 import com.project.order_and_delivery_management.payment.internal.model.PayosPaymentQueryResult;
-import com.project.order_and_delivery_management.payment.internal.service.PayosPaymentResponseProcessor;
-import com.project.order_and_delivery_management.payment.internal.service.PayosSignatureService;
+import com.project.order_and_delivery_management.payment.internal.model.PayosPaymentReservation;
+import com.project.order_and_delivery_management.payment.internal.service.payos.ResponseProcessor;
+import com.project.order_and_delivery_management.payment.internal.service.payos.SignatureService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.ParameterizedTypeReference;
@@ -44,11 +44,11 @@ public class PayosPaymentClient {
     private final RestClient restClient;
 
     private final PayosPaymentProperties properties;
-    private final PayosSignatureService signatureService;
-    private final PayosPaymentResponseProcessor responseProcessor;
+    private final SignatureService signatureService;
+    private final ResponseProcessor responseProcessor;
 
     public PaymentCheckoutResult createPaymentLink(
-            PaymentAttemptReservation reservation
+            PayosPaymentReservation reservation
     ) {
         validateReservation(reservation);
         validateCreateAmount(reservation.amount());
@@ -98,7 +98,7 @@ public class PayosPaymentClient {
     }
 
     public PayosPaymentQueryResult queryPayment(
-            PaymentAttemptReservation reservation
+            PayosPaymentReservation reservation
     ) {
         validateReservation(reservation);
 
@@ -112,7 +112,7 @@ public class PayosPaymentClient {
     }
 
     public PayosPaymentQueryResult cancelPaymentLink(
-            PaymentAttemptReservation reservation,
+            PayosPaymentReservation reservation,
             String cancellationReason
     ) {
         validateReservation(reservation);
@@ -293,7 +293,7 @@ public class PayosPaymentClient {
     }
 
     private void validateReservation(
-            PaymentAttemptReservation reservation
+            PayosPaymentReservation reservation
     ) {
         if (reservation == null) {
             throw new IllegalArgumentException(

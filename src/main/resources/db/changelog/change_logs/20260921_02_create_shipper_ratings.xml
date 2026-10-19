@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet
+            id="20260921-002-create-shipper-ratings"
+            author="thanh">
+
+        <preConditions onFail="HALT">
+            <dbms type="mariadb"/>
+        </preConditions>
+
+        <update tableName="shippers">
+            <column
+                    name="rating_count"
+                    valueNumeric="0"/>
+        </update>
+
+        <addColumn tableName="shippers">
+            <column
+                    name="rating_score_total"
+                    type="bigint"
+                    defaultValueNumeric="0">
+                <constraints
+                        nullable="false"
+                        checkConstraint="rating_score_total &gt;= 0"/>
+            </column>
+        </addColumn>
+
+        <dropColumn
+                tableName="shippers"
+                columnName="rating"/>
+
+        <createTable tableName="shipper_ratings">
+            <column
+                    name="id"
+                    type="bigint"
+                    autoIncrement="true">
+                <constraints
+                        primaryKey="true"
+                        nullable="false"/>
+            </column>
+
+            <column name="order_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="assignment_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="shipper_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="rated_by_customer_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="score" type="int">
+                <constraints
+                        nullable="false"
+                        checkConstraint="score BETWEEN 1 AND 5"/>
+            </column>
+
+            <column
+                    name="comment"
+                    type="varchar(1000)"/>
+
+            <column
+                    name="created_at"
+                    type="timestamp"
+                    defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+
+            <column
+                    name="created_by"
+                    type="varchar(255)"
+                    defaultValue="SYSTEM">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="updated_at" type="timestamp"/>
+            <column name="updated_by" type="varchar(255)"/>
+
+            <column
+                    name="is_deleted"
+                    type="boolean"
+                    defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addUniqueConstraint
+                tableName="shipper_ratings"
+                columnNames="order_id"
+                constraintName="uk_shipper_ratings_order_id"/>
+
+        <addUniqueConstraint
+                tableName="shipper_ratings"
+                columnNames="assignment_id"
+                constraintName="uk_shipper_ratings_assignment_id"/>
+
+        <addForeignKeyConstraint
+                baseTableName="shipper_ratings"
+                baseColumnNames="order_id"
+                referencedTableName="orders"
+                referencedColumnNames="id"
+                constraintName="fk_shipper_ratings_order"/>
+
+        <addForeignKeyConstraint
+                baseTableName="shipper_ratings"
+                baseColumnNames="assignment_id"
+                referencedTableName="delivery_assignments"
+                referencedColumnNames="id"
+                constraintName="fk_shipper_ratings_assignment"/>
+
+        <addForeignKeyConstraint
+                baseTableName="shipper_ratings"
+                baseColumnNames="shipper_id"
+                referencedTableName="shippers"
+                referencedColumnNames="id"
+                constraintName="fk_shipper_ratings_shipper"/>
+
+        <addForeignKeyConstraint
+                baseTableName="shipper_ratings"
+                baseColumnNames="rated_by_customer_id"
+                referencedTableName="customers"
+                referencedColumnNames="id"
+                constraintName="fk_shipper_ratings_customer"/>
+    </changeSet>
+
+</databaseChangeLog>

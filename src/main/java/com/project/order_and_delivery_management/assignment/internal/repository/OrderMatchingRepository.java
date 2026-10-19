@@ -19,6 +19,47 @@ import java.util.Optional;
 public interface OrderMatchingRepository
         extends JpaRepository<OrderMatching, Long> {
 
+    @Query("""
+            SELECT
+                matching.status AS status,
+                COUNT(matching.id) AS total
+            FROM OrderMatching matching
+            GROUP BY matching.status
+            """)
+    List<OrderMatchingStatusCountProjection>
+    countOperationalMatchingsByStatus();
+
+    long countByStatusAndAssignedAtGreaterThanEqualAndAssignedAtLessThan(
+            OrderMatchingStatus status,
+            Instant from,
+            Instant to
+    );
+
+    long countByStatusAndExhaustedAtGreaterThanEqualAndExhaustedAtLessThan(
+            OrderMatchingStatus status,
+            Instant from,
+            Instant to
+    );
+
+    @Query(value = """
+            SELECT AVG(
+                TIMESTAMPDIFF(
+                    MICROSECOND,
+                    search_started_at,
+                    assigned_at
+                )
+            ) / 1000000.0
+            FROM order_matchings
+            WHERE is_deleted = false
+              AND status = 'ASSIGNED'
+              AND assigned_at >= :from
+              AND assigned_at < :to
+            """, nativeQuery = true)
+    Double averageSuccessfulMatchingSeconds(
+            @Param("from") Instant from,
+            @Param("to") Instant to
+    );
+
     Optional<OrderMatching> findByOrderId(Long orderId);
 
     @Query("""

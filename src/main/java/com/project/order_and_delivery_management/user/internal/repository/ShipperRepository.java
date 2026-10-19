@@ -16,6 +16,19 @@ import java.util.Optional;
 
 @Repository
 public interface ShipperRepository extends JpaRepository<Shipper, Long> {
+
+    @Query("""
+        SELECT
+            shipper.onlineStatus AS onlineStatus,
+            COUNT(shipper.id) AS total
+        FROM Shipper shipper
+        WHERE shipper.accountStatus = :accountStatus
+        GROUP BY shipper.onlineStatus
+        """)
+    List<ShipperOnlineStatusCountProjection> countByOnlineStatus(
+            @Param("accountStatus") AccountStatus accountStatus
+    );
+
     Optional<Shipper> findByPhoneNumber(String phoneNumber);
 
     Optional<Shipper> findByEmail(String email);
@@ -52,16 +65,17 @@ public interface ShipperRepository extends JpaRepository<Shipper, Long> {
     );
 
     @Query("""
-        SELECT
-            shipper.id AS shipperId,
-            shipper.fullName AS fullName,
-            shipper.vehicleType AS vehicleType,
-            shipper.licensePlate AS licensePlate,
-            shipper.phoneNumber AS phoneNumber,
-            shipper.rating AS rating
-        FROM Shipper shipper
-        WHERE shipper.id IN :shipperIds
-        """)
+    SELECT
+        shipper.id AS shipperId,
+        shipper.fullName AS fullName,
+        shipper.vehicleType AS vehicleType,
+        shipper.licensePlate AS licensePlate,
+        shipper.phoneNumber AS phoneNumber,
+        shipper.ratingScoreTotal AS ratingScoreTotal,
+        shipper.ratingCount AS ratingCount
+    FROM Shipper shipper
+    WHERE shipper.id IN :shipperIds
+    """)
     List<ShipperPublicSummaryProjection> findPublicSummariesByIdIn(
             @Param("shipperIds") Collection<Long> shipperIds
     );

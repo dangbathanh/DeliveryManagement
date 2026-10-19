@@ -43,7 +43,12 @@ public class ShipperAuthController {
             description = "Xác thực OTP, tạo tài khoản shipper với trạng thái PENDING_PROFILE, xóa dữ liệu chờ xác thực trong Redis và trả về JWT."
     )
     public ResponseEntity<ApiResponse<AuthTokenResponse>> verifyOtp(@Valid @RequestBody VerifyOtpRequest request) {
-        return ResponseUtils.success(authRegisterService.verifyOtp(request));
+        return ResponseUtils.success(
+                authRegisterService.verifyOtp(
+                        AuthDomain.SHIPPER,
+                        request
+                )
+        );
     }
 
     @PostMapping("/resend-otp")
@@ -52,7 +57,12 @@ public class ShipperAuthController {
             description = "Sinh và gửi OTP mới cho phiên đăng ký shipper đang tồn tại nếu đã hết thời gian chờ gửi lại và chưa vượt quá giới hạn gửi lại."
     )
     public ResponseEntity<ApiResponse<RegisterOtpResponse>> resendOtp(@Valid @RequestBody ResendOtpRequest request) {
-        return ResponseUtils.success(authRegisterService.resendOtp(request));
+        return ResponseUtils.success(
+                authRegisterService.resendOtp(
+                        AuthDomain.SHIPPER,
+                        request
+                )
+        );
     }
 
     @PostMapping("/login")

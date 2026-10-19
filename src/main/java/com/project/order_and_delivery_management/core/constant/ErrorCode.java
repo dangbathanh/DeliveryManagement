@@ -336,4 +336,83 @@ public class ErrorCode {
     public static final String SHIPPER_WALLET_HELD_BALANCE_INSUFFICIENT =
             "error.shipper.wallet.held.balance.insufficient";
 
+    public static final String SHIPPER_WALLET_TOP_UP_AMOUNT_OUT_OF_RANGE =
+            "SHIPPER_WALLET_TOP_UP_AMOUNT_OUT_OF_RANGE";
+
+    public static final String SHIPPER_WALLET_TOP_UP_ACCOUNT_NOT_ACTIVE =
+            "SHIPPER_WALLET_TOP_UP_ACCOUNT_NOT_ACTIVE";
+
+    public static final String SHIPPER_WALLET_TOP_UP_IDEMPOTENCY_KEY_INVALID =
+            "SHIPPER_WALLET_TOP_UP_IDEMPOTENCY_KEY_INVALID";
+
+    public static final String SHIPPER_WALLET_TOP_UP_REPLAY_MISMATCH =
+            "SHIPPER_WALLET_TOP_UP_REPLAY_MISMATCH";
+
+    public static final String SHIPPER_WALLET_TOP_UP_NOT_FOUND =
+            "SHIPPER_WALLET_TOP_UP_NOT_FOUND";
+
+    public static final String SHIPPER_RATING_NOT_ALLOWED =
+            "error.shipper.rating.not.allowed";
+
+    public static final String SHIPPER_RATING_REPLAY_MISMATCH =
+            "error.shipper.rating.replay.mismatch";
+
+    public static final String SHIPPER_RATING_NOT_FOUND =
+            "error.shipper.rating.not.found";
+
+    public static final String PAYOUT_ACCOUNT_NOT_FOUND =
+            "error.payout.account.not.found";
+
+    public static final String PAYOUT_ACCOUNT_SHIPPER_NOT_ACTIVE =
+            "error.payout.account.shipper.not.active";
+
+    public static final String WITHDRAWAL_AMOUNT_OUT_OF_RANGE =
+            "error.withdrawal.amount.out.of.range";
+
+    public static final String WITHDRAWAL_IDEMPOTENCY_KEY_INVALID =
+            "error.withdrawal.idempotency.key.invalid";
+
+    public static final String WITHDRAWAL_REPLAY_MISMATCH =
+            "error.withdrawal.replay.mismatch";
+
+    public static final String WITHDRAWAL_IN_PROGRESS =
+            "error.withdrawal.in.progress";
+
+    public static final String WITHDRAWAL_PAYOUT_ACCOUNT_REQUIRED =
+            "error.withdrawal.payout.account.required";
+
+    public static final String WITHDRAWAL_SHIPPER_NOT_ACTIVE =
+            "error.withdrawal.shipper.not.active";
+
+    public static final String WITHDRAWAL_DAILY_COUNT_LIMIT_REACHED =
+            "error.withdrawal.daily.count.limit.reached";
+
+    public static final String WITHDRAWAL_DAILY_AMOUNT_LIMIT_REACHED =
+            "error.withdrawal.daily.amount.limit.reached";
+
+    public static final String WITHDRAWAL_NOT_FOUND =
+            "error.withdrawal.not.found";
+
+    public static final String DELIVERY_TRACKING_NOT_AVAILABLE =
+            "error.delivery.tracking.not.available";
+
+    public static final String DELIVERY_TRACKING_LOCATION_INVALID =
+            "error.delivery.tracking.location.invalid";
+
+    public static final String CUSTOMER_REFUND_ACCOUNT_NOT_FOUND =
+            "error.refund.account.not.found";
+
+    public static final String
+            CUSTOMER_REFUND_ACCOUNT_CUSTOMER_NOT_ACTIVE =
+            "error.refund.account.customer.not.active";
+
+    public static final String REFUND_ACCOUNT_REQUIRED =
+            "error.refund.account.required";
+
+    public static final String REFUND_NOT_FOUND =
+            "error.refund.not.found";
+
+    public static final String REFUND_MANUAL_REVIEW_REQUIRED =
+            "error.refund.manual.review.required";
+
 }

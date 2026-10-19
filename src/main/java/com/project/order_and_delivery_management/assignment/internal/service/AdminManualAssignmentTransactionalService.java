@@ -9,6 +9,9 @@ import com.project.order_and_delivery_management.assignment.internal.model.Admin
 import com.project.order_and_delivery_management.assignment.internal.repository.DeliveryAssignmentRepository;
 import com.project.order_and_delivery_management.assignment.internal.repository.DeliveryOfferRepository;
 import com.project.order_and_delivery_management.assignment.internal.repository.OrderMatchingRepository;
+import com.project.order_and_delivery_management.commission.api.dto.request.HoldAssignmentCommissionCommand;
+import com.project.order_and_delivery_management.commission.api.dto.request.SettleAssignmentCommissionCommand;
+import com.project.order_and_delivery_management.commission.api.service.AssignmentCommissionService;
 import com.project.order_and_delivery_management.core.constant.*;
 import com.project.order_and_delivery_management.core.exception.BusinessException;
 import com.project.order_and_delivery_management.order.api.dto.response.AssignmentOrderStateSnapshot;
@@ -39,6 +42,7 @@ public class AdminManualAssignmentTransactionalService {
     private final DeliveryOfferRepository offerRepository;
     private final DeliveryAssignmentRepository assignmentRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final AssignmentCommissionService commissionService;
 
     @Transactional
     public AdminManualAssignmentResult assign(
@@ -245,6 +249,13 @@ public class AdminManualAssignmentTransactionalService {
         assignment =
                 assignmentRepository.saveAndFlush(assignment);
 
+        applyCommission(
+                order,
+                previous,
+                assignment,
+                assignedAt
+        );
+
         publishEvents(
                 order,
                 previous,
@@ -374,6 +385,38 @@ public class AdminManualAssignmentTransactionalService {
                         assignment.getShipperId(),
                         occurredAt
                 )
+        );
+    }
+
+    private void applyCommission(
+            AssignmentOrderStateSnapshot order,
+            DeliveryAssignment previous,
+            DeliveryAssignment current,
+            Instant assignedAt
+    ) {
+        HoldAssignmentCommissionCommand holdCommand =
+                new HoldAssignmentCommissionCommand(
+                        current.getId(),
+                        current.getOrderId(),
+                        current.getShipperId(),
+                        order.grossShippingFee(),
+                        order.currency(),
+                        assignedAt
+                );
+
+        if (previous == null) {
+            commissionService.hold(holdCommand);
+            return;
+        }
+
+        commissionService.replace(
+                new SettleAssignmentCommissionCommand(
+                        previous.getId(),
+                        previous.getOrderId(),
+                        previous.getShipperId(),
+                        assignedAt
+                ),
+                holdCommand
         );
     }
 

@@ -25,7 +25,7 @@ public class RegisterOtpEmailServiceImpl implements RegisterOtpEmailService {
         message.setText("""
                 Mã OTP đăng ký tài khoản của bạn là: %s
 
-                Mã có hiệu lực trong 1 phút.
+                Mã có hiệu lực trong 3 phút.
                 Không chia sẻ mã này với bất kỳ ai.
                 """.formatted(otp));
 

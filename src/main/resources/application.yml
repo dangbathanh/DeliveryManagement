@@ -77,6 +77,12 @@ app:
   media-base-url: "${MEDIA_SERVER_URL}"
 
   # CORS Configuration
+  #
+  # Local development currently allows every origin.
+  # TODO before deployment:
+  # - Replace "*" with explicit frontend origins.
+  # - Review HTTP CORS allowCredentials handling.
+  # - Keep WebSocket allowed-origin patterns aligned with HTTP CORS.
   cors:
     allowed-origin-patterns: "${CORS_ALLOWED_ORIGINS:*}"
     allowed-headers: "*"
@@ -116,6 +122,10 @@ app:
       - /payments/payos/return
       - /payments/payos/cancel
       - /payments/payos/webhook
+
+      # WebSocket HTTP handshake chưa mang custom Authorization header
+      # trong browser. Access JWT được xác thực tại STOMP CONNECT.
+      - /ws
 
       - /swagger-ui.html
       - /swagger-ui/**
@@ -186,3 +196,53 @@ notification:
     max-pool-size: "${NOTIFICATION_ASYNC_MAX_POOL_SIZE:4}"
     queue-capacity: "${NOTIFICATION_ASYNC_QUEUE_CAPACITY:200}"
     thread-name-prefix: "${NOTIFICATION_ASYNC_THREAD_NAME_PREFIX:NotificationExecutor-}"
+
+refund:
+  enabled: "${REFUND_ENABLED:false}"
+  provider: "${REFUND_PROVIDER:MOCK}"
+
+  mock:
+    outcome: "${REFUND_MOCK_OUTCOME:SUCCEEDED}"
+    lookup-outcome: "${REFUND_MOCK_LOOKUP_OUTCOME:SUCCEEDED}"
+
+  processing:
+    enabled: "${REFUND_PROCESSING_ENABLED:false}"
+    batch-size: "${REFUND_PROCESSING_BATCH_SIZE:50}"
+    fixed-delay: "${REFUND_PROCESSING_FIXED_DELAY:30s}"
+    initial-delay: "${REFUND_PROCESSING_INITIAL_DELAY:15s}"
+
+  reconciliation:
+    enabled: "${REFUND_RECONCILIATION_ENABLED:false}"
+    batch-size: "${REFUND_RECONCILIATION_BATCH_SIZE:50}"
+    retry-delay: "${REFUND_RECONCILIATION_RETRY_DELAY:2m}"
+    fixed-delay: "${REFUND_RECONCILIATION_FIXED_DELAY:30s}"
+    initial-delay: "${REFUND_RECONCILIATION_INITIAL_DELAY:30s}"
+
+payout:
+  enabled: "${PAYOUT_ENABLED:false}"
+
+  encryption:
+    active-key-id: "${PAYOUT_ENCRYPTION_ACTIVE_KEY_ID:v1}"
+    keys:
+      v1: "${PAYOUT_ENCRYPTION_KEY_V1:}"
+
+  withdrawal:
+    min-amount-vnd: "${PAYOUT_WITHDRAWAL_MIN_AMOUNT_VND}"
+    max-amount-vnd: "${PAYOUT_WITHDRAWAL_MAX_AMOUNT_VND}"
+    max-daily-amount-vnd: "${PAYOUT_WITHDRAWAL_MAX_DAILY_AMOUNT_VND}"
+    max-daily-count: "${PAYOUT_WITHDRAWAL_MAX_DAILY_COUNT}"
+
+  payos:
+    base-url: "${PAYOS_PAYOUT_BASE_URL:https://api-merchant.payos.vn}"
+    client-id: "${PAYOS_PAYOUT_CLIENT_ID}"
+    api-key: "${PAYOS_PAYOUT_API_KEY}"
+    checksum-key: "${PAYOS_PAYOUT_CHECKSUM_KEY}"
+    connect-timeout: "${PAYOS_PAYOUT_CONNECT_TIMEOUT:5s}"
+    read-timeout: "${PAYOS_PAYOUT_READ_TIMEOUT:10s}"
+
+  reconciliation:
+      enabled: "${PAYOUT_RECONCILIATION_ENABLED:false}"
+      batch-size: "${PAYOUT_RECONCILIATION_BATCH_SIZE:50}"
+      retry-delay: "${PAYOUT_RECONCILIATION_RETRY_DELAY:30s}"
+      fixed-delay: "${PAYOUT_RECONCILIATION_FIXED_DELAY:30s}"
+      initial-delay: "${PAYOUT_RECONCILIATION_INITIAL_DELAY:15s}"
