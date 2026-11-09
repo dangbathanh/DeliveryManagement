@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="20261109-004-create-table-customers" author="thanh">
+        <createTable tableName="customers">
+            <column name="id" type="bigint" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="username" type="varchar(100)">
+                <constraints nullable="false" unique="true"/>
+            </column>
+            <column name="phone_number" type="varchar(20)">
+                <constraints nullable="false" unique="true"/>
+            </column>
+            <column name="email" type="varchar(255)">
+                <constraints unique="true"/>
+            </column>
+            <column name="password" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="date_of_birth" type="date"/>
+
+            <column name="account_status" type="varchar(50)" defaultValue="ACTIVE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="restricted_at" type="timestamp"/>
+            <column name="suspended_until" type="timestamp"/>
+            <column name="restricted_by_admin_id" type="bigint"/>
+            <column name="restriction_reason" type="varchar(500)"/>
+
+            <column name="created_at" type="timestamp" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="varchar(255)" defaultValue="SYSTEM">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="timestamp" defaultValueComputed="CURRENT_TIMESTAMP"/>
+            <column name="updated_by" type="varchar(255)"/>
+            <column name="is_deleted" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <createIndex tableName="customers" indexName="idx_customers_restricted_by_admin_id">
+            <column name="restricted_by_admin_id"/>
+        </createIndex>
+
+        <addForeignKeyConstraint
+                baseTableName="customers"
+                baseColumnNames="restricted_by_admin_id"
+                referencedTableName="admin_accounts"
+                referencedColumnNames="id"
+                constraintName="fk_customers_restricted_by_admin"/>
+    </changeSet>
+
+    <changeSet id="20261109-005-create-table-customer-addresses" author="thanh">
+        <createTable tableName="customer_addresses">
+            <column name="id" type="bigint" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="customer_id" type="bigint">
+                <constraints nullable="false"
+                             foreignKeyName="fk_customer_addresses_customer"
+                             referencedTableName="customers"
+                             referencedColumnNames="id"/>
+            </column>
+            <column name="contact_name" type="varchar(255)"/>
+            <column name="contact_phone" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="detail_address" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="map_address" type="text">
+                <constraints nullable="false"/>
+            </column>
+            <column name="province_code" type="varchar(2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="latitude" type="decimal(10,8)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="longitude" type="decimal(11,8)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="is_default" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="created_at" type="timestamp" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="varchar(255)" defaultValue="SYSTEM">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="timestamp" defaultValueComputed="CURRENT_TIMESTAMP"/>
+            <column name="updated_by" type="varchar(255)"/>
+            <column name="is_deleted" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+</databaseChangeLog>

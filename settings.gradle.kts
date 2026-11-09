@@ -1,1 +1,1 @@
-rootProject.name = "order-and-delivery-management"
+rootProject.name = "DeliveryManagement"

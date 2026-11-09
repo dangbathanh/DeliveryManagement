@@ -1,6 +1,6 @@
 spring:
   application:
-    name: order-and-delivery-management
+    name: DeliveryManagement
   main:
     allow-bean-definition-overriding: true
   mail:
@@ -114,9 +114,6 @@ app:
 
       - /admin/auth/login
       - /admin/auth/refresh-token
-      - /admin/auth/forgot-password
-      - /admin/auth/verify-reset-otp
-      - /admin/auth/reset-password
       - /admin/auth/logout
 
       - /payments/payos/return

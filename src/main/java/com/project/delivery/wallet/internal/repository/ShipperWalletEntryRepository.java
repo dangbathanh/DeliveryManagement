@@ -1,0 +1,26 @@
+package com.project.delivery.wallet.internal.repository;
+
+import com.project.delivery.wallet.internal.entity.ShipperWalletEntry;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+import java.util.Optional;
+
+@Repository
+public interface ShipperWalletEntryRepository
+        extends JpaRepository<ShipperWalletEntry, Long> {
+
+    Optional<ShipperWalletEntry>
+    findByWalletIdAndOperationKey(
+            Long walletId,
+            String operationKey
+    );
+
+    Page<ShipperWalletEntry>
+    findByWalletIdOrderByOccurredAtDescIdDesc(
+            Long walletId,
+            Pageable pageable
+    );
+}

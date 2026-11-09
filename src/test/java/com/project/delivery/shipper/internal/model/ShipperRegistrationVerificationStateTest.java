@@ -1,0 +1,352 @@
+package com.project.delivery.shipper.internal.model;
+
+import org.junit.jupiter.api.Test;
+
+import java.time.Instant;
+
+import static com.project.delivery.core.constant.BaseConstant.REGISTER_OTP_TTL;
+import static com.project.delivery.core.constant.BaseConstant.REGISTER_RESEND_COOLDOWN;
+import static com.project.delivery.core.constant.BaseConstant.REGISTER_SESSION_TTL;
+import static org.junit.jupiter.api.Assertions.*;
+
+/**
+ * Unit test cho state machine xác thực OTP đăng ký Shipper.
+ *
+ * Kiểm tra:
+ * - Trạng thái và các mốc thời gian khi khởi tạo.
+ * - Các transition PENDING → VERIFYING → PENDING.
+ * - Việc tăng attempt/resend và thay OTP.
+ * - Các điều kiện luôn đúng và transition không hợp lệ.
+ */
+
+class ShipperRegistrationVerificationStateTest {
+
+    private static final String OTP_HASH = "encoded-otp";
+    private static final Instant NOW =
+            Instant.parse("2026-01-01T10:00:00Z");
+
+    @Test
+    void start_whenInputValid_createsInitialPendingState() {
+        // Arrange: dữ liệu đầu vào nằm ở OTP_HASH và NOW.
+
+        // Act
+        ShipperRegistrationVerificationState state =
+                ShipperRegistrationVerificationState.start(
+                        OTP_HASH,
+                        NOW
+                );
+
+        // Assert
+        assertAll(
+                () -> assertEquals(OTP_HASH, state.otpHash()),
+                () -> assertEquals(0, state.attemptCount()),
+                () -> assertEquals(0, state.resendCount()),
+                () -> assertEquals(
+                        NOW.plus(REGISTER_OTP_TTL),
+                        state.otpExpiredAt()
+                ),
+                () -> assertEquals(
+                        NOW.plus(REGISTER_RESEND_COOLDOWN),
+                        state.resendAvailableAt()
+                ),
+                () -> assertEquals(
+                        NOW.plus(REGISTER_SESSION_TTL),
+                        state.registrationExpiredAt()
+                ),
+                () -> assertEquals(
+                        ShipperRegistrationVerificationStatus.PENDING,
+                        state.status()
+                )
+        );
+    }
+
+    @Test
+    void withWrongAttempt_whenPending_incrementsOnlyAttemptCount() {
+        // Arrange
+        ShipperRegistrationVerificationState original =
+                pendingState();
+
+        // Act
+        ShipperRegistrationVerificationState updated =
+                original.withWrongAttempt();
+
+        // Assert
+        assertAll(
+                () -> assertEquals(
+                        original.attemptCount() + 1,
+                        updated.attemptCount()
+                ),
+                () -> assertEquals(
+                        original.otpHash(),
+                        updated.otpHash()
+                ),
+                () -> assertEquals(
+                        original.resendCount(),
+                        updated.resendCount()
+                ),
+                () -> assertEquals(
+                        original.otpExpiredAt(),
+                        updated.otpExpiredAt()
+                ),
+                () -> assertEquals(
+                        original.resendAvailableAt(),
+                        updated.resendAvailableAt()
+                ),
+                () -> assertEquals(
+                        original.registrationExpiredAt(),
+                        updated.registrationExpiredAt()
+                ),
+                () -> assertEquals(
+                        ShipperRegistrationVerificationStatus.PENDING,
+                        updated.status()
+                )
+        );
+    }
+
+    @Test
+    void withNewOtp_whenPending_replacesOtpAndPreservesSessionExpiration() {
+        // Arrange
+        ShipperRegistrationVerificationState original =
+                pendingState();
+
+        String newOtpHash = "new-encoded-otp";
+        Instant resendTime = NOW.plusSeconds(30);
+
+        // Act
+        ShipperRegistrationVerificationState updated =
+                original.withNewOtp(
+                        newOtpHash,
+                        resendTime
+                );
+
+        // Assert
+        assertAll(
+                () -> assertEquals(
+                        newOtpHash,
+                        updated.otpHash()
+                ),
+                () -> assertEquals(
+                        original.attemptCount(),
+                        updated.attemptCount()
+                ),
+                () -> assertEquals(
+                        original.resendCount() + 1,
+                        updated.resendCount()
+                ),
+                () -> assertEquals(
+                        resendTime.plus(REGISTER_OTP_TTL),
+                        updated.otpExpiredAt()
+                ),
+                () -> assertEquals(
+                        resendTime.plus(REGISTER_RESEND_COOLDOWN),
+                        updated.resendAvailableAt()
+                ),
+                () -> assertEquals(
+                        original.registrationExpiredAt(),
+                        updated.registrationExpiredAt()
+                ),
+                () -> assertEquals(
+                        ShipperRegistrationVerificationStatus.PENDING,
+                        updated.status()
+                )
+        );
+    }
+
+    @Test
+    void beginVerification_whenPending_changesStatusToVerifying() {
+        // Arrange
+        ShipperRegistrationVerificationState original =
+                pendingState();
+
+        // Act
+        ShipperRegistrationVerificationState updated =
+                original.beginVerification();
+
+        // Assert
+        assertAll(
+                () -> assertEquals(
+                        ShipperRegistrationVerificationStatus.VERIFYING,
+                        updated.status()
+                ),
+                () -> assertEquals(
+                        original.otpHash(),
+                        updated.otpHash()
+                ),
+                () -> assertEquals(
+                        original.attemptCount(),
+                        updated.attemptCount()
+                ),
+                () -> assertEquals(
+                        original.resendCount(),
+                        updated.resendCount()
+                ),
+                () -> assertEquals(
+                        original.otpExpiredAt(),
+                        updated.otpExpiredAt()
+                ),
+                () -> assertEquals(
+                        original.registrationExpiredAt(),
+                        updated.registrationExpiredAt()
+                )
+        );
+    }
+
+    @Test
+    void releaseVerificationClaim_whenVerifying_changesStatusToPending() {
+        // Arrange
+        ShipperRegistrationVerificationState verifying =
+                pendingState().beginVerification();
+
+        // Act
+        ShipperRegistrationVerificationState released =
+                verifying.releaseVerificationClaim();
+
+        // Assert
+        assertAll(
+                () -> assertEquals(
+                        ShipperRegistrationVerificationStatus.PENDING,
+                        released.status()
+                ),
+                () -> assertEquals(
+                        verifying.otpHash(),
+                        released.otpHash()
+                ),
+                () -> assertEquals(
+                        verifying.attemptCount(),
+                        released.attemptCount()
+                ),
+                () -> assertEquals(
+                        verifying.resendCount(),
+                        released.resendCount()
+                ),
+                () -> assertEquals(
+                        verifying.registrationExpiredAt(),
+                        released.registrationExpiredAt()
+                )
+        );
+    }
+
+    @Test
+    void withWrongAttempt_whenVerifying_throwsException() {
+        // Arrange
+        ShipperRegistrationVerificationState verifying =
+                pendingState().beginVerification();
+
+        // Act + Assert
+        assertThrows(
+                IllegalStateException.class,
+                verifying::withWrongAttempt
+        );
+    }
+
+    @Test
+    void withNewOtp_whenVerifying_throwsException() {
+        // Arrange
+        ShipperRegistrationVerificationState verifying =
+                pendingState().beginVerification();
+
+        // Act + Assert
+        assertThrows(
+                IllegalStateException.class,
+                () -> verifying.withNewOtp(
+                        "new-encoded-otp",
+                        NOW.plusSeconds(30)
+                )
+        );
+    }
+
+    @Test
+    void beginVerification_whenAlreadyVerifying_throwsException() {
+        // Arrange
+        ShipperRegistrationVerificationState verifying =
+                pendingState().beginVerification();
+
+        // Act + Assert
+        assertThrows(
+                IllegalStateException.class,
+                verifying::beginVerification
+        );
+    }
+
+    @Test
+    void releaseVerificationClaim_whenPending_throwsException() {
+        // Arrange
+        ShipperRegistrationVerificationState pending =
+                pendingState();
+
+        // Act + Assert
+        assertThrows(
+                IllegalStateException.class,
+                pending::releaseVerificationClaim
+        );
+    }
+
+    @Test
+    void constructor_whenOtpHashBlank_throwsException() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new ShipperRegistrationVerificationState(
+                        " ",
+                        0,
+                        0,
+                        NOW.plus(REGISTER_OTP_TTL),
+                        NOW.plus(REGISTER_RESEND_COOLDOWN),
+                        NOW.plus(REGISTER_SESSION_TTL),
+                        ShipperRegistrationVerificationStatus.PENDING
+                )
+        );
+    }
+
+    @Test
+    void constructor_whenAttemptCountNegative_throwsException() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new ShipperRegistrationVerificationState(
+                        OTP_HASH,
+                        -1,
+                        0,
+                        NOW.plus(REGISTER_OTP_TTL),
+                        NOW.plus(REGISTER_RESEND_COOLDOWN),
+                        NOW.plus(REGISTER_SESSION_TTL),
+                        ShipperRegistrationVerificationStatus.PENDING
+                )
+        );
+    }
+
+    @Test
+    void constructor_whenResendCountNegative_throwsException() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new ShipperRegistrationVerificationState(
+                        OTP_HASH,
+                        0,
+                        -1,
+                        NOW.plus(REGISTER_OTP_TTL),
+                        NOW.plus(REGISTER_RESEND_COOLDOWN),
+                        NOW.plus(REGISTER_SESSION_TTL),
+                        ShipperRegistrationVerificationStatus.PENDING
+                )
+        );
+    }
+
+    @Test
+    void start_whenNowNull_throwsException() {
+        assertThrows(
+                NullPointerException.class,
+                () -> ShipperRegistrationVerificationState.start(
+                        OTP_HASH,
+                        null
+                )
+        );
+    }
+
+    private ShipperRegistrationVerificationState pendingState() {
+        return ShipperRegistrationVerificationState.start(
+                OTP_HASH,
+                NOW
+        );
+    }
+}
+
+
+

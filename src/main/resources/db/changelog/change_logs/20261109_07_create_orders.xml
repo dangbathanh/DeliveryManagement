@@ -1,0 +1,268 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="20261109-012-create-table-orders" author="thanh">
+        <createTable tableName="orders">
+            <column name="id" type="bigint" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+
+            <column name="order_code" type="varchar(50)">
+                <constraints
+                        nullable="false"
+                        unique="true"
+                        uniqueConstraintName="uk_orders_order_code"/>
+            </column>
+
+            <column name="customer_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="status" type="varchar(50)" defaultValue="CREATED">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="vehicle_type" type="varchar(50)" defaultValue="MOTORBIKE">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="goods_type" type="varchar(50)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="goods_weight_tier" type="varchar(50)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="package_quantity" type="integer" defaultValueNumeric="1">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="goods_description" type="varchar(500)"/>
+            <column name="notes" type="text"/>
+
+            <column name="sender_name" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="sender_phone" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="pickup_detail_address" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="pickup_map_address" type="text">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="pickup_latitude" type="decimal(10,8)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="pickup_longitude" type="decimal(11,8)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="receiver_name" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="receiver_phone" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="delivery_detail_address" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="delivery_map_address" type="text">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="delivery_latitude" type="decimal(10,8)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="delivery_longitude" type="decimal(11,8)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="distance_meters" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="route_duration_seconds" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <!-- Province snapshots -->
+            <column name="pickup_province_code" type="varchar(2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="delivery_province_code" type="varchar(2)">
+                <constraints nullable="false"/>
+            </column>
+
+            <!-- Goods value and shipping fee payment -->
+            <column name="declared_goods_value" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="goods_collection_amount" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="shipping_fee_payer" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="shipping_fee_payment_method" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="payment_due_at" type="timestamp"/>
+
+            <!-- Pricing snapshot -->
+            <column name="pricing_rate_card_id" type="bigint"/>
+            <column name="pricing_rate_card_code" type="varchar(50)"/>
+            <column name="pricing_rate_card_version" type="bigint"/>
+            <column name="pricing_currency" type="varchar(3)"/>
+            <column name="pricing_base_fee" type="bigint"/>
+            <column name="pricing_distance_fee" type="bigint"/>
+            <column name="pricing_goods_surcharge" type="bigint"/>
+            <column name="pricing_weight_surcharge" type="bigint"/>
+            <column name="gross_shipping_fee" type="bigint"/>
+
+            <!-- Voucher and return fee snapshots -->
+            <column name="voucher_id" type="bigint"/>
+            <column name="voucher_code" type="varchar(50)"/>
+            <column name="voucher_discount_type" type="varchar(30)"/>
+            <column name="voucher_discount_value" type="bigint"/>
+            <column name="voucher_maximum_discount_amount" type="bigint"/>
+            <column name="voucher_minimum_gross_shipping_fee" type="bigint"/>
+            <column name="shipping_discount_amount" type="bigint"/>
+            <column name="payable_shipping_fee" type="bigint"/>
+            <column name="return_fee_amount" type="bigint"/>
+            <column name="return_fee_rate_percent" type="int"/>
+            <column name="return_fee_payer" type="varchar(20)"/>
+
+            <!-- Receiver access, cancellation and delivery lifecycle -->
+            <column name="receiver_customer_id" type="bigint"/>
+            <column name="cancelled_at" type="timestamp"/>
+            <column name="cancelled_by" type="varchar(30)"/>
+            <column name="cancelled_by_customer_id" type="bigint"/>
+            <column name="cancellation_reason" type="varchar(500)"/>
+            <column name="picked_up_at" type="timestamp(6)"/>
+            <column name="delivery_started_at" type="timestamp(6)"/>
+            <column name="delivered_at" type="timestamp(6)"/>
+            <column name="delivery_failure_reason" type="varchar(40)"/>
+            <column name="delivery_failure_note" type="varchar(500)"/>
+            <column name="return_started_at" type="timestamp(6)"/>
+            <column name="returned_at" type="timestamp(6)"/>
+
+            <!-- Outcome verification -->
+            <column name="delivery_verified_at" type="timestamp(6)"/>
+            <column name="delivery_verified_by_customer_id" type="bigint"/>
+            <column name="return_verified_at" type="timestamp(6)"/>
+            <column name="return_verified_by_customer_id" type="bigint"/>
+
+            <column name="created_at" type="timestamp"
+                    defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="created_by" type="varchar(255)"
+                    defaultValue="SYSTEM">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="updated_at" type="timestamp"/>
+            <column name="updated_by" type="varchar(255)"/>
+
+            <column name="is_deleted" type="boolean"
+                    defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <createIndex tableName="orders" indexName="idx_orders_customer_created_id">
+            <column name="customer_id"/>
+            <column name="created_at"/>
+            <column name="id"/>
+        </createIndex>
+
+        <createIndex tableName="orders" indexName="idx_orders_receiver_created_id">
+            <column name="receiver_customer_id"/>
+            <column name="created_at"/>
+            <column name="id"/>
+        </createIndex>
+
+        <createIndex tableName="orders" indexName="idx_orders_status_payment_due_at">
+            <column name="status"/>
+            <column name="payment_due_at"/>
+            <column name="id"/>
+        </createIndex>
+
+        <createIndex tableName="orders" indexName="idx_orders_admin_created_id">
+            <column name="is_deleted"/>
+            <column name="created_at"/>
+            <column name="id"/>
+        </createIndex>
+
+        <createIndex tableName="orders" indexName="idx_orders_admin_status_created_id">
+            <column name="is_deleted"/>
+            <column name="status"/>
+            <column name="created_at"/>
+            <column name="id"/>
+        </createIndex>
+
+        <createIndex tableName="orders" indexName="idx_orders_dashboard_delivered_at">
+            <column name="is_deleted"/>
+            <column name="delivered_at"/>
+        </createIndex>
+
+        <createIndex tableName="orders" indexName="idx_orders_dashboard_returned_at">
+            <column name="is_deleted"/>
+            <column name="returned_at"/>
+        </createIndex>
+
+        <createIndex tableName="orders" indexName="idx_orders_dashboard_cancelled_at">
+            <column name="is_deleted"/>
+            <column name="cancelled_at"/>
+        </createIndex>
+
+        <addForeignKeyConstraint
+                baseTableName="orders"
+                baseColumnNames="customer_id"
+                referencedTableName="customers"
+                referencedColumnNames="id"
+                constraintName="fk_orders_customer"/>
+
+        <addForeignKeyConstraint
+                baseTableName="orders"
+                baseColumnNames="receiver_customer_id"
+                referencedTableName="customers"
+                referencedColumnNames="id"
+                constraintName="fk_orders_receiver_customer"/>
+
+        <addForeignKeyConstraint
+                baseTableName="orders"
+                baseColumnNames="pricing_rate_card_id"
+                referencedTableName="shipping_rate_cards"
+                referencedColumnNames="id"
+                constraintName="fk_orders_pricing_rate_card"/>
+
+        <addForeignKeyConstraint
+                baseTableName="orders"
+                baseColumnNames="voucher_id"
+                referencedTableName="vouchers"
+                referencedColumnNames="id"
+                constraintName="fk_orders_voucher"/>
+
+        <rollback>
+            <dropTable tableName="orders"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

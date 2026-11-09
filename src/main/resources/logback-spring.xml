@@ -79,7 +79,7 @@
 
     <!-- Code của project ghi từ INFO -->
     <logger
-            name="com.project.order_and_delivery_management"
+            name="com.project.delivery"
             level="${APPLICATION_LOG_LEVEL}"/>
 
     <!-- Framework chỉ ghi WARN và ERROR -->

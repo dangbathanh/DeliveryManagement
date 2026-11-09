@@ -1,7 +1,8 @@
+name: delivery
+
 services:
   mariadb:
     image: mariadb:latest
-    container_name: OrderAndDelivery-mariadb
     ports:
       - "${DB_PORT_EXTERNAL}:3306"
     environment:
@@ -14,7 +15,6 @@ services:
 
   redis:
     image: redis/redis-stack:latest
-    container_name: OrderAndDelivery-redis
     ports:
       - "${REDIS_PORT_EXTERNAL}:6379"
     environment:
@@ -24,15 +24,13 @@ services:
 
   redisinsight:
     image: redis/redisinsight:latest
-    container_name: redis_ui
     ports:
       - "5540:5540"
     depends_on:
       - redis
 
   minio:
-    image: minio/minio:RELEASE.2025-09-07T16-13-09Z-cpuv1
-    container_name: OrderAndDelivery-minio
+    image: cgr.dev/chainguard/minio:latest
     ports:
       - '${MINIO_PORT_API}:9000'
       - '${MINIO_PORT_CONSOLE}:9001'

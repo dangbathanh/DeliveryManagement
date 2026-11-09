@@ -1,3 +1,9 @@
+import org.gradle.api.file.ConfigurableFileCollection
+import org.gradle.api.tasks.InputFiles
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
+import org.gradle.process.CommandLineArgumentProvider
+
 plugins {
 	java
 	id("org.springframework.boot") version "4.1.0"
@@ -16,6 +22,8 @@ java {
 repositories {
 	mavenCentral()
 }
+
+val mockitoAgent = configurations.create("mockitoAgent")
 
 dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-data-jpa")
@@ -50,8 +58,41 @@ dependencies {
 	testImplementation("org.springframework.boot:spring-boot-starter-websocket-test")
 	runtimeOnly("org.mariadb.jdbc:mariadb-java-client")
 	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+
+	testImplementation(
+		"org.springframework.boot:spring-boot-testcontainers"
+	)
+	testImplementation(
+		"org.testcontainers:testcontainers-junit-jupiter"
+	)
+	testImplementation(
+		"org.testcontainers:testcontainers-mariadb"
+	)
+
+	testImplementation("org.mockito:mockito-core")
+
+	mockitoAgent("org.mockito:mockito-core") {
+		isTransitive = false
+	}
+
 }
 
-tasks.withType<Test> {
+abstract class MockitoAgentProvider : CommandLineArgumentProvider {
+
+	@get:InputFiles
+	@get:PathSensitive(PathSensitivity.RELATIVE)
+	abstract val agentJar: ConfigurableFileCollection
+
+	override fun asArguments(): Iterable<String> =
+		listOf("-javaagent:${agentJar.asPath}")
+}
+
+tasks.withType<Test>().configureEach {
 	useJUnitPlatform()
+
+	jvmArgumentProviders.add(
+		objects.newInstance<MockitoAgentProvider>().apply {
+			agentJar.from(mockitoAgent)
+		}
+	)
 }

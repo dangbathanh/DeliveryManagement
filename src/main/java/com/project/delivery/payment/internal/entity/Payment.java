@@ -1,0 +1,72 @@
+package com.project.delivery.payment.internal.entity;
+
+import com.project.delivery.core.constant.PaymentStatus;
+import com.project.delivery.core.entity.BaseEntity;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Table;
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.experimental.FieldDefaults;
+import org.hibernate.annotations.SQLDelete;
+import org.hibernate.annotations.SQLRestriction;
+
+import java.time.Instant;
+
+@Entity
+@Table(name = "payments")
+@Getter
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE)
+@SQLDelete(sql = "UPDATE payments SET is_deleted = true WHERE id = ?")
+@SQLRestriction("is_deleted = false")
+public class Payment extends BaseEntity {
+
+    @Column(name = "order_id", nullable = false)
+    Long orderId;
+
+    @Column(name = "payer_customer_id", nullable = false)
+    Long payerCustomerId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    PaymentStatus status;
+
+    @Column(name = "shipping_fee_amount", nullable = false)
+    Long shippingFeeAmount;
+
+    @Column(nullable = false, length = 3)
+    String currency;
+
+    @Column(name = "paid_at")
+    Instant paidAt;
+
+    public boolean markPaid(Instant paidAt) {
+        if (status == PaymentStatus.PAID) {
+            return false;
+        }
+
+        if (status != PaymentStatus.PENDING) {
+            throw new IllegalStateException(
+                    "Payment cannot be paid from status " + status
+            );
+        }
+
+        if (paidAt == null) {
+            throw new IllegalArgumentException(
+                    "Payment paid time is required"
+            );
+        }
+
+        status = PaymentStatus.PAID;
+        this.paidAt = paidAt;
+        return true;
+    }
+}
