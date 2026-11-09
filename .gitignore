@@ -41,6 +41,8 @@ out/
 .env.*
 !.env.example
 /.secrets/
+/src/main/resources/application-*.yml
+/src/main/resources/application-*.yaml
 
 ### Logs ###
 logs/
