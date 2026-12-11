@@ -79,7 +79,7 @@ public class CustomerAddressServiceImpl implements CustomerAddressService {
                 .isDefault(makeDefault)
                 .build();
 
-        address = customerAddressRepository.saveAndFlush(address);
+        address = customerAddressRepository.save(address);
 
         log.info(
                 "Customer address created. customerId={}, addressId={}, isDefault={}",
@@ -99,7 +99,7 @@ public class CustomerAddressServiceImpl implements CustomerAddressService {
             UpdateCustomerAddressRequest request
     ) {
         CustomerAddress address = customerAddressRepository
-                .findByIdAndCustomerIdForUpdate(addressId, customerId)
+                .findByIdAndCustomerId(addressId, customerId)
                 .orElseThrow(this::addressNotFound);
 
         address.updateDetails(
@@ -111,8 +111,6 @@ public class CustomerAddressServiceImpl implements CustomerAddressService {
                 request.latitude(),
                 request.longitude()
         );
-
-        address = customerAddressRepository.saveAndFlush(address);
 
         log.info("Customer address updated. customerId={}, addressId={}", customerId, addressId);
 
@@ -126,13 +124,11 @@ public class CustomerAddressServiceImpl implements CustomerAddressService {
                 .orElseThrow(this::customerNotFound);
 
         CustomerAddress targetAddress = customerAddressRepository
-                .findByIdAndCustomerIdForUpdate(addressId, customerId)
+                .findByIdAndCustomerId(addressId, customerId)
                 .orElseThrow(this::addressNotFound);
 
         clearDefaultAddresses(customerId);
         targetAddress.markDefault();
-
-        targetAddress = customerAddressRepository.saveAndFlush(targetAddress);
 
         log.info("Customer default address changed. customerId={}, addressId={}", customerId, addressId);
 

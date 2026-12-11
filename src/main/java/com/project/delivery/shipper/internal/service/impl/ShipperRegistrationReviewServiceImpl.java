@@ -162,8 +162,6 @@ public class ShipperRegistrationReviewServiceImpl
             );
         }
 
-        registrationRepository.saveAndFlush(registration);
-
         log.info(
                 "Shipper registration approved. registrationId={}, shipperId={}, adminId={}",
                 registration.getId(),
@@ -202,8 +200,6 @@ public class ShipperRegistrationReviewServiceImpl
                     shipper.getOnboardingStatus()
             );
         }
-
-        registrationRepository.saveAndFlush(registration);
 
         log.info(
                 "Shipper registration rejected. registrationId={}, shipperId={}, adminId={}",

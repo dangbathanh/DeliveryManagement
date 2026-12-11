@@ -207,7 +207,9 @@ public class Shipper extends BaseEntity {
             return false;
         }
 
-        if (registration.getShipper() != this) {
+        if (registration.getShipper() == null
+                || getId() == null
+                || !getId().equals(registration.getShipper().getId())) {
             return false;
         }
 

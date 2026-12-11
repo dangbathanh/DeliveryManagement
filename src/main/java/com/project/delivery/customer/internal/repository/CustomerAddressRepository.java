@@ -36,7 +36,11 @@ public interface CustomerAddressRepository extends JpaRepository<CustomerAddress
             @Param("customerId") Long customerId
     );
 
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<CustomerAddress> findByIdAndCustomerId(
+            Long addressId,
+            Long customerId
+    );
+
     List<CustomerAddress> findAllByCustomerIdAndIsDefaultTrue(Long customerId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

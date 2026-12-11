@@ -19,8 +19,6 @@ import static com.project.delivery.core.constant.BaseConstant.MAX_PRESIGNED_EXPI
 @RequiredArgsConstructor
 public class MinioObjectStorageService implements ObjectStorageService {
 
-
-
     @Qualifier("minioOperationClient")
     private final MinioClient minioOperationClient;
 

@@ -233,10 +233,6 @@ public class ShipperOnboardingServiceImpl
                         finalObjectKey
                 );
 
-        /*
-         * Đưa key vào collection trước khi upload để outer catch
-         * vẫn cleanup được nếu upload thất bại một phần.
-         */
         uploadedImages.put(documentType, imageKeys);
 
         ByteArrayInputStream inputStream =

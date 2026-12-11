@@ -24,7 +24,6 @@ public class CustomerProfileServiceImpl implements CustomerProfileService {
     private final CustomerProfileMapper customerProfileMapper;
 
     @Override
-    @Transactional(readOnly = true)
     public CustomerProfileResponse getProfile(Long customerId) {
         Customer customer = customerRepository.findById(customerId)
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, ErrorCode.CUSTOMER_NOT_FOUND));
@@ -34,22 +33,31 @@ public class CustomerProfileServiceImpl implements CustomerProfileService {
 
     @Override
     @Transactional
-    public CustomerProfileResponse updateProfile(Long customerId, UpdateCustomerProfileRequest request) {
-        Customer customer = customerRepository.findByIdForUpdate(customerId)
-                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, ErrorCode.CUSTOMER_NOT_FOUND));
+    public CustomerProfileResponse updateProfile(
+            Long customerId,
+            UpdateCustomerProfileRequest request
+    ) {
+        Customer customer = customerRepository.findById(customerId)
+                .orElseThrow(() -> new BusinessException(
+                        HttpStatus.NOT_FOUND,
+                        ErrorCode.CUSTOMER_NOT_FOUND
+                ));
 
         String username = AccountInputNormalizer.username(request.username());
 
         if (!username.equals(customer.getUsername())
                 && customerRepository.existsByUsernameAndIdNot(username, customerId)) {
-            throw new BusinessException(HttpStatus.CONFLICT, ErrorCode.USER_USERNAME_EXISTS);
+            throw new BusinessException(
+                    HttpStatus.CONFLICT,
+                    ErrorCode.USER_USERNAME_EXISTS
+            );
         }
 
         customer.updateProfile(username, request.dateOfBirth());
-        customerRepository.saveAndFlush(customer);
 
         log.info("Customer profile updated. customerId={}", customerId);
 
         return customerProfileMapper.toResponse(customer);
     }
+
 }
