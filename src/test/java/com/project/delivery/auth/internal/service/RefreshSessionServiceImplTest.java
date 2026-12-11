@@ -18,7 +18,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
+import java.security.Key;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
@@ -48,11 +50,13 @@ class RefreshSessionServiceImplTest {
     @BeforeEach
     void setUp() {
         JwtConfig config = new JwtConfig();
-        config.setSecretKey("unit-test-signing-key-0123456789abcdef");
-        config.setAccessTokenMinutes(5);
-        config.setRefreshTokenDays(7);
-        generator = new JwtTokenGenerator(config, config.jwtSigningKey());
-        parser = new JwtTokenParser(config.jwtSigningKey());
+        ReflectionTestUtils.setField(config, "secretKey", "unit-test-signing-key-0123456789abcdef");
+        ReflectionTestUtils.setField(config, "accessTokenMinutes", 5L);
+        ReflectionTestUtils.setField(config, "refreshTokenDays", 7L);
+
+        Key signingKey = config.jwtSigningKey();
+        generator = new JwtTokenGenerator(config, signingKey);
+        parser = new JwtTokenParser(signingKey);
         service = new RefreshSessionServiceImpl(generator, parser, config, hasher, redis, store);
     }
 

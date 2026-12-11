@@ -4,6 +4,7 @@ import com.project.delivery.core.constant.AccountType;
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.JwtException;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -16,9 +17,9 @@ class JwtTokenTest {
     private final JwtConfig config = new JwtConfig();
 
     JwtTokenTest() {
-        config.setSecretKey("unit-test-signing-key-0123456789abcdef");
-        config.setAccessTokenMinutes(5);
-        config.setRefreshTokenDays(7);
+        ReflectionTestUtils.setField(config, "secretKey", "unit-test-signing-key-0123456789abcdef");
+        ReflectionTestUtils.setField(config, "accessTokenMinutes", 5L);
+        ReflectionTestUtils.setField(config, "refreshTokenDays", 7L);
     }
 
     @Test
