@@ -541,14 +541,11 @@ class ShipperPendingRegistrationRedisIntegrationTest {
             ShipperPendingRegistrationService.class
     })
     @ComponentScan(
-            basePackages =
-                    "com.project.order_and_delivery_management.core.service",
+            basePackages = "com.project.delivery.core.service",
             useDefaultFilters = false,
             includeFilters = @ComponentScan.Filter(
                     type = FilterType.REGEX,
-                    pattern =
-                            "com\\.project\\.order_and_delivery_management"
-                                    + "\\.core\\.service\\.RedisJsonCodec"
+                    pattern = "com\\.project\\.delivery\\.core\\.service\\.RedisJsonCodec"
             )
     )
     static class TestConfig {
