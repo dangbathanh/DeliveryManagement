@@ -1,0 +1,55 @@
+spring:
+  mail:
+    host: localhost
+    username: test-user
+    password: test-password
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  liquibase:
+    enabled: true
+
+app:
+  media-base-url: http://localhost:9000
+  mail:
+    from: no-reply@test.local
+  jwt:
+    secret-key: "012345678901234567890123456789012345678901234567"
+
+minio:
+  endpoint: http://localhost:9000
+  public-endpoint: http://localhost:9000
+  access-key: test-access-key
+  secret-key: test-secret-key
+  bucket-name: test-bucket
+
+google:
+  routes:
+    base-url: http://localhost
+    api-key: test-api-key
+    timeout: 1s
+
+payment:
+  payos:
+    client-id: test-client-id
+    api-key: test-api-key
+    checksum-key: test-checksum-key
+    return-url: http://localhost/return
+    cancel-url: http://localhost/cancel
+  reconciliation:
+    enabled: false
+
+# Tắt các scheduler để test không tự chạy job nền
+assignment:
+  matching:
+    enabled: false
+
+notification:
+  firebase:
+    enabled: false
+
+payout:
+  enabled: false
+
+refund:
+  enabled: false
