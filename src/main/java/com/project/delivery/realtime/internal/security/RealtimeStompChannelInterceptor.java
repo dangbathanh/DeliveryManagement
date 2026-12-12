@@ -49,9 +49,6 @@ public class RealtimeStompChannelInterceptor
 
         StompCommand command = accessor.getCommand();
 
-        /*
-         * STOMP heartbeat không có command.
-         */
         if (command == null) {
             return message;
         }
@@ -60,22 +57,13 @@ public class RealtimeStompChannelInterceptor
             case CONNECT -> authenticate(accessor);
             case SUBSCRIBE -> authorizeSubscription(accessor);
 
-            /*
-             * RT-WS-01 chỉ cho server push dữ liệu.
-             * Mọi business command tiếp tục đi qua REST.
-             */
             case SEND -> throw new AccessDeniedException(
                     "Client STOMP SEND is not allowed"
             );
 
             case DISCONNECT, UNSUBSCRIBE -> {
-                // Không có thêm kiểm tra.
             }
 
-            /*
-             * MVP không sử dụng transaction hoặc client ACK
-             * ở tầng STOMP.
-             */
             default -> throw new AccessDeniedException(
                     "Unsupported STOMP command: " + command
             );
@@ -143,21 +131,7 @@ public class RealtimeStompChannelInterceptor
                         createAuthorities(principal)
                 );
 
-        /*
-         * Spring gắn Principal này với WebSocket session
-         * và dùng getName() để resolve /user destination.
-         */
         accessor.setUser(authentication);
-
-        /*
-         * TODO trước khi deploy:
-         * JwtTokenParser kiểm tra exp tại thời điểm CONNECT,
-         * nhưng JwtClaims hiện không giữ expiresAt. Cần bổ sung
-         * cơ chế đóng WebSocket session khi access JWT hết hạn.
-         *
-         * Hiện tại client local phải reconnect sau khi refresh
-         * access token.
-         */
     }
 
     private void authorizeSubscription(
@@ -192,10 +166,6 @@ public class RealtimeStompChannelInterceptor
             return;
         }
 
-        /*
-         * Chặn subscribe trực tiếp vào /queue/**, /topic/**
-         * hoặc destination do client tự tạo.
-         */
         throw new AccessDeniedException(
                 "STOMP subscription destination is not allowed"
         );
