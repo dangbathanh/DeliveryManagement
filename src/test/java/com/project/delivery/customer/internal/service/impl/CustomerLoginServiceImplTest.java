@@ -95,7 +95,7 @@ class CustomerLoginServiceImplTest {
     }
 
     @Test
-    void login_whenAccountStateIsRejected_revokesExistingSessionAndPropagatesFailure() {
+    void login_whenAccountStateIsRejected_propagatesFailureWithoutCreatingSession() {
         CustomerLoginRequest request = new CustomerLoginRequest(EMAIL, PASSWORD);
         BusinessException expected = new BusinessException(HttpStatus.FORBIDDEN, ErrorCode.ACCOUNT_BANNED);
         stubSuccessfulAuthentication();
@@ -104,8 +104,7 @@ class CustomerLoginServiceImplTest {
         BusinessException failure = assertThrows(BusinessException.class, () -> service.login(request));
 
         assertSame(expected, failure);
-        verify(refreshSessionService).revokeAllSessions(AccountType.CUSTOMER, CUSTOMER_ID);
-        verifyNoMoreInteractions(refreshSessionService);
+        verifyNoInteractions(refreshSessionService);
     }
 
     private void stubSuccessfulAuthentication() {

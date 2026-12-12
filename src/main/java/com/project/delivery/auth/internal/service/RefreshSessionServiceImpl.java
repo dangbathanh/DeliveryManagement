@@ -4,19 +4,19 @@ import com.project.delivery.auth.api.dto.response.AuthTokenResponse;
 import com.project.delivery.auth.api.model.AccountTokenData;
 import com.project.delivery.auth.api.model.RefreshTokenAccountData;
 import com.project.delivery.auth.api.service.RefreshSessionService;
-import com.project.delivery.auth.internal.model.RefreshSessionRevokeResult;
+import com.project.delivery.auth.internal.config.RefreshSessionPolicy;
 import com.project.delivery.auth.internal.model.RefreshTokenSession;
 import com.project.delivery.auth.internal.util.RefreshSessionRedisKeyFactory;
 import com.project.delivery.core.constant.AccountType;
 import com.project.delivery.core.constant.ErrorCode;
 import com.project.delivery.core.exception.BusinessException;
 import com.project.delivery.core.model.RedisCompareAndSetResult;
+import com.project.delivery.core.security.AccessTokenRevocationService;
 import com.project.delivery.core.security.JwtConfig;
 import com.project.delivery.core.security.JwtTokenGenerator;
 import com.project.delivery.core.security.JwtTokenParser;
 import com.project.delivery.core.security.RefreshTokenClaims;
 import com.project.delivery.core.service.RedisService;
-import com.project.delivery.core.util.Sha256TokenHasher;
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.JwtException;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +26,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -37,66 +38,47 @@ public class RefreshSessionServiceImpl implements RefreshSessionService {
     private final JwtTokenGenerator jwtTokenGenerator;
     private final JwtTokenParser jwtTokenParser;
     private final JwtConfig jwtConfig;
-    private final Sha256TokenHasher tokenHasher;
     private final RedisService redisService;
     private final RefreshSessionRedisStore refreshSessionRedisStore;
+    private final RefreshSessionPolicy refreshSessionPolicy;
+    private final AccessTokenRevocationService accessTokenRevocationService;
 
     @Override
     public AuthTokenResponse createSession(
             AccountType accountType,
             AccountTokenData accountTokenData
     ) {
+        Long accountId = accountTokenData.accountId();
         Instant now = Instant.now();
-        UUID sessionId = UUID.randomUUID();
-        UUID refreshTokenId = UUID.randomUUID();
-        Set<String> roles = Set.copyOf(accountTokenData.roles());
+        UUID sid = UUID.randomUUID();
 
-        String accessToken = jwtTokenGenerator.generateAccessToken(
-                accountTokenData.accountId(),
+        IssuedTokens tokens = issueTokens(
+                accountId,
                 accountType,
-                roles,
+                accountTokenData.roles(),
+                sid,
+                now,
                 now
         );
 
-        String refreshToken = jwtTokenGenerator.generateRefreshToken(
-                accountTokenData.accountId(),
-                accountType,
-                sessionId,
-                refreshTokenId,
-                now
+        List<UUID> evicted = refreshSessionRedisStore.create(
+                RefreshSessionRedisKeyFactory.sessionIndex(accountType, accountId),
+                RefreshSessionRedisKeyFactory.sessionPrefix(accountType, accountId),
+                tokens.session(),
+                sessionTtl(accountType, now, now),
+                refreshSessionPolicy.maxSessions(accountType)
         );
 
-        RefreshTokenSession session = new RefreshTokenSession(
-                sessionId,
-                accountTokenData.accountId(),
-                tokenHasher.hash(refreshToken),
-                refreshTokenId,
-                null,
-                now
-        );
-
-        String sessionKey = RefreshSessionRedisKeyFactory.session(
-                accountType,
-                accountTokenData.accountId()
-        );
-
-        redisService.set(
-                sessionKey,
-                session,
-                refreshTokenTtl()
-        );
+        accessTokenRevocationService.revokeSessions(accountType, evicted);
 
         log.info(
-                "Refresh session created. accountType={}, accountId={}, sessionId={}",
+                "Refresh session created. accountType={}, accountId={}, evictedSessions={}",
                 accountType,
-                accountTokenData.accountId(),
-                sessionId
+                accountId,
+                evicted.size()
         );
 
-        return new AuthTokenResponse(
-                accessToken,
-                refreshToken
-        );
+        return tokens.response();
     }
 
     @Override
@@ -104,14 +86,11 @@ public class RefreshSessionServiceImpl implements RefreshSessionService {
             AccountType expectedAccountType,
             String refreshToken
     ) {
-        RefreshTokenClaims refreshTokenClaims = parseAndValidateRefreshToken(
-                expectedAccountType,
-                refreshToken
-        );
+        RefreshTokenClaims claims = parseRefreshToken(expectedAccountType, refreshToken);
 
         return new RefreshTokenAccountData(
-                refreshTokenClaims.accountType(),
-                refreshTokenClaims.subjectId()
+                claims.accountType(),
+                claims.subjectId()
         );
     }
 
@@ -121,94 +100,60 @@ public class RefreshSessionServiceImpl implements RefreshSessionService {
             String refreshToken,
             AccountTokenData accountTokenData
     ) {
-        RefreshTokenClaims refreshTokenClaims = parseAndValidateRefreshToken(
-                expectedAccountType,
-                refreshToken
-        );
+        RefreshTokenClaims claims = parseRefreshToken(expectedAccountType, refreshToken);
+        String sessionKey = sessionKey(claims);
+        String indexKey = indexKey(claims);
 
-        if (!refreshTokenClaims.subjectId().equals(accountTokenData.accountId())) {
-            throw tokenInvalid();
-        }
+        RefreshTokenSession current = requireCurrentToken(sessionKey, indexKey, claims);
 
-        String sessionKey = RefreshSessionRedisKeyFactory.session(
-                refreshTokenClaims.accountType(),
-                refreshTokenClaims.subjectId()
-        );
+        Instant now = Instant.now();
+        Duration ttl = sessionTtl(claims.accountType(), current.authenticatedAt(), now);
 
-        RefreshTokenSession currentSession = redisService.get(
-                        sessionKey,
-                        RefreshTokenSession.class
-                )
-                .orElseThrow(this::tokenInvalid);
+        if (!ttl.isPositive()) {
+            if (refreshSessionRedisStore.deleteIfJtiMatches(sessionKey, indexKey, claims.sid(), claims.jti())) {
+                accessTokenRevocationService.revokeSession(claims.accountType(), claims.sid());
+            }
 
-        validateCurrentSession(refreshTokenClaims, currentSession);
+            log.info(
+                    "Refresh session reached absolute timeout. accountType={}, accountId={}",
+                    claims.accountType(),
+                    claims.subjectId()
+            );
 
-        String suppliedTokenHash = tokenHasher.hash(refreshToken);
-
-        if (isTokenMismatch(
-                refreshTokenClaims,
-                currentSession,
-                suppliedTokenHash
-        )) {
-            revokeReusedSession(
-                    sessionKey,
-                    refreshTokenClaims.accountType(),
-                    currentSession
+            throw new BusinessException(
+                    HttpStatus.UNAUTHORIZED,
+                    ErrorCode.TOKEN_EXPIRED
             );
         }
 
-        Instant now = Instant.now();
-        UUID newRefreshTokenId = UUID.randomUUID();
-        Set<String> roles = Set.copyOf(accountTokenData.roles());
-
-        String newAccessToken = jwtTokenGenerator.generateAccessToken(
-                accountTokenData.accountId(),
-                refreshTokenClaims.accountType(),
-                roles,
+        IssuedTokens tokens = issueTokens(
+                claims.subjectId(),
+                claims.accountType(),
+                accountTokenData.roles(),
+                claims.sid(),
+                current.authenticatedAt(),
                 now
         );
 
-        String newRefreshToken = jwtTokenGenerator.generateRefreshToken(
-                accountTokenData.accountId(),
-                refreshTokenClaims.accountType(),
-                refreshTokenClaims.sessionId(),
-                newRefreshTokenId,
-                now
-        );
-
-        RefreshTokenSession rotatedSession = new RefreshTokenSession(
-                refreshTokenClaims.sessionId(),
-                accountTokenData.accountId(),
-                tokenHasher.hash(newRefreshToken),
-                newRefreshTokenId,
-                currentSession.jti(),
-                now
-        );
-
-        RedisCompareAndSetResult result = redisService.compareAndSet(
+        RedisCompareAndSetResult result = refreshSessionRedisStore.compareAndSet(
                 sessionKey,
-                currentSession,
-                rotatedSession,
-                refreshTokenTtl()
+                indexKey,
+                claims.jti(),
+                tokens.session(),
+                ttl
         );
 
-        handleRotationResult(
-                result,
-                sessionKey,
-                refreshTokenClaims
-        );
+        if (result != RedisCompareAndSetResult.UPDATED) {
+            throw tokenInvalid();
+        }
 
         log.info(
-                "Refresh token rotated. accountType={}, accountId={}, sessionId={}",
-                refreshTokenClaims.accountType(),
-                accountTokenData.accountId(),
-                refreshTokenClaims.sessionId()
+                "Refresh token rotated. accountType={}, accountId={}",
+                claims.accountType(),
+                claims.subjectId()
         );
 
-        return new AuthTokenResponse(
-                newAccessToken,
-                newRefreshToken
-        );
+        return tokens.response();
     }
 
     @Override
@@ -216,62 +161,24 @@ public class RefreshSessionServiceImpl implements RefreshSessionService {
             AccountType expectedAccountType,
             String refreshToken
     ) {
-        RefreshTokenClaims refreshTokenClaims = parseAndValidateRefreshToken(
-                expectedAccountType,
-                refreshToken
+        RefreshTokenClaims claims = parseRefreshToken(expectedAccountType, refreshToken);
+
+        boolean deleted = refreshSessionRedisStore.deleteIfJtiMatches(
+                sessionKey(claims),
+                indexKey(claims),
+                claims.sid(),
+                claims.jti()
         );
 
-        String sessionKey = RefreshSessionRedisKeyFactory.session(
-                refreshTokenClaims.accountType(),
-                refreshTokenClaims.subjectId()
-        );
-
-        RefreshTokenSession currentSession = redisService.get(
-                        sessionKey,
-                        RefreshTokenSession.class
-                )
-                .orElse(null);
-
-        if (currentSession == null) {
-            return;
-        }
-
-        if (!refreshTokenClaims.subjectId().equals(currentSession.accountId())) {
-            throw tokenInvalid();
-        }
-
-        if (!refreshTokenClaims.sessionId().equals(currentSession.sessionId())) {
-            return;
-        }
-
-        String suppliedTokenHash = tokenHasher.hash(refreshToken);
-
-        if (isTokenMismatch(
-                refreshTokenClaims,
-                currentSession,
-                suppliedTokenHash
-        )) {
-            revokeReusedSession(
-                    sessionKey,
-                    refreshTokenClaims.accountType(),
-                    currentSession
-            );
-        }
-
-        RefreshSessionRevokeResult result = refreshSessionRedisStore.revokeSessionFamily(
-                sessionKey,
-                refreshTokenClaims.sessionId()
-        );
-
-        if (result != RefreshSessionRevokeResult.DELETED) {
-            return;
+        if (deleted) {
+            accessTokenRevocationService.revokeSession(claims.accountType(), claims.sid());
         }
 
         log.info(
-                "Refresh session revoked. accountType={}, accountId={}, sessionId={}",
-                refreshTokenClaims.accountType(),
-                refreshTokenClaims.subjectId(),
-                refreshTokenClaims.sessionId()
+                "Refresh session logout. accountType={}, accountId={}, deleted={}",
+                claims.accountType(),
+                claims.subjectId(),
+                deleted
         );
     }
 
@@ -280,24 +187,86 @@ public class RefreshSessionServiceImpl implements RefreshSessionService {
             AccountType accountType,
             Long accountId
     ) {
-        String sessionKey = RefreshSessionRedisKeyFactory.session(
-                accountType,
-                accountId
+        int deleted = refreshSessionRedisStore.deleteAll(
+                RefreshSessionRedisKeyFactory.sessionIndex(accountType, accountId),
+                RefreshSessionRedisKeyFactory.sessionPrefix(accountType, accountId)
         );
 
-        boolean deleted = redisService.delete(sessionKey);
+        accessTokenRevocationService.revokeIssuedBefore(accountType, accountId, Instant.now());
 
         log.info(
-                "Refresh session revoked by account. accountType={}, accountId={}, sessionExisted={}",
+                "Refresh sessions revoked by account. accountType={}, accountId={}, deletedSessions={}",
                 accountType,
                 accountId,
                 deleted
         );
     }
 
-    private RefreshTokenClaims parseRefreshToken(String refreshToken) {
+    private RefreshTokenSession requireCurrentToken(
+            String sessionKey,
+            String indexKey,
+            RefreshTokenClaims claims
+    ) {
+        RefreshTokenSession session = redisService.get(sessionKey, RefreshTokenSession.class)
+                .orElseThrow(this::tokenInvalid);
+
+        if (!claims.jti().equals(session.jti())) {
+            boolean revoked = refreshSessionRedisStore.delete(sessionKey, indexKey, claims.sid());
+            accessTokenRevocationService.revokeSession(claims.accountType(), claims.sid());
+
+            log.warn(
+                    "Refresh token reuse detected. accountType={}, accountId={}, sessionRevoked={}",
+                    claims.accountType(),
+                    claims.subjectId(),
+                    revoked
+            );
+
+            throw tokenInvalid();
+        }
+
+        return session;
+    }
+
+    private IssuedTokens issueTokens(
+            Long accountId,
+            AccountType accountType,
+            Set<String> roles,
+            UUID sid,
+            Instant authenticatedAt,
+            Instant now
+    ) {
+        UUID refreshTokenId = UUID.randomUUID();
+
+        String accessToken = jwtTokenGenerator.generateAccessToken(
+                accountId,
+                accountType,
+                Set.copyOf(roles),
+                sid,
+                now
+        );
+
+        String refreshToken = jwtTokenGenerator.generateRefreshToken(
+                accountId,
+                accountType,
+                sid,
+                refreshTokenId,
+                now
+        );
+
+        return new IssuedTokens(
+                new AuthTokenResponse(accessToken, refreshToken),
+                new RefreshTokenSession(sid, refreshTokenId, authenticatedAt, now)
+        );
+    }
+
+    private RefreshTokenClaims parseRefreshToken(
+            AccountType expectedAccountType,
+            String refreshToken
+    ) {
+        RefreshTokenClaims claims;
+
         try {
-            return jwtTokenParser.parseRefreshToken(refreshToken);
+            claims = jwtTokenParser.parseRefreshToken(refreshToken);
         } catch (ExpiredJwtException exception) {
             throw new BusinessException(
                     HttpStatus.UNAUTHORIZED,
@@ -306,100 +275,44 @@ public class RefreshSessionServiceImpl implements RefreshSessionService {
         } catch (JwtException | IllegalArgumentException exception) {
             throw tokenInvalid();
         }
-    }
 
-    private RefreshTokenClaims parseAndValidateRefreshToken(
-            AccountType expectedAccountType,
-            String refreshToken
-    ) {
-        RefreshTokenClaims refreshTokenClaims = parseRefreshToken(refreshToken);
-
-        if (refreshTokenClaims.accountType() != expectedAccountType) {
+        if (claims.accountType() != expectedAccountType) {
             throw tokenInvalid();
         }
 
-        return refreshTokenClaims;
+        return claims;
     }
 
-    private void validateCurrentSession(
-            RefreshTokenClaims refreshTokenClaims,
-            RefreshTokenSession session
-    ) {
-        if (!refreshTokenClaims.subjectId().equals(session.accountId())
-                || !refreshTokenClaims.sessionId().equals(session.sessionId())) {
-            throw tokenInvalid();
-        }
-    }
-
-    private boolean isTokenMismatch(
-            RefreshTokenClaims refreshTokenClaims,
-            RefreshTokenSession session,
-            String suppliedTokenHash
-    ) {
-        return !refreshTokenClaims.jti().equals(session.jti())
-                || !suppliedTokenHash.equals(session.refreshTokenHash());
-    }
-
-    private void handleRotationResult(
-            RedisCompareAndSetResult result,
-            String sessionKey,
-            RefreshTokenClaims refreshTokenClaims
-    ) {
-        if (result == RedisCompareAndSetResult.UPDATED) {
-            return;
-        }
-
-        if (result == RedisCompareAndSetResult.NOT_FOUND) {
-            throw tokenInvalid();
-        }
-
-        RefreshTokenSession latestSession = redisService.get(
-                        sessionKey,
-                        RefreshTokenSession.class
-                )
-                .orElseThrow(this::tokenInvalid);
-
-        if (!refreshTokenClaims.sessionId().equals(latestSession.sessionId())) {
-            throw tokenInvalid();
-        }
-
-        revokeReusedSession(
-                sessionKey,
-                refreshTokenClaims.accountType(),
-                latestSession
+    private String sessionKey(RefreshTokenClaims claims) {
+        return RefreshSessionRedisKeyFactory.session(
+                claims.accountType(),
+                claims.subjectId(),
+                claims.sid()
         );
     }
 
-    private void revokeReusedSession(
-            String sessionKey,
+    private String indexKey(RefreshTokenClaims claims) {
+        return RefreshSessionRedisKeyFactory.sessionIndex(
+                claims.accountType(),
+                claims.subjectId()
+        );
+    }
+
+    private Duration sessionTtl(
             AccountType accountType,
-            RefreshTokenSession expectedSession
+            Instant authenticatedAt,
+            Instant now
     ) {
-        RefreshSessionRevokeResult result = refreshSessionRedisStore.revokeSessionFamily(
-                sessionKey,
-                expectedSession.sessionId()
-        );
+        Duration idleTimeout = Duration.ofDays(jwtConfig.getRefreshTokenDays());
+        Duration absoluteTimeout = refreshSessionPolicy.absoluteTimeout(accountType);
 
-        if (result == RefreshSessionRevokeResult.DIFFERENT_SESSION) {
-            throw tokenInvalid();
+        if (absoluteTimeout.isZero()) {
+            return idleTimeout;
         }
 
-        log.warn(
-                "Refresh token reuse detected. accountType={}, accountId={}, sessionId={}, revokeResult={}",
-                accountType,
-                expectedSession.accountId(),
-                expectedSession.sessionId(),
-                result
-        );
+        Duration remaining = Duration.between(now, authenticatedAt.plus(absoluteTimeout));
 
-        throw new BusinessException(
-                HttpStatus.UNAUTHORIZED,
-                ErrorCode.REFRESH_TOKEN_REUSED
-        );
-    }
-
-    private Duration refreshTokenTtl() {
-        return Duration.ofDays(jwtConfig.getRefreshTokenDays());
+        return remaining.compareTo(idleTimeout) < 0 ? remaining : idleTimeout;
     }
 
     private BusinessException tokenInvalid() {
@@ -407,5 +320,11 @@ public class RefreshSessionServiceImpl implements RefreshSessionService {
                 HttpStatus.UNAUTHORIZED,
                 ErrorCode.TOKEN_INVALID
         );
+    }
+
+    private record IssuedTokens(
+            AuthTokenResponse response,
+            RefreshTokenSession session
+    ) {
     }
 }

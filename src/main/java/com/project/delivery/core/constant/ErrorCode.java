@@ -18,6 +18,7 @@ public class ErrorCode {
 
     public static final String VALIDATE_ERROR = "error.validation";
     public static final String SYSTEM_ERROR = "error.system";
+    public static final String SERVICE_UNAVAILABLE = "error.service.unavailable";
     public static final String ACCESS_DENIED = "error.access.denied";
     public static final String CONSTRAINT_ERROR = "error.constrain";
     public static final String BAD_CREDENTIALS = "error.bad.credentials";
@@ -33,9 +34,6 @@ public class ErrorCode {
     public static final String USER_USERNAME_EXISTS = "error.user.username.exists";
 
     public static final String MALFORMED_JSON = "MALFORMED_JSON";
-
-    public static final String REFRESH_TOKEN_REUSED =
-            "error.auth.refresh.token.reused";
 
     public static final String AUTH_SESSION_NOT_FOUND =
             "error.auth.session.not.found";

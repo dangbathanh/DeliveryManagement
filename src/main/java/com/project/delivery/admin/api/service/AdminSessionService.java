@@ -9,6 +9,4 @@ public interface AdminSessionService {
     AuthTokenResponse rotate(String refreshToken);
 
     void revoke(String refreshToken);
-
-    void revokeAll(Long adminId);
 }

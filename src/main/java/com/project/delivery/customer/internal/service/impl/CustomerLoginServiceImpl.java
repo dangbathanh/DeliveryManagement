@@ -54,18 +54,8 @@ public class CustomerLoginServiceImpl implements CustomerLoginService {
         CustomerUserDetails userDetails =
                 (CustomerUserDetails) authentication.getPrincipal();
 
-        AccountTokenData accountTokenData;
-
-        try {
-            accountTokenData = customerLoginAccountStateService
-                    .loadEligibleAccount(userDetails.getId());
-        } catch (BusinessException exception) {
-            refreshSessionService.revokeAllSessions(
-                    AccountType.CUSTOMER,
-                    userDetails.getId()
-            );
-            throw exception;
-        }
+        AccountTokenData accountTokenData = customerLoginAccountStateService
+                .loadEligibleAccount(userDetails.getId());
 
         AuthTokenResponse response = refreshSessionService.createSession(
                 AccountType.CUSTOMER,

@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
@@ -74,14 +75,13 @@ class AdminSessionServiceImplTest {
     }
 
     @Test
-    void create_whenAccountIsMissing_revokesExistingSessionAndRejectsLogin() {
+    void create_whenAccountIsMissing_rejectsLogin() {
         when(adminAccountRepository.findByIdForUpdate(ADMIN_ID)).thenReturn(Optional.empty());
 
         BusinessException failure = assertThrows(BusinessException.class, () -> service.create(ADMIN_ID));
 
         assertEquals(HttpStatus.UNAUTHORIZED, failure.getHttpStatus());
         assertEquals(ErrorCode.TOKEN_INVALID, failure.getCode());
-        verify(refreshSessionService).revokeAllSessions(AccountType.ADMIN, ADMIN_ID);
-        verifyNoMoreInteractions(refreshSessionService);
+        verifyNoInteractions(refreshSessionService);
     }
 }

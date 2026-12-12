@@ -56,18 +56,8 @@ public class ShipperLoginServiceImpl implements ShipperLoginService {
         ShipperUserDetails userDetails =
                 (ShipperUserDetails) authentication.getPrincipal();
 
-        AccountTokenData accountTokenData;
-
-        try {
-            accountTokenData = shipperLoginAccountStateService
-                    .loadEligibleAccount(userDetails.getId());
-        } catch (BusinessException exception) {
-            refreshSessionService.revokeAllSessions(
-                    AccountType.SHIPPER,
-                    userDetails.getId()
-            );
-            throw exception;
-        }
+        AccountTokenData accountTokenData = shipperLoginAccountStateService
+                .loadEligibleAccount(userDetails.getId());
 
         AuthTokenResponse response = refreshSessionService.createSession(
                 AccountType.SHIPPER,

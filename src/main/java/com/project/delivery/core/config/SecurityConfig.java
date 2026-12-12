@@ -1,7 +1,9 @@
 package com.project.delivery.core.config;
 
+import com.project.delivery.core.constant.AccountType;
 import com.project.delivery.core.security.JwtAuthenticationEntryPoint;
 import com.project.delivery.core.security.JwtAuthenticationFilter;
+import jakarta.servlet.DispatcherType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
@@ -80,8 +82,20 @@ public class SecurityConfig {
                 .cors(cors -> cors.configurationSource(corsConfig.corsConfigurationSource()))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(getPublicUris()).permitAll()
-                        .anyRequest().authenticated())
+                        .requestMatchers("/customer/**", "/receiver/**")
+                        .hasAuthority(AccountType.CUSTOMER.accountAuthority())
+                        .requestMatchers("/shipper/**")
+                        .hasAuthority(AccountType.SHIPPER.accountAuthority())
+                        .requestMatchers("/admin/**")
+                        .hasAuthority(AccountType.ADMIN.accountAuthority())
+                        .requestMatchers("/notifications/**")
+                        .hasAnyAuthority(
+                                AccountType.CUSTOMER.accountAuthority(),
+                                AccountType.SHIPPER.accountAuthority()
+                        )
+                        .anyRequest().denyAll())
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(jwtAuthenticationEntryPoint))
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 

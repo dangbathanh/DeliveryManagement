@@ -4,11 +4,9 @@ import java.time.Instant;
 import java.util.UUID;
 
 public record RefreshTokenSession(
-        UUID sessionId,
-        Long accountId,
-        String refreshTokenHash,
+        UUID sid,
         UUID jti,
-        UUID parentId,
+        Instant authenticatedAt,
         Instant issuedAt
 ) {
 }

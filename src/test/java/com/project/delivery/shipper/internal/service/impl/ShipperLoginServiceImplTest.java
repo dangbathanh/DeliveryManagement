@@ -96,7 +96,7 @@ class ShipperLoginServiceImplTest {
     }
 
     @Test
-    void login_whenAccountStateIsRejected_revokesExistingSessionAndPropagatesFailure() {
+    void login_whenAccountStateIsRejected_propagatesFailureWithoutCreatingSession() {
         ShipperLoginRequest request = new ShipperLoginRequest(PHONE_NUMBER, PASSWORD);
         BusinessException expected = new BusinessException(HttpStatus.FORBIDDEN, ErrorCode.ACCOUNT_BANNED);
         stubSuccessfulAuthentication();
@@ -105,8 +105,7 @@ class ShipperLoginServiceImplTest {
         BusinessException failure = assertThrows(BusinessException.class, () -> service.login(request));
 
         assertSame(expected, failure);
-        verify(refreshSessionService).revokeAllSessions(AccountType.SHIPPER, SHIPPER_ID);
-        verifyNoMoreInteractions(refreshSessionService);
+        verifyNoInteractions(refreshSessionService);
     }
 
     @Test
