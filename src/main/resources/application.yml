@@ -41,6 +41,8 @@ spring:
       username: "${REDIS_USERNAME:default}"
       password: "${REDIS_PASSWORD}"
       database: "${REDIS_DATABASE:0}"
+      timeout: "${REDIS_COMMAND_TIMEOUT:2s}"
+      connect-timeout: "${REDIS_CONNECT_TIMEOUT:1s}"
 
   liquibase:
     change-log: classpath:db/changelog/db.changelog-master.xml
@@ -132,8 +134,22 @@ app:
   # JWT Configuration
   jwt:
     secret-key: "${JWT_SECRET_KEY}"
+    issuer: "${JWT_ISSUER:delivery-api}"
+    audience: "${JWT_AUDIENCE:delivery-api}"
     access-token-expiration-minutes: 15
     refresh-token-expiration-days: 7
+    clock-skew-seconds: 30
+
+  auth:
+    session:
+      absolute-timeout:
+        customer: 0s
+        shipper: 0s
+        admin: 0s
+      max-sessions:
+        customer: 3
+        shipper: 1
+        admin: 1
 
   # Async Thread Pool Configuration
   async:

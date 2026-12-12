@@ -3,21 +3,30 @@ package com.project.delivery.core.security;
 import com.project.delivery.core.constant.AccountType;
 import com.project.delivery.core.constant.JwtTokenType;
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtParser;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.MalformedJwtException;
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
 import java.security.Key;
+import java.time.Instant;
 import java.util.*;
 import java.util.stream.Collectors;
 
 @Component
-@RequiredArgsConstructor
 public class JwtTokenParser {
 
-    private final Key key;
+    private final JwtParser jwtParser;
+
+    public JwtTokenParser(JwtConfig jwtConfig, Key key) {
+        this.jwtParser = Jwts.parser()
+                .verifyWith((SecretKey) key)
+                .requireIssuer(jwtConfig.getIssuer())
+                .requireAudience(jwtConfig.getAudience())
+                .clockSkewSeconds(jwtConfig.getClockSkewSeconds())
+                .build();
+    }
 
     public JwtClaims parseAccessToken(String token) {
         Claims claims = parseAllClaims(token);
@@ -28,7 +37,9 @@ public class JwtTokenParser {
                 requireSubjectId(claims),
                 requireAccountType(claims),
                 parseRoles(claims),
-                requireUuid(claims.getId(), "jti")
+                requireUuid(claims.get("sid", String.class), "sid"),
+                requireUuid(claims.getId(), "jti"),
+                requireIssuedAt(claims)
         );
     }
 
@@ -40,22 +51,21 @@ public class JwtTokenParser {
         return new RefreshTokenClaims(
                 requireSubjectId(claims),
                 requireAccountType(claims),
-                requireUuid(
-                        claims.get("sessionId", String.class),
-                        "sessionId"
-                ),
-                requireUuid(claims.getId(), "jti"),
-                requireDate(claims.getIssuedAt(), "iat").toInstant(),
-                requireDate(claims.getExpiration(), "exp").toInstant()
+                requireUuid(claims.get("sid", String.class), "sid"),
+                requireUuid(claims.getId(), "jti")
         );
     }
 
     private Claims parseAllClaims(String token) {
-        return Jwts.parser()
-                .verifyWith((SecretKey) key)
-                .build()
+        Claims claims = jwtParser
                 .parseSignedClaims(token)
                 .getPayload();
+
+        if (claims.getExpiration() == null) {
+            throw new MalformedJwtException("Missing exp claim");
+        }
+
+        return claims;
     }
 
     private void requireTokenType(
@@ -126,6 +136,16 @@ public class JwtTokenParser {
         }
     }
 
+    private Instant requireIssuedAt(Claims claims) {
+        if (claims.getIssuedAt() == null) {
+            throw new MalformedJwtException(
+                    "Missing iat claim"
+            );
+        }
+
+        return claims.getIssuedAt().toInstant();
+    }
+
     private Set<String> parseRoles(Claims claims) {
         Object value = claims.get("roles");
 
@@ -156,18 +176,5 @@ public class JwtTokenParser {
                     exception
             );
         }
-    }
-
-    private Date requireDate(
-            Date value,
-            String claimName
-    ) {
-        if (value == null) {
-            throw new MalformedJwtException(
-                    "Missing " + claimName + " claim"
-            );
-        }
-
-        return value;
     }
 }

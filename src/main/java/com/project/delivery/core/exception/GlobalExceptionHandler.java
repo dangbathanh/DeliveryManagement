@@ -7,7 +7,10 @@ import com.project.delivery.core.util.ResponseUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.QueryTimeoutException;
+import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
@@ -163,6 +166,26 @@ public class GlobalExceptionHandler {
                 messageCommon.getMessage(
                         ErrorCode.PAYMENT_PROVIDER_UNAVAILABLE
                 )
+        );
+    }
+
+    @ExceptionHandler({
+            RedisConnectionFailureException.class,
+            QueryTimeoutException.class
+    })
+    public ResponseEntity<ApiResponse<Object>> handleServiceUnavailable(
+            DataAccessException exception
+    ) {
+        log.error(
+                "Backing service unavailable. exceptionType={}",
+                exception.getClass().getName(),
+                exception
+        );
+
+        return ResponseUtils.error(
+                SERVICE_UNAVAILABLE,
+                ErrorCode.SERVICE_UNAVAILABLE,
+                messageCommon.getMessage(ErrorCode.SERVICE_UNAVAILABLE)
         );
     }
 

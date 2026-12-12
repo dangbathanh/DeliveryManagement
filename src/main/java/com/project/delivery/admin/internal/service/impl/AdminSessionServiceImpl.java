@@ -60,20 +60,12 @@ public class AdminSessionServiceImpl implements AdminSessionService {
         refreshSessionService.revokeSession(AccountType.ADMIN, refreshToken);
     }
 
-    @Override
-    public void revokeAll(Long adminId) {
-        refreshSessionService.revokeAllSessions(AccountType.ADMIN, adminId);
-    }
-
     private AdminAccount loadAdmin(Long adminId) {
         AdminAccount admin = adminAccountRepository.findByIdForUpdate(adminId)
-                .orElseThrow(() -> {
-                    revokeAll(adminId);
-                    return tokenInvalid();
-                });
+                .orElseThrow(this::tokenInvalid);
 
         if (!admin.isActive()) {
-            revokeAll(admin.getId());
+            refreshSessionService.revokeAllSessions(AccountType.ADMIN, admin.getId());
             throw new BusinessException(
                     HttpStatus.FORBIDDEN,
                     ErrorCode.ACCOUNT_INACTIVE

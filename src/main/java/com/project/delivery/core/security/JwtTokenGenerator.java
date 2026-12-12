@@ -2,6 +2,7 @@ package com.project.delivery.core.security;
 
 import com.project.delivery.core.constant.AccountType;
 import com.project.delivery.core.constant.JwtTokenType;
+import io.jsonwebtoken.JwtBuilder;
 import io.jsonwebtoken.Jwts;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -24,6 +25,7 @@ public class JwtTokenGenerator {
             Long subjectId,
             AccountType domain,
             Set<String> roles,
+            UUID sid,
             Instant now
     ) {
         Instant expiresAt = now.plus(
@@ -31,13 +33,16 @@ public class JwtTokenGenerator {
                 ChronoUnit.MINUTES
         );
 
-        var builder = Jwts.builder()
-                .subject(subjectId.toString())
-                .id(UUID.randomUUID().toString())
-                .claim("accountType", domain.name())
-                .claim("tokenType", JwtTokenType.ACCESS.name())
-                .issuedAt(Date.from(now))
-                .expiration(Date.from(expiresAt));
+        JwtBuilder builder = baseBuilder(
+                subjectId,
+                domain,
+                JwtTokenType.ACCESS,
+                UUID.randomUUID(),
+                now,
+                expiresAt
+        );
+
+        builder.claim("sid", sid.toString());
 
         if (!roles.isEmpty()) {
             builder.claim("roles", roles);
@@ -51,7 +56,7 @@ public class JwtTokenGenerator {
     public String generateRefreshToken(
             Long subjectId,
             AccountType domain,
-            UUID sessionId,
+            UUID sid,
             UUID jti,
             Instant now
     ) {
@@ -60,15 +65,35 @@ public class JwtTokenGenerator {
                 ChronoUnit.DAYS
         );
 
+        return baseBuilder(
+                subjectId,
+                domain,
+                JwtTokenType.REFRESH,
+                jti,
+                now,
+                expiresAt
+        )
+                .claim("sid", sid.toString())
+                .signWith(key)
+                .compact();
+    }
+
+    private JwtBuilder baseBuilder(
+            Long subjectId,
+            AccountType domain,
+            JwtTokenType tokenType,
+            UUID jti,
+            Instant issuedAt,
+            Instant expiresAt
+    ) {
         return Jwts.builder()
+                .issuer(jwtConfig.getIssuer())
+                .audience().add(jwtConfig.getAudience()).and()
                 .subject(subjectId.toString())
                 .id(jti.toString())
                 .claim("accountType", domain.name())
-                .claim("tokenType", JwtTokenType.REFRESH.name())
-                .claim("sessionId", sessionId.toString())
-                .issuedAt(Date.from(now))
-                .expiration(Date.from(expiresAt))
-                .signWith(key)
-                .compact();
+                .claim("tokenType", tokenType.name())
+                .issuedAt(Date.from(issuedAt))
+                .expiration(Date.from(expiresAt));
     }
 }

@@ -4,7 +4,6 @@ import com.project.delivery.core.constant.AccountType;
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.JwtException;
 import org.junit.jupiter.api.Test;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -14,21 +13,17 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 class JwtTokenTest {
-    private final JwtConfig config = new JwtConfig();
-
-    JwtTokenTest() {
-        ReflectionTestUtils.setField(config, "secretKey", "unit-test-signing-key-0123456789abcdef");
-        ReflectionTestUtils.setField(config, "accessTokenMinutes", 5L);
-        ReflectionTestUtils.setField(config, "refreshTokenDays", 7L);
-    }
+    private final JwtConfig config = JwtTestConfigs.jwtConfig();
+    private final java.security.Key key = config.jwtSigningKey();
+    private final JwtTokenGenerator generator = new JwtTokenGenerator(config, key);
+    private final JwtTokenParser parser = new JwtTokenParser(config, key);
 
     @Test
     void parsesSignedAccessClaims() {
-        var key = config.jwtSigningKey();
-        String token = new JwtTokenGenerator(config, key).generateAccessToken(
-                42L, AccountType.ADMIN, Set.of("ADMIN"), Instant.now());
+        String token = generator.generateAccessToken(
+                42L, AccountType.ADMIN, Set.of("ADMIN"), UUID.randomUUID(), Instant.now());
 
-        JwtClaims claims = new JwtTokenParser(key).parseAccessToken(token);
+        JwtClaims claims = parser.parseAccessToken(token);
 
         assertEquals(42L, claims.subjectId());
         assertEquals(AccountType.ADMIN, claims.accountType());
@@ -37,19 +32,17 @@ class JwtTokenTest {
 
     @Test
     void rejectsExpiredAccessToken() {
-        var key = config.jwtSigningKey();
-        String token = new JwtTokenGenerator(config, key).generateAccessToken(
-                42L, AccountType.CUSTOMER, Set.of(), Instant.now().minus(1, ChronoUnit.DAYS));
+        String token = generator.generateAccessToken(
+                42L, AccountType.CUSTOMER, Set.of(), UUID.randomUUID(), Instant.now().minus(1, ChronoUnit.DAYS));
 
-        assertThrows(ExpiredJwtException.class, () -> new JwtTokenParser(key).parseAccessToken(token));
+        assertThrows(ExpiredJwtException.class, () -> parser.parseAccessToken(token));
     }
 
     @Test
     void rejectsRefreshTokenOnAccessPath() {
-        var key = config.jwtSigningKey();
-        String token = new JwtTokenGenerator(config, key).generateRefreshToken(
+        String token = generator.generateRefreshToken(
                 42L, AccountType.CUSTOMER, UUID.randomUUID(), UUID.randomUUID(), Instant.now());
 
-        assertThrows(JwtException.class, () -> new JwtTokenParser(key).parseAccessToken(token));
+        assertThrows(JwtException.class, () -> parser.parseAccessToken(token));
     }
 }

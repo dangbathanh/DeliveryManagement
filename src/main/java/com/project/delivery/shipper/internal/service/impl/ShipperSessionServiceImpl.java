@@ -7,7 +7,6 @@ import com.project.delivery.auth.api.service.RefreshSessionService;
 import com.project.delivery.core.constant.AccountType;
 import com.project.delivery.core.constant.ErrorCode;
 import com.project.delivery.core.exception.BusinessException;
-import com.project.delivery.shipper.api.model.ShipperAccessStatus;
 import com.project.delivery.shipper.api.service.ShipperSessionService;
 import com.project.delivery.shipper.internal.entity.Shipper;
 import com.project.delivery.shipper.internal.repository.ShipperRepository;
@@ -35,14 +34,12 @@ public class ShipperSessionServiceImpl implements ShipperSessionService {
                         refreshToken
                 );
 
-        Shipper shipper = loadShipperForSession(
-                tokenAccount.accountId()
-        );
+        Shipper shipper = loadEligibleShipper(tokenAccount.accountId());
 
         return refreshSessionService.rotateSession(
                 AccountType.SHIPPER,
                 refreshToken,
-                toTokenData(shipper)
+                new AccountTokenData(shipper.getId(), Set.of())
         );
     }
 
@@ -54,68 +51,36 @@ public class ShipperSessionServiceImpl implements ShipperSessionService {
         );
     }
 
-    private Shipper loadShipperForSession(Long shipperId) {
+    private Shipper loadEligibleShipper(Long shipperId) {
         Shipper shipper = shipperRepository.findByIdForUpdate(shipperId)
-                .orElseThrow(() -> {
-                    revokeAllSessions(shipperId);
-                    return tokenInvalid();
-                });
+                .orElseThrow(this::tokenInvalid);
 
         shipper.restoreExpiredSuspension(Instant.now());
-
-        ShipperAccessStatus accessStatus = shipper.getAccessStatus();
-
-        rejectRestrictedShipper(
-                shipper.getId(),
-                accessStatus
-        );
-
-        if (accessStatus == ShipperAccessStatus.INACTIVE) {
-            revokeAllSessions(shipper.getId());
-
-            throw new BusinessException(
-                    HttpStatus.FORBIDDEN,
-                    ErrorCode.ACCOUNT_INACTIVE
-            );
-        }
+        rejectIneligibleShipper(shipper);
 
         return shipper;
     }
 
-    private AccountTokenData toTokenData(Shipper shipper) {
-        return new AccountTokenData(
-                shipper.getId(),
-                Set.of()
-        );
-    }
+    private void rejectIneligibleShipper(Shipper shipper) {
+        String errorCode = switch (shipper.getAccessStatus()) {
+            case ACTIVE -> null;
+            case INACTIVE -> ErrorCode.ACCOUNT_INACTIVE;
+            case SUSPENDED -> ErrorCode.ACCOUNT_SUSPENDED;
+            case BANNED -> ErrorCode.ACCOUNT_BANNED;
+        };
 
-    private void rejectRestrictedShipper(
-            Long shipperId,
-            ShipperAccessStatus accessStatus
-    ) {
-        if (accessStatus == ShipperAccessStatus.SUSPENDED) {
-            revokeAllSessions(shipperId);
-
-            throw new BusinessException(
-                    HttpStatus.FORBIDDEN,
-                    ErrorCode.ACCOUNT_SUSPENDED
-            );
+        if (errorCode == null) {
+            return;
         }
 
-        if (accessStatus == ShipperAccessStatus.BANNED) {
-            revokeAllSessions(shipperId);
-
-            throw new BusinessException(
-                    HttpStatus.FORBIDDEN,
-                    ErrorCode.ACCOUNT_BANNED
-            );
-        }
-    }
-
-    private void revokeAllSessions(Long shipperId) {
         refreshSessionService.revokeAllSessions(
                 AccountType.SHIPPER,
-                shipperId
+                shipper.getId()
+        );
+
+        throw new BusinessException(
+                HttpStatus.FORBIDDEN,
+                errorCode
         );
     }
 

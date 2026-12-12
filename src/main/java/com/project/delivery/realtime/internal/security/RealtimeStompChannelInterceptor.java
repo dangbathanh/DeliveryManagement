@@ -2,6 +2,7 @@ package com.project.delivery.realtime.internal.security;
 
 import com.project.delivery.core.constant.AccountType;
 import com.project.delivery.core.constant.BaseConstant;
+import com.project.delivery.core.security.AccessTokenRevocationService;
 import com.project.delivery.core.security.AppPrincipal;
 import com.project.delivery.core.security.JwtClaims;
 import com.project.delivery.core.security.JwtTokenParser;
@@ -36,6 +37,7 @@ public class RealtimeStompChannelInterceptor
         implements ChannelInterceptor {
 
     private final JwtTokenParser jwtTokenParser;
+    private final AccessTokenRevocationService accessTokenRevocationService;
 
     @Override
     public Message<?> preSend(
@@ -119,6 +121,12 @@ public class RealtimeStompChannelInterceptor
             throw new BadCredentialsException(
                     "Invalid access token",
                     exception
+            );
+        }
+
+        if (accessTokenRevocationService.isRevoked(claims)) {
+            throw new BadCredentialsException(
+                    "Access token has been revoked"
             );
         }
 
