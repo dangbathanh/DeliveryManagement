@@ -97,9 +97,7 @@ public class ShippingPricingServiceImpl implements ShippingPricingService {
     private long calculateReturnFee(long grossShippingFee) {
         int rate = BaseConstant.RETURN_FEE_RATE_PERCENT;
 
-        if (grossShippingFee < 0
-                || rate < 0
-                || rate > BaseConstant.PERCENT_DENOMINATOR) {
+        if (grossShippingFee < 0) {
             throw new IllegalStateException(
                     "Return fee pricing configuration is invalid"
             );
