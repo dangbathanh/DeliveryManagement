@@ -126,21 +126,6 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
     ) {
         validateCustomerId(customerId);
 
-        if (request == null
-                || request.pickupAddressId() == null
-                || request.pickupAddressId() <= 0
-                || request.goodsType() == null
-                || request.goodsWeightTier() == null
-                || request.deliveryProvinceCode() == null
-                || !request.deliveryProvinceCode().matches("\\d{2}")
-                || request.deliveryLatitude() == null
-                || request.deliveryLongitude() == null) {
-            throw new BusinessException(
-                    HttpStatus.BAD_REQUEST,
-                    ErrorCode.VALIDATE_ERROR
-            );
-        }
-
         CustomerOrderCreationContext context =
                 creationContextService.getCreationContext(
                         customerId,
@@ -195,11 +180,11 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
         }
 
         boolean matches =
-                accepted.grossShippingFee().longValue()
+                accepted.grossShippingFee()
                         == calculated.grossShippingFee()
-                && accepted.returnFeeAmount().longValue()
+                && accepted.returnFeeAmount()
                         == calculated.returnFeeAmount()
-                && accepted.returnFeeRatePercent().intValue()
+                && accepted.returnFeeRatePercent()
                         == calculated.returnFeeRatePercent()
                 && accepted.returnFeePayer() == calculated.returnFeePayer()
                 && Objects.equals(
