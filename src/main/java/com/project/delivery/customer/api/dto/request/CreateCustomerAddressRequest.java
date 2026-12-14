@@ -28,10 +28,6 @@ public record CreateCustomerAddressRequest(
         @Size(max = BaseConstant.CUSTOMER_ADDRESS_MAP_MAX_LENGTH)
         String mapAddress,
 
-        @NotBlank
-        @Pattern(regexp = "\\d{2}")
-        String provinceCode,
-
         @NotNull
         @Digits(integer = 2, fraction = 8)
         @DecimalMin("-90.0")

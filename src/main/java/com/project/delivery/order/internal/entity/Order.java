@@ -91,18 +91,8 @@ public class Order extends BaseEntity {
     @Column(name = "sender_phone", nullable = false, length = 20)
     String senderPhone;
 
-    @Column(name = "pickup_detail_address", nullable = false)
-    String pickupDetailAddress;
-
-    @Column(name = "pickup_map_address", nullable = false, columnDefinition = "TEXT")
-    String pickupMapAddress;
-
-    @Column(
-            name = "pickup_province_code",
-            nullable = false,
-            length = BaseConstant.PROVINCE_CODE_LENGTH
-    )
-    String pickupProvinceCode;
+    @Column(name = "pickup_address", nullable = false)
+    String pickupAddress;
 
     @Column(name = "pickup_latitude", nullable = false, precision = 10, scale = 8)
     BigDecimal pickupLatitude;
@@ -116,18 +106,8 @@ public class Order extends BaseEntity {
     @Column(name = "receiver_phone", nullable = false, length = 20)
     String receiverPhone;
 
-    @Column(name = "delivery_detail_address", nullable = false)
-    String deliveryDetailAddress;
-
-    @Column(name = "delivery_map_address", nullable = false, columnDefinition = "TEXT")
-    String deliveryMapAddress;
-
-    @Column(
-            name = "delivery_province_code",
-            nullable = false,
-            length = BaseConstant.PROVINCE_CODE_LENGTH
-    )
-    String deliveryProvinceCode;
+    @Column(name = "delivery_address", nullable = false)
+    String deliveryAddress;
 
     @Column(name = "delivery_latitude", nullable = false, precision = 10, scale = 8)
     BigDecimal deliveryLatitude;

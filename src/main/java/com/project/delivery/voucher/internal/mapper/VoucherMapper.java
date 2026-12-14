@@ -92,8 +92,7 @@ public interface VoucherMapper {
             long grossShippingFee,
             long discountAmount
     ) {
-        if (grossShippingFee < 0
-                || discountAmount < 0
+        if (discountAmount < 0
                 || discountAmount > grossShippingFee) {
             throw new IllegalArgumentException(
                     "Shipping discount amounts are invalid"

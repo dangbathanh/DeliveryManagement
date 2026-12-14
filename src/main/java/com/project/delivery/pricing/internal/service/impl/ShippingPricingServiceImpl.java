@@ -1,26 +1,21 @@
 package com.project.delivery.pricing.internal.service.impl;
 
 import com.project.delivery.core.constant.BaseConstant;
-import com.project.delivery.core.constant.ShippingFeePayer;
 import com.project.delivery.core.constant.ErrorCode;
 import com.project.delivery.core.constant.ShippingRateCardStatus;
 import com.project.delivery.core.exception.BusinessException;
 import com.project.delivery.pricing.api.dto.request.ShippingPricingRequest;
 import com.project.delivery.pricing.api.dto.response.ShippingQuote;
 import com.project.delivery.pricing.api.service.ShippingPricingService;
-import com.project.delivery.pricing.internal.entity.ShippingDistanceTier;
-import com.project.delivery.pricing.internal.entity.ShippingGoodsSurcharge;
-import com.project.delivery.pricing.internal.entity.ShippingPricingConfiguration;
-import com.project.delivery.pricing.internal.entity.ShippingRateCard;
-import com.project.delivery.pricing.internal.entity.ShippingScopeRate;
-import com.project.delivery.pricing.internal.entity.ShippingWeightSurcharge;
+import com.project.delivery.pricing.internal.mapper.ShippingRateCardMapper;
 import com.project.delivery.pricing.internal.repository.ShippingPricingConfigurationRepository;
+import com.project.delivery.pricing.internal.repository.ShippingRateCardRepository;
+import com.project.delivery.pricing.internal.repository.projection.ActiveRateCardView;
+import com.project.delivery.pricing.internal.repository.projection.DistanceTierView;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Comparator;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
@@ -30,67 +25,67 @@ import java.util.List;
 public class ShippingPricingServiceImpl implements ShippingPricingService {
 
     private final ShippingPricingConfigurationRepository configurationRepository;
+    private final ShippingRateCardRepository rateCardRepository;
+    private final ShippingRateCardMapper rateCardMapper;
 
     @Override
-    @Transactional(readOnly = true)
     public ShippingQuote calculate(ShippingPricingRequest request) {
         validateRequest(request);
 
-        ShippingPricingConfiguration configuration =
-                configurationRepository.findById(
-                                BaseConstant.SHIPPING_PRICING_CONFIGURATION_ID
-                        )
-                        .orElseThrow(() -> new IllegalStateException(
-                                "Shipping pricing configuration singleton is missing"
-                        ));
-
-        ShippingRateCard rateCard = configuration.getActiveRateCard();
-
-        if (rateCard == null) {
-            throw new BusinessException(
-                    HttpStatus.SERVICE_UNAVAILABLE,
-                    ErrorCode.SHIPPING_PRICING_NOT_CONFIGURED
-            );
-        }
+        ActiveRateCardView rateCard = configurationRepository
+                .findActiveRateCard(
+                        BaseConstant.SHIPPING_PRICING_CONFIGURATION_ID
+                )
+                .orElseThrow(() -> new BusinessException(
+                        HttpStatus.SERVICE_UNAVAILABLE,
+                        ErrorCode.SHIPPING_PRICING_NOT_CONFIGURED
+                ));
 
         validateActiveRateCard(rateCard);
 
-        ShippingScopeRate scopeRate = findScopeRate(rateCard, request);
-        ShippingGoodsSurcharge goodsSurcharge =
-                findGoodsSurcharge(rateCard, request);
-        ShippingWeightSurcharge weightSurcharge =
-                findWeightSurcharge(rateCard, request);
+        List<DistanceTierView> distanceTiers =
+                rateCardRepository.findDistanceTiers(rateCard.getId());
 
-        validateScopeRate(rateCard, scopeRate);
-        validateSurcharge(rateCard, goodsSurcharge.getAmount());
-        validateSurcharge(rateCard, weightSurcharge.getAmount());
+        validateDistancePricing(rateCard, distanceTiers);
+
+        long goodsSurcharge = rateCardRepository
+                .findGoodsSurchargeAmount(
+                        rateCard.getId(),
+                        request.goodsType()
+                )
+                .orElseThrow(() -> invalidRateCard(rateCard));
+
+        long weightSurcharge = rateCardRepository
+                .findWeightSurchargeAmount(
+                        rateCard.getId(),
+                        request.weightTier()
+                )
+                .orElseThrow(() -> invalidRateCard(rateCard));
+
+        validateSurcharge(rateCard, goodsSurcharge);
+        validateSurcharge(rateCard, weightSurcharge);
 
         long distanceFee = calculateDistanceFee(
                 request.distanceMeters(),
-                scopeRate
+                rateCard,
+                distanceTiers
         );
 
         long grossShippingFee = addExact(
                 rateCard,
-                scopeRate.getBaseFee(),
+                rateCard.getBaseFee(),
                 distanceFee,
-                goodsSurcharge.getAmount(),
-                weightSurcharge.getAmount()
+                goodsSurcharge,
+                weightSurcharge
         );
 
-        return new ShippingQuote(
-                rateCard.getId(),
-                rateCard.getCode(),
-                rateCard.getVersionNumber(),
-                rateCard.getCurrency(),
-                scopeRate.getBaseFee(),
+        return rateCardMapper.toQuote(
+                rateCard,
                 distanceFee,
-                goodsSurcharge.getAmount(),
-                weightSurcharge.getAmount(),
+                goodsSurcharge,
+                weightSurcharge,
                 grossShippingFee,
-                calculateReturnFee(grossShippingFee),
-                BaseConstant.RETURN_FEE_RATE_PERCENT,
-                ShippingFeePayer.SENDER
+                calculateReturnFee(grossShippingFee)
         );
     }
 
@@ -115,7 +110,6 @@ public class ShippingPricingServiceImpl implements ShippingPricingService {
 
     private void validateRequest(ShippingPricingRequest request) {
         if (request == null
-                || request.routeScope() == null
                 || request.goodsType() == null
                 || request.weightTier() == null
                 || request.distanceMeters() < 0
@@ -128,7 +122,7 @@ public class ShippingPricingServiceImpl implements ShippingPricingService {
         }
     }
 
-    private void validateActiveRateCard(ShippingRateCard rateCard) {
+    private void validateActiveRateCard(ActiveRateCardView rateCard) {
         if (rateCard.getStatus() != ShippingRateCardStatus.ACTIVE
                 || rateCard.getId() == null
                 || rateCard.getCode() == null
@@ -139,71 +133,28 @@ public class ShippingPricingServiceImpl implements ShippingPricingService {
         }
     }
 
-    private ShippingScopeRate findScopeRate(
-            ShippingRateCard rateCard,
-            ShippingPricingRequest request
+    private void validateDistancePricing(
+            ActiveRateCardView rateCard,
+            List<DistanceTierView> tiers
     ) {
-        return rateCard.getScopeRates().stream()
-                .filter(scope ->
-                        scope.getRouteScope() == request.routeScope()
-                )
-                .findFirst()
-                .orElseThrow(() -> invalidRateCard(rateCard));
-    }
-
-    private ShippingGoodsSurcharge findGoodsSurcharge(
-            ShippingRateCard rateCard,
-            ShippingPricingRequest request
-    ) {
-        return rateCard.getGoodsSurcharges().stream()
-                .filter(surcharge ->
-                        surcharge.getGoodsType() == request.goodsType()
-                )
-                .findFirst()
-                .orElseThrow(() -> invalidRateCard(rateCard));
-    }
-
-    private ShippingWeightSurcharge findWeightSurcharge(
-            ShippingRateCard rateCard,
-            ShippingPricingRequest request
-    ) {
-        return rateCard.getWeightSurcharges().stream()
-                .filter(surcharge ->
-                        surcharge.getWeightTier() == request.weightTier()
-                )
-                .findFirst()
-                .orElseThrow(() -> invalidRateCard(rateCard));
-    }
-
-    private void validateScopeRate(
-            ShippingRateCard rateCard,
-            ShippingScopeRate scopeRate
-    ) {
-        if (scopeRate.getBaseDistanceMeters() <= 0
-                || scopeRate.getBaseDistanceMeters()
+        if (rateCard.getBaseDistanceMeters() <= 0
+                || rateCard.getBaseDistanceMeters()
                 > BaseConstant.SHIPPING_MAX_DISTANCE_METERS
                 || isNotAlignedToBillingUnit(
-                scopeRate.getBaseDistanceMeters()
+                rateCard.getBaseDistanceMeters()
         )
-                || scopeRate.getBaseFee() < 0) {
+                || rateCard.getBaseFee() < 0) {
             throw invalidRateCard(rateCard);
         }
-
-        List<ShippingDistanceTier> tiers =
-                scopeRate.getDistanceTiers().stream()
-                        .sorted(Comparator.comparingLong(
-                                ShippingDistanceTier::getFromDistanceMeters
-                        ))
-                        .toList();
 
         if (tiers.isEmpty()) {
             throw invalidRateCard(rateCard);
         }
 
-        long expectedFrom = scopeRate.getBaseDistanceMeters();
+        long expectedFrom = rateCard.getBaseDistanceMeters();
 
         for (int index = 0; index < tiers.size(); index++) {
-            ShippingDistanceTier tier = tiers.get(index);
+            DistanceTierView tier = tiers.get(index);
             boolean last = index == tiers.size() - 1;
 
             if (tier.getFromDistanceMeters() != expectedFrom
@@ -237,7 +188,7 @@ public class ShippingPricingServiceImpl implements ShippingPricingService {
     }
 
     private void validateSurcharge(
-            ShippingRateCard rateCard,
+            ActiveRateCardView rateCard,
             long amount
     ) {
         if (amount < 0) {
@@ -247,22 +198,16 @@ public class ShippingPricingServiceImpl implements ShippingPricingService {
 
     private long calculateDistanceFee(
             long distanceMeters,
-            ShippingScopeRate scopeRate
+            ActiveRateCardView rateCard,
+            List<DistanceTierView> tiers
     ) {
-        if (distanceMeters <= scopeRate.getBaseDistanceMeters()) {
+        if (distanceMeters <= rateCard.getBaseDistanceMeters()) {
             return 0L;
         }
 
-        List<ShippingDistanceTier> tiers =
-                scopeRate.getDistanceTiers().stream()
-                        .sorted(Comparator.comparingLong(
-                                ShippingDistanceTier::getFromDistanceMeters
-                        ))
-                        .toList();
-
         long distanceFee = 0L;
 
-        for (ShippingDistanceTier tier : tiers) {
+        for (DistanceTierView tier : tiers) {
             long segmentEnd = tier.getToDistanceMeters() == null
                     ? distanceMeters
                     : Math.min(
@@ -317,7 +262,7 @@ public class ShippingPricingServiceImpl implements ShippingPricingService {
     }
 
     private long addExact(
-            ShippingRateCard rateCard,
+            ActiveRateCardView rateCard,
             long... amounts
     ) {
         long total = 0L;
@@ -337,7 +282,7 @@ public class ShippingPricingServiceImpl implements ShippingPricingService {
     }
 
     private IllegalStateException invalidRateCard(
-            ShippingRateCard rateCard
+            ActiveRateCardView rateCard
     ) {
         return new IllegalStateException(
                 "Active shipping rate card configuration is invalid, rateCardId="

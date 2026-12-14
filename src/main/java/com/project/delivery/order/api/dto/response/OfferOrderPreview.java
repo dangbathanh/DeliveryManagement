@@ -2,7 +2,6 @@ package com.project.delivery.order.api.dto.response;
 
 import com.project.delivery.core.constant.GoodsType;
 import com.project.delivery.core.constant.GoodsWeightTier;
-import com.project.delivery.core.constant.RouteScope;
 import com.project.delivery.core.constant.ShippingFeePayer;
 import com.project.delivery.core.constant.ShippingFeePaymentMethod;
 
@@ -13,9 +12,6 @@ public record OfferOrderPreview(
         GoodsWeightTier goodsWeightTier,
         int packageQuantity,
         String goodsDescription,
-        String pickupProvinceCode,
-        String deliveryProvinceCode,
-        RouteScope routeScope,
         long distanceMeters,
         long routeDurationSeconds,
         ShippingFeePayer shippingFeePayer,

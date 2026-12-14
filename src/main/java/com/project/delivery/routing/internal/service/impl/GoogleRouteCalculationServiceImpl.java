@@ -7,7 +7,6 @@ import com.project.delivery.routing.api.dto.RouteCalculationResult;
 import com.project.delivery.routing.api.dto.request.GoogleComputeRoutesRequest;
 import com.project.delivery.routing.api.dto.request.RouteCalculationRequest;
 import com.project.delivery.routing.api.dto.response.GoogleComputeRoutesResponse;
-import com.project.delivery.routing.api.model.RoutePoint;
 import com.project.delivery.routing.api.service.RouteCalculationService;
 import com.project.delivery.routing.internal.client.GoogleRoutesClient;
 import com.project.delivery.routing.internal.mapper.GoogleRoutesMapper;
@@ -18,8 +17,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
 
-import static com.project.delivery.core.constant.BaseConstant.*;
-
 @Service
 @RequiredArgsConstructor
 public class GoogleRouteCalculationServiceImpl implements RouteCalculationService {
@@ -29,7 +26,6 @@ public class GoogleRouteCalculationServiceImpl implements RouteCalculationServic
 
     @Override
     public RouteCalculationResult calculate(RouteCalculationRequest request) {
-        validateRequest(request);
 
         GoogleComputeRoutesRequest googleRequest = googleRoutesMapper.toGoogleRequest(request);
         GoogleComputeRoutesResponse googleResponse = googleRoutesClient.computeRoutes(googleRequest);
@@ -39,29 +35,6 @@ public class GoogleRouteCalculationServiceImpl implements RouteCalculationServic
         long durationSeconds = parseDurationSeconds(route.duration());
 
         return new RouteCalculationResult(distanceMeters, durationSeconds);
-    }
-
-    private void validateRequest(RouteCalculationRequest request) {
-        if (request == null
-                || request.origin() == null
-                || request.destination() == null
-                || request.travelMode() == null) {
-            throw new BusinessException(ErrorCode.ROUTE_REQUEST_INVALID);
-        }
-
-        validatePoint(request.origin());
-        validatePoint(request.destination());
-    }
-
-    private void validatePoint(RoutePoint point) {
-        if (point.latitude() == null
-                || point.longitude() == null
-                || point.latitude().compareTo(MIN_LATITUDE) < 0
-                || point.latitude().compareTo(MAX_LATITUDE) > 0
-                || point.longitude().compareTo(MIN_LONGITUDE) < 0
-                || point.longitude().compareTo(MAX_LONGITUDE) > 0) {
-            throw new BusinessException(ErrorCode.ROUTE_REQUEST_INVALID);
-        }
     }
 
     private GoogleComputeRoutesResponse.Route getFirstRoute(GoogleComputeRoutesResponse response) {

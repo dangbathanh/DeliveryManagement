@@ -9,6 +9,8 @@ import com.project.delivery.core.security.AppPrincipal;
 import com.project.delivery.core.util.ResponseUtils;
 import com.project.delivery.order.api.dto.request.CancelOrderRequest;
 import com.project.delivery.order.api.dto.request.CreateCustomerOrderRequest;
+import com.project.delivery.order.api.dto.request.EstimateCustomerOrderRequest;
+import com.project.delivery.order.api.dto.response.CustomerOrderEstimateResponse;
 import com.project.delivery.order.api.dto.response.CustomerOrderSummaryResponse;
 import com.project.delivery.order.api.dto.response.OrderOutcomeVerificationResponse;
 import com.project.delivery.order.api.dto.response.OrderResponse;
@@ -26,8 +28,6 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.Instant;
-import com.project.delivery.order.api.dto.request.PreviewCustomerOrderPricingRequest;
-import com.project.delivery.order.api.dto.response.CustomerOrderPricingPreviewResponse;
 
 @RestController
 @RequestMapping("/customer/orders")
@@ -43,14 +43,14 @@ public class CustomerOrderController {
     private final CustomerOrderService customerOrderService;
     private final CustomerMatchingService customerMatchingService;
 
-    @PostMapping("/pricing-preview")
-    @Operation(summary = "Customer xem trước phí giao và phí hoàn nếu giao thất bại")
-    public ResponseEntity<ApiResponse<CustomerOrderPricingPreviewResponse>> previewOrder(
+    @PostMapping("/estimate")
+    @Operation(summary = "Customer ước tính phí giao, giảm giá voucher và phí hoàn")
+    public ResponseEntity<ApiResponse<CustomerOrderEstimateResponse>> estimateOrder(
             @AuthenticationPrincipal AppPrincipal principal,
-            @Valid @RequestBody PreviewCustomerOrderPricingRequest request
+            @Valid @RequestBody EstimateCustomerOrderRequest request
     ) {
         return ResponseUtils.success(
-                customerOrderService.previewOrder(
+                customerOrderService.estimateOrder(
                         principal.subjectId(),
                         request
                 )

@@ -22,5 +22,7 @@
     <include file="/db/changelog/change_logs/20261109_15_create_assignment_settlements.xml"/>
     <include file="/db/changelog/change_logs/20261109_16_create_shipper_ratings.xml"/>
     <include file="/db/changelog/change_logs/20261109_17_create_notifications.xml"/>
+    <include file="/db/changelog/change_logs/20261214_01_simplify_shipping_pricing.xml"/>
+    <include file="/db/changelog/change_logs/20261214_02_simplify_order_address.xml"/>
 
 </databaseChangeLog>

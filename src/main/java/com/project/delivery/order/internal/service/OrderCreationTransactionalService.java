@@ -12,7 +12,6 @@ import com.project.delivery.order.internal.mapper.OrderMapper;
 import com.project.delivery.order.internal.repository.OrderRepository;
 import com.project.delivery.pricing.api.dto.response.ShippingQuote;
 import com.project.delivery.routing.api.dto.RouteCalculationResult;
-import com.project.delivery.customer.api.dto.response.CustomerOrderCreationContext;
 import com.project.delivery.voucher.api.dto.request.RedeemVoucherRequest;
 import com.project.delivery.voucher.api.dto.response.VoucherRedemptionResult;
 import com.project.delivery.voucher.api.service.VoucherRedemptionService;
@@ -43,8 +42,8 @@ public class OrderCreationTransactionalService {
 
     @Transactional
     public OrderResponse create(
+            Long customerId,
             CreateCustomerOrderRequest request,
-            CustomerOrderCreationContext context,
             RouteCalculationResult route,
             ShippingQuote quote,
             Long receiverCustomerId
@@ -55,8 +54,8 @@ public class OrderCreationTransactionalService {
 
         Order order = orderMapper.toEntity(
                 provisionalCode,
+                customerId,
                 request,
-                context,
                 route,
                 quote,
                 receiverCustomerId
@@ -76,7 +75,6 @@ public class OrderCreationTransactionalService {
         applyVoucherIfRequested(
                 order,
                 request,
-                context,
                 quote
         );
 
@@ -97,7 +95,7 @@ public class OrderCreationTransactionalService {
 
         log.info(
                 "Customer order created customerId={} orderId={} orderCode={} distanceMeters={} durationSeconds={} rateCardVersion={} grossShippingFee={} voucherCode={} discountAmount={} payableShippingFee={}",
-                context.customerId(),
+                customerId,
                 order.getId(),
                 order.getOrderCode(),
                 route.distanceMeters(),
@@ -115,7 +113,6 @@ public class OrderCreationTransactionalService {
     private void applyVoucherIfRequested(
             Order order,
             CreateCustomerOrderRequest request,
-            CustomerOrderCreationContext context,
             ShippingQuote quote
     ) {
         if (request.voucherCode() == null
@@ -126,7 +123,7 @@ public class OrderCreationTransactionalService {
         VoucherRedemptionResult redemption =
                 voucherRedemptionService.redeem(
                         new RedeemVoucherRequest(
-                                context.customerId(),
+                                order.getCustomerId(),
                                 order.getId(),
                                 request.voucherCode(),
                                 quote.grossShippingFee()
@@ -159,9 +156,6 @@ public class OrderCreationTransactionalService {
 
         long shippingFeeAmount = order.getPayableShippingFee();
 
-        /*
-         * Voucher giảm hết phí: không cần Payment, Order giữ CREATED.
-         */
         if (shippingFeeAmount == 0) {
             return;
         }

@@ -80,8 +80,6 @@ public class BaseConstant {
     public static final BigDecimal MIN_LONGITUDE = BigDecimal.valueOf(-180);
     public static final BigDecimal MAX_LONGITUDE = BigDecimal.valueOf(180);
 
-    public static final int PROVINCE_CODE_LENGTH = 2;
-
     public static final Duration SHIPPER_CANDIDATE_LOCATION_TTL =
             Duration.ofSeconds(30);
 

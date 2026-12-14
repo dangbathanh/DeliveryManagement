@@ -20,7 +20,6 @@ public interface CustomerAddressMapper {
                 address.getContactPhone(),
                 address.getDetailAddress(),
                 address.getMapAddress(),
-                address.getProvinceCode(),
                 address.getLatitude(),
                 address.getLongitude(),
                 address.isDefault()

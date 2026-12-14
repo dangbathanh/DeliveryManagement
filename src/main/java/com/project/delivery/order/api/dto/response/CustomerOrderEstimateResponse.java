@@ -1,17 +1,15 @@
 package com.project.delivery.order.api.dto.response;
 
-import com.project.delivery.core.constant.RouteScope;
 import com.project.delivery.core.constant.ShippingFeePayer;
 
-public record CustomerOrderPricingPreviewResponse(
-        RouteScope routeScope,
+public record CustomerOrderEstimateResponse(
         long distanceMeters,
         long routeDurationSeconds,
-        Long pricingRateCardId,
-        String pricingRateCardCode,
-        long pricingRateCardVersion,
         String currency,
         long grossShippingFee,
+        String voucherCode,
+        long discountAmount,
+        long payableShippingFee,
         long returnFeeAmount,
         int returnFeeRatePercent,
         ShippingFeePayer returnFeePayer

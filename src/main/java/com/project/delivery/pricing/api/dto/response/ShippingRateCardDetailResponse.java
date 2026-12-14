@@ -2,7 +2,6 @@ package com.project.delivery.pricing.api.dto.response;
 
 import com.project.delivery.core.constant.GoodsType;
 import com.project.delivery.core.constant.GoodsWeightTier;
-import com.project.delivery.core.constant.RouteScope;
 import com.project.delivery.core.constant.ShippingRateCardStatus;
 
 import java.time.Instant;
@@ -19,18 +18,12 @@ public record ShippingRateCardDetailResponse(
         Instant activatedAt,
         Instant retiredAt,
         Instant createdAt,
-        List<ScopeRateResponse> scopeRates,
+        long baseDistanceMeters,
+        long baseFee,
+        List<DistanceTierResponse> distanceTiers,
         List<GoodsSurchargeResponse> goodsSurcharges,
         List<WeightSurchargeResponse> weightSurcharges
 ) {
-
-    public record ScopeRateResponse(
-            RouteScope routeScope,
-            long baseDistanceMeters,
-            long baseFee,
-            List<DistanceTierResponse> distanceTiers
-    ) {
-    }
 
     public record DistanceTierResponse(
             long fromDistanceMeters,

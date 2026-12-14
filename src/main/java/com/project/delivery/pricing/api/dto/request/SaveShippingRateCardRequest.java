@@ -3,7 +3,6 @@ package com.project.delivery.pricing.api.dto.request;
 import com.project.delivery.core.constant.BaseConstant;
 import com.project.delivery.core.constant.GoodsType;
 import com.project.delivery.core.constant.GoodsWeightTier;
-import com.project.delivery.core.constant.RouteScope;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotBlank;
@@ -23,8 +22,18 @@ public record SaveShippingRateCardRequest(
         Long lockVersion,
 
         @NotNull
-        @Size(min = 2, max = 2)
-        List<@Valid ScopeRateRequest> scopeRates,
+        @Positive
+        @Max(BaseConstant.SHIPPING_MAX_DISTANCE_METERS)
+        Long baseDistanceMeters,
+
+        @NotNull
+        @PositiveOrZero
+        @Max(BaseConstant.SHIPPING_MAX_AMOUNT_VND)
+        Long baseFee,
+
+        @NotNull
+        @Size(min = 1)
+        List<@Valid DistanceTierRequest> distanceTiers,
 
         @NotNull
         @Size(
@@ -40,25 +49,6 @@ public record SaveShippingRateCardRequest(
         )
         List<@Valid WeightSurchargeRequest> weightSurcharges
 ) {
-
-    public record ScopeRateRequest(
-            @NotNull
-            RouteScope routeScope,
-
-            @NotNull
-            @Positive
-            @Max(BaseConstant.SHIPPING_MAX_DISTANCE_METERS)
-            Long baseDistanceMeters,
-
-            @NotNull
-            @PositiveOrZero
-            @Max(BaseConstant.SHIPPING_MAX_AMOUNT_VND)
-            Long baseFee,
-
-            @NotNull
-            List<@Valid DistanceTierRequest> distanceTiers
-    ) {
-    }
 
     public record DistanceTierRequest(
             @NotNull

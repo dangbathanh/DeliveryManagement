@@ -5,6 +5,7 @@ import com.project.delivery.core.constant.ErrorCode;
 import com.project.delivery.core.constant.VoucherRedemptionReleaseReason;
 import com.project.delivery.core.exception.BusinessException;
 import com.project.delivery.voucher.api.dto.request.RedeemVoucherRequest;
+import com.project.delivery.voucher.api.dto.response.VoucherDiscountEstimate;
 import com.project.delivery.voucher.api.dto.response.VoucherRedemptionResult;
 import com.project.delivery.voucher.api.service.VoucherRedemptionService;
 import com.project.delivery.voucher.internal.entity.Voucher;
@@ -91,6 +92,47 @@ public class VoucherRedemptionServiceImpl
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public VoucherDiscountEstimate estimateDiscount(
+            Long customerId,
+            String voucherCode,
+            long grossShippingFee
+    ) {
+        validateVoucherInput(
+                voucherCode,
+                grossShippingFee
+        );
+
+        Voucher voucher = voucherRepository
+                .findByCode(normalizeCode(voucherCode))
+                .orElseThrow(() -> new BusinessException(
+                        HttpStatus.NOT_FOUND,
+                        ErrorCode.VOUCHER_NOT_FOUND
+                ));
+
+        validateVoucherEligibility(
+                voucher,
+                grossShippingFee,
+                Instant.now()
+        );
+
+        validateCustomerQuota(
+                voucher,
+                customerId
+        );
+
+        long discountAmount = voucher.calculateDiscount(
+                grossShippingFee
+        );
+
+        return new VoucherDiscountEstimate(
+                voucher.getCode(),
+                discountAmount,
+                grossShippingFee - discountAmount
+        );
+    }
+
+    @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void releaseByOrderId(
             Long orderId,
@@ -142,16 +184,18 @@ public class VoucherRedemptionServiceImpl
     private Voucher getVoucherForUpdate(
             String voucherCode
     ) {
-        String normalizedCode = voucherCode
-                .trim()
-                .toUpperCase(Locale.ROOT);
-
         return voucherRepository
-                .findByCodeForUpdate(normalizedCode)
+                .findByCodeForUpdate(normalizeCode(voucherCode))
                 .orElseThrow(() -> new BusinessException(
                         HttpStatus.NOT_FOUND,
                         ErrorCode.VOUCHER_NOT_FOUND
                 ));
+    }
+
+    private String normalizeCode(String voucherCode) {
+        return voucherCode
+                .trim()
+                .toUpperCase(Locale.ROOT);
     }
 
     private void validateOrderNotRedeemed(Long orderId) {
@@ -231,14 +275,28 @@ public class VoucherRedemptionServiceImpl
             RedeemVoucherRequest request
     ) {
         if (request == null
-                || request.customerId() == null
-                || request.customerId() <= 0
                 || request.orderId() == null
-                || request.orderId() <= 0
-                || request.voucherCode() == null
-                || request.voucherCode().isBlank()
-                || request.grossShippingFee() < 0
-                || request.grossShippingFee()
+                || request.orderId() <= 0) {
+            throw new BusinessException(
+                    HttpStatus.BAD_REQUEST,
+                    ErrorCode.VALIDATE_ERROR
+            );
+        }
+
+        validateVoucherInput(
+                request.voucherCode(),
+                request.grossShippingFee()
+        );
+    }
+
+    private void validateVoucherInput(
+            String voucherCode,
+            long grossShippingFee
+    ) {
+        if (voucherCode == null
+                || voucherCode.isBlank()
+                || grossShippingFee < 0
+                || grossShippingFee
                 > BaseConstant.SHIPPING_MAX_AMOUNT_VND) {
             throw new BusinessException(
                     HttpStatus.BAD_REQUEST,
@@ -246,4 +304,5 @@ public class VoucherRedemptionServiceImpl
             );
         }
     }
+
 }

@@ -35,13 +35,6 @@ public class CustomerAddress extends BaseEntity {
     @Column(name = "map_address", nullable = false, columnDefinition = "TEXT")
     String mapAddress;
 
-    @Column(
-            name = "province_code",
-            nullable = false,
-            length = BaseConstant.PROVINCE_CODE_LENGTH
-    )
-    String provinceCode;
-
     @Column(nullable = false, precision = 10, scale = 8)
     BigDecimal latitude;
 
@@ -57,7 +50,6 @@ public class CustomerAddress extends BaseEntity {
             String contactPhone,
             String detailAddress,
             String mapAddress,
-            String provinceCode,
             BigDecimal latitude,
             BigDecimal longitude
     ) {
@@ -65,7 +57,6 @@ public class CustomerAddress extends BaseEntity {
         this.contactPhone = contactPhone;
         this.detailAddress = detailAddress;
         this.mapAddress = mapAddress;
-        this.provinceCode = provinceCode;
         this.latitude = latitude;
         this.longitude = longitude;
     }

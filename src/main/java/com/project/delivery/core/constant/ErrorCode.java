@@ -9,10 +9,6 @@ public class ErrorCode {
     public static final String ORDER_RETURN_PRICING_MISSING =
             "error.order.return.pricing.missing";
 
-    public static final String ORDER_PRICING_PREVIEW_CHANGED =
-            "error.order.pricing.preview.changed";
-
-
     private ErrorCode() {
     }
 
@@ -84,9 +80,6 @@ public class ErrorCode {
     public static final String CUSTOMER_ADDRESS_LIMIT_REACHED =
             "error.customer.address.limit.reached";
 
-
-    public static final String ROUTE_REQUEST_INVALID =
-            "error.routing.request.invalid";
     public static final String ROUTE_NOT_FOUND =
             "error.routing.route.not.found";
 

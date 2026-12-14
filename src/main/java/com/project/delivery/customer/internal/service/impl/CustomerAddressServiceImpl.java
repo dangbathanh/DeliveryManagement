@@ -73,7 +73,6 @@ public class CustomerAddressServiceImpl implements CustomerAddressService {
                 .contactPhone(request.contactPhone().trim())
                 .detailAddress(request.detailAddress().trim())
                 .mapAddress(request.mapAddress().trim())
-                .provinceCode(request.provinceCode().trim())
                 .latitude(request.latitude())
                 .longitude(request.longitude())
                 .isDefault(makeDefault)
@@ -107,7 +106,6 @@ public class CustomerAddressServiceImpl implements CustomerAddressService {
                 request.contactPhone().trim(),
                 request.detailAddress().trim(),
                 request.mapAddress().trim(),
-                request.provinceCode().trim(),
                 request.latitude(),
                 request.longitude()
         );

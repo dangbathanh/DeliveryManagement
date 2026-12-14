@@ -19,11 +19,9 @@ public record ReceiverOrderSummaryResponse(
 
         String senderName,
         String senderPhone,
-        String pickupDetailAddress,
-        String pickupProvinceCode,
+        String pickupAddress,
 
-        String deliveryDetailAddress,
-        String deliveryProvinceCode,
+        String deliveryAddress,
 
         Long declaredGoodsValue,
         Long goodsCollectionAmount,

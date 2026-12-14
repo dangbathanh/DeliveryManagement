@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet
+            id="20261214-001-simplify-shipping-pricing"
+            author="thanh">
+
+        <dropTable tableName="shipping_distance_tiers"/>
+        <dropTable tableName="shipping_scope_rates"/>
+
+        <addColumn tableName="shipping_rate_cards">
+            <column
+                    name="base_distance_meters"
+                    type="bigint"
+                    defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column
+                    name="base_fee"
+                    type="bigint"
+                    defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+
+        <dropDefaultValue
+                tableName="shipping_rate_cards"
+                columnName="base_distance_meters"
+                columnDataType="bigint"/>
+        <dropDefaultValue
+                tableName="shipping_rate_cards"
+                columnName="base_fee"
+                columnDataType="bigint"/>
+
+        <createTable tableName="shipping_distance_tiers">
+            <column name="id" type="bigint" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="rate_card_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="from_distance_meters" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="to_distance_meters" type="bigint"/>
+            <column name="fee_per_started_kilometer" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column
+                    name="created_at"
+                    type="timestamp"
+                    defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column
+                    name="created_by"
+                    type="varchar(255)"
+                    defaultValue="SYSTEM">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="timestamp"/>
+            <column name="updated_by" type="varchar(255)"/>
+            <column
+                    name="is_deleted"
+                    type="boolean"
+                    defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addForeignKeyConstraint
+                baseTableName="shipping_distance_tiers"
+                baseColumnNames="rate_card_id"
+                referencedTableName="shipping_rate_cards"
+                referencedColumnNames="id"
+                constraintName="fk_shipping_distance_tiers_rate_card"
+                onDelete="CASCADE"/>
+
+        <addUniqueConstraint
+                tableName="shipping_distance_tiers"
+                columnNames="rate_card_id, from_distance_meters"
+                constraintName="uk_shipping_distance_tiers_card_from"/>
+    </changeSet>
+</databaseChangeLog>

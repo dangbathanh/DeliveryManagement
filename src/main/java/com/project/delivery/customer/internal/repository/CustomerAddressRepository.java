@@ -49,15 +49,4 @@ public interface CustomerAddressRepository extends JpaRepository<CustomerAddress
             Long excludedAddressId
     );
 
-    @Lock(LockModeType.PESSIMISTIC_READ)
-    @Query("""
-        select address
-        from CustomerAddress address
-        where address.id = :addressId
-          and address.customer.id = :customerId
-        """)
-    Optional<CustomerAddress> findByIdAndCustomerIdForOrderSnapshot(
-            @Param("addressId") Long addressId,
-            @Param("customerId") Long customerId
-    );
 }
