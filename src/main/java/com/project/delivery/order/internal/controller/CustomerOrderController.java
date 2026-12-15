@@ -104,10 +104,12 @@ public class CustomerOrderController {
     @Operation(summary = "Customer tạo đơn giao hàng")
     public ResponseEntity<ApiResponse<OrderResponse>> createOrder(
             @AuthenticationPrincipal AppPrincipal principal,
+            @RequestHeader("Idempotency-Key") String idempotencyKey,
             @Valid @RequestBody CreateCustomerOrderRequest request
     ) {
         OrderResponse response = customerOrderService.createOrder(
                 principal.subjectId(),
+                idempotencyKey,
                 request
         );
 

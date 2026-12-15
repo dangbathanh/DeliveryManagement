@@ -4,6 +4,8 @@ import com.project.delivery.assignment.api.dto.response.OrderMatchingView;
 import com.project.delivery.core.constant.*;
 import com.project.delivery.core.exception.BusinessException;
 import com.project.delivery.core.model.PagedData;
+import com.project.delivery.core.util.ConstraintViolationUtils;
+import com.project.delivery.core.util.TextNormalizer;
 import com.project.delivery.order.api.dto.request.CreateCustomerOrderRequest;
 import com.project.delivery.order.api.dto.request.EstimateCustomerOrderRequest;
 import com.project.delivery.order.api.dto.request.OrderAddressRequest;
@@ -19,6 +21,8 @@ import com.project.delivery.order.internal.model.OrderQueryCriteria;
 import com.project.delivery.order.internal.repository.OrderRepository;
 import com.project.delivery.order.internal.repository.OrderSpecifications;
 import com.project.delivery.order.internal.service.OrderCancellationTransactionalService;
+import com.project.delivery.order.internal.service.OrderCodeGenerator;
+import com.project.delivery.order.internal.service.OrderRequestFingerprint;
 import com.project.delivery.order.internal.service.OrderCreationTransactionalService;
 import com.project.delivery.order.internal.service.OrderMatchingViewResolver;
 import com.project.delivery.order.internal.service.OrderOutcomeVerificationTransactionalService;
@@ -33,6 +37,8 @@ import com.project.delivery.customer.api.service.CustomerAccountLookupService;
 import com.project.delivery.voucher.api.dto.response.VoucherDiscountEstimate;
 import com.project.delivery.voucher.api.service.VoucherRedemptionService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -42,7 +48,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class CustomerOrderServiceImpl implements CustomerOrderService {
@@ -57,13 +65,29 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
     private final OrderCancellationTransactionalService cancellationService;
     private final OrderOutcomeVerificationTransactionalService outcomeVerificationService;
     private final VoucherRedemptionService voucherRedemptionService;
+    private final OrderCodeGenerator orderCodeGenerator;
+    private final OrderRequestFingerprint requestFingerprint;
 
     @Override
     @Transactional(propagation = Propagation.NEVER)
     public OrderResponse createOrder(
             Long customerId,
+            String idempotencyKey,
             CreateCustomerOrderRequest request
     ) {
+        String normalizedKey = normalizeIdempotencyKey(idempotencyKey);
+        String requestHash = requestFingerprint.hash(request);
+
+        Optional<OrderResponse> replay = findReplay(
+                customerId,
+                normalizedKey,
+                requestHash
+        );
+
+        if (replay.isPresent()) {
+            return replay.get();
+        }
+
         validateShippingFeeSelection(request);
 
         PreparedPricing pricing = preparePricing(
@@ -77,13 +101,103 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
                 .findCustomerIdByPhoneNumber(request.to().phone())
                 .orElse(null);
 
-        return transactionalService.create(
-                customerId,
-                request,
-                pricing.route(),
-                pricing.quote(),
-                receiverCustomerId
-        );
+        try {
+            return createWithUniqueOrderCode(
+                    customerId,
+                    normalizedKey,
+                    requestHash,
+                    request,
+                    pricing,
+                    receiverCustomerId
+            );
+        } catch (DataIntegrityViolationException exception) {
+            if (!ConstraintViolationUtils.isViolationOf(
+                    exception,
+                    BaseConstant.ORDER_IDEMPOTENCY_UNIQUE_CONSTRAINT
+            )) {
+                throw exception;
+            }
+
+            return findReplay(customerId, normalizedKey, requestHash)
+                    .orElseThrow(() -> exception);
+        }
+    }
+
+    private Optional<OrderResponse> findReplay(
+            Long customerId,
+            String idempotencyKey,
+            String requestHash
+    ) {
+        return orderRepository
+                .findByCustomerIdAndIdempotencyKey(customerId, idempotencyKey)
+                .map(order -> {
+                    if (!requestHash.equals(order.getRequestHash())) {
+                        throw new BusinessException(
+                                HttpStatus.UNPROCESSABLE_CONTENT,
+                                ErrorCode.ORDER_IDEMPOTENCY_KEY_REUSED
+                        );
+                    }
+
+                    return orderMapper.toResponse(
+                            order,
+                            matchingViewResolver.resolveOne(order.getId())
+                    );
+                });
+    }
+
+    private String normalizeIdempotencyKey(String idempotencyKey) {
+        String normalized = TextNormalizer.trimToNull(idempotencyKey);
+
+        if (normalized == null
+                || normalized.length()
+                > BaseConstant.ORDER_IDEMPOTENCY_KEY_MAX_LENGTH) {
+            throw new BusinessException(
+                    HttpStatus.BAD_REQUEST,
+                    ErrorCode.ORDER_IDEMPOTENCY_KEY_INVALID
+            );
+        }
+
+        return normalized;
+    }
+
+    private OrderResponse createWithUniqueOrderCode(
+            Long customerId,
+            String idempotencyKey,
+            String requestHash,
+            CreateCustomerOrderRequest request,
+            PreparedPricing pricing,
+            Long receiverCustomerId
+    ) {
+        for (int attempt = 1; ; attempt++) {
+            String orderCode = orderCodeGenerator.generate();
+
+            try {
+                return transactionalService.create(
+                        orderCode,
+                        customerId,
+                        idempotencyKey,
+                        requestHash,
+                        request,
+                        pricing.route(),
+                        pricing.quote(),
+                        receiverCustomerId
+                );
+            } catch (DataIntegrityViolationException exception) {
+                if (attempt >= BaseConstant.ORDER_CODE_MAX_ATTEMPTS
+                        || !ConstraintViolationUtils.isViolationOf(
+                        exception,
+                        BaseConstant.ORDER_CODE_UNIQUE_CONSTRAINT
+                )) {
+                    throw exception;
+                }
+
+                log.warn(
+                        "Order code collision orderCode={} attempt={}",
+                        orderCode,
+                        attempt
+                );
+            }
+        }
     }
 
     private OrderLocationRequest toLocation(OrderAddressRequest address) {

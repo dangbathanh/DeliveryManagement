@@ -71,7 +71,7 @@ public class VoucherRedemptionServiceImpl
                 now
         );
 
-        redemptionRepository.saveAndFlush(redemption);
+        redemptionRepository.save(redemption);
 
         log.info(
                 "Voucher redeemed voucherId={} code={} customerId={} orderId={} grossShippingFee={} discountAmount={} payableShippingFee={}",

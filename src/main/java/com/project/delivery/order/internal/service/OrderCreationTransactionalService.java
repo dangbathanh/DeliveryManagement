@@ -25,8 +25,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
-import java.util.Locale;
-import java.util.UUID;
 
 @Slf4j
 @Service
@@ -42,35 +40,27 @@ public class OrderCreationTransactionalService {
 
     @Transactional
     public OrderResponse create(
+            String orderCode,
             Long customerId,
+            String idempotencyKey,
+            String requestHash,
             CreateCustomerOrderRequest request,
             RouteCalculationResult route,
             ShippingQuote quote,
             Long receiverCustomerId
     ) {
-        String provisionalCode =
-                BaseConstant.ORDER_PROVISIONAL_CODE_PREFIX
-                        + UUID.randomUUID();
-
         Order order = orderMapper.toEntity(
-                provisionalCode,
+                orderCode,
                 customerId,
+                idempotencyKey,
+                requestHash,
                 request,
                 route,
                 quote,
                 receiverCustomerId
         );
 
-        order = orderRepository.saveAndFlush(order);
-
-        String displayCode = BaseConstant.ORDER_CODE_PREFIX
-                + String.format(
-                Locale.ROOT,
-                "%0" + BaseConstant.ORDER_CODE_DIGITS + "d",
-                order.getId()
-        );
-
-        order.assignDisplayCode(displayCode);
+        order = orderRepository.save(order);
 
         applyVoucherIfRequested(
                 order,
@@ -115,8 +105,7 @@ public class OrderCreationTransactionalService {
             CreateCustomerOrderRequest request,
             ShippingQuote quote
     ) {
-        if (request.voucherCode() == null
-                || request.voucherCode().isBlank()) {
+        if (request.voucherCode() == null) {
             return;
         }
 
@@ -148,12 +137,6 @@ public class OrderCreationTransactionalService {
             return;
         }
 
-        if (order.getPayableShippingFee() == null) {
-            throw new IllegalStateException(
-                    "ONLINE shipping fee snapshot is incomplete"
-            );
-        }
-
         long shippingFeeAmount = order.getPayableShippingFee();
 
         if (shippingFeeAmount == 0) {
@@ -176,12 +159,6 @@ public class OrderCreationTransactionalService {
     }
 
     private void initCodReceivable(Order order) {
-        if (order.getPricingCurrency() == null) {
-            throw new IllegalStateException(
-                    "Order pricing currency snapshot is incomplete"
-            );
-        }
-
         codReceivableService.initForOrder(
                 new InitCodReceivableCommand(
                         order.getId(),

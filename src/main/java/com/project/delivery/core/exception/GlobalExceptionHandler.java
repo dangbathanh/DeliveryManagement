@@ -2,11 +2,11 @@ package com.project.delivery.core.exception;
 
 import com.project.delivery.core.constant.ErrorCode;
 import com.project.delivery.core.model.ApiResponse;
+import com.project.delivery.core.util.ConstraintViolationUtils;
 import com.project.delivery.core.util.MessageCommon;
 import com.project.delivery.core.util.ResponseUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.QueryTimeoutException;
@@ -25,7 +25,6 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Objects;
 
 import static org.springframework.http.HttpStatus.*;
 
@@ -69,25 +68,23 @@ public class GlobalExceptionHandler {
 
 
     @ExceptionHandler(DataIntegrityViolationException.class)
-    public ResponseEntity<ApiResponse<Object>> handleDataIntegrityViolation(DataIntegrityViolationException ex) {
-        log.error("Database integrity violation error occurred: ", ex);
+    public ResponseEntity<ApiResponse<Object>> handleDataIntegrityViolation(
+            DataIntegrityViolationException exception
+    ) {
+        String constraintName =
+                ConstraintViolationUtils.constraintName(exception);
 
-        String constraintName = "unknown";
-        if (ex.getCause() instanceof ConstraintViolationException hibernateEx) {
-            constraintName = Objects.requireNonNullElse(hibernateEx.getConstraintName(), "unknown");
-        }
-        String detailMessage = Objects.requireNonNullElse(
-                ex.getMostSpecificCause().getMessage(),
-                "No specific database constraint detail available"
+        log.error(
+                "Database integrity violation constraintName={}",
+                constraintName,
+                exception
         );
 
-        Map<String, Object> errorDetails = Map.of(
-                "error_type", "DATABASE_CONSTRAINT_VIOLATION",
-                "constraint_name", constraintName,
-                "detail", ex.getMostSpecificCause().getMessage()
+        return ResponseUtils.error(
+                CONFLICT,
+                ErrorCode.CONSTRAINT_ERROR,
+                messageCommon.getMessage(ErrorCode.CONSTRAINT_ERROR)
         );
-
-        return ResponseUtils.error(CONFLICT, ErrorCode.CONSTRAINT_ERROR, errorDetails);
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)

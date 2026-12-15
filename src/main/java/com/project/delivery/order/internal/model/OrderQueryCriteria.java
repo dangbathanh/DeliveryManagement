@@ -4,6 +4,7 @@ import com.project.delivery.core.constant.BaseConstant;
 import com.project.delivery.core.constant.ErrorCode;
 import com.project.delivery.core.constant.OrderStatus;
 import com.project.delivery.core.exception.BusinessException;
+import com.project.delivery.order.internal.service.OrderCodeFormat;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
@@ -86,8 +87,7 @@ public record OrderQueryCriteria(
                 .trim()
                 .toUpperCase(Locale.ROOT);
 
-        if (normalized.length()
-                > BaseConstant.ORDER_CODE_MAX_LENGTH) {
+        if (!OrderCodeFormat.isValid(normalized)) {
             throw new BusinessException(
                     HttpStatus.BAD_REQUEST,
                     ErrorCode.VALIDATE_ERROR

@@ -20,6 +20,7 @@ public interface CustomerOrderService {
 
     OrderResponse createOrder(
             Long customerId,
+            String idempotencyKey,
             CreateCustomerOrderRequest request
     );
 

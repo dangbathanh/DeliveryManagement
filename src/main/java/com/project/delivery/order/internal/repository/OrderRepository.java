@@ -54,6 +54,11 @@ public interface OrderRepository
             Long customerId
     );
 
+    Optional<Order> findByCustomerIdAndIdempotencyKey(
+            Long customerId,
+            String idempotencyKey
+    );
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
     SELECT order

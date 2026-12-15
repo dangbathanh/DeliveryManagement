@@ -71,10 +71,6 @@ public class OrderMatchingEventListener {
         try {
             matchingService.processByOrderId(orderId);
         } catch (RuntimeException exception) {
-            /*
-             * Không rollback được transaction Order đã commit.
-             * Matching còn nextAttemptAt để scheduler phục hồi.
-             */
             log.error(
                     "Order matching event processing failed orderId={}",
                     orderId,

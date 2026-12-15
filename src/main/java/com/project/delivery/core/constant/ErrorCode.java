@@ -149,6 +149,12 @@ public class ErrorCode {
     public static final String ORDER_NOT_FOUND =
             "error.order.not.found";
 
+    public static final String ORDER_IDEMPOTENCY_KEY_INVALID =
+            "error.order.idempotency.key.invalid";
+
+    public static final String ORDER_IDEMPOTENCY_KEY_REUSED =
+            "error.order.idempotency.key.reused";
+
     public static final String RECEIVER_ACCOUNT_REQUIRED_FOR_ONLINE_PAYMENT =
             "error.order.receiver.account.required.for.online.payment";
 

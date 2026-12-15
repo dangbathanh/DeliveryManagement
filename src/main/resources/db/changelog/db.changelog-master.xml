@@ -24,5 +24,6 @@
     <include file="/db/changelog/change_logs/20261109_17_create_notifications.xml"/>
     <include file="/db/changelog/change_logs/20261214_01_simplify_shipping_pricing.xml"/>
     <include file="/db/changelog/change_logs/20261214_02_simplify_order_address.xml"/>
+    <include file="/db/changelog/change_logs/20261215_01_add_order_idempotency.xml"/>
 
 </databaseChangeLog>

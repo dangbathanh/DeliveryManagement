@@ -28,6 +28,8 @@ public interface OrderMapper {
     @BeanMapping(ignoreByDefault = true)
     @Mapping(target = "orderCode", source = "orderCode")
     @Mapping(target = "customerId", source = "customerId")
+    @Mapping(target = "idempotencyKey", source = "idempotencyKey")
+    @Mapping(target = "requestHash", source = "requestHash")
     @Mapping(target = "status", constant = "CREATED")
     @Mapping(target = "vehicleType", constant = "MOTORBIKE")
     @Mapping(target = "goodsType", source = "request.goodsType")
@@ -96,6 +98,8 @@ public interface OrderMapper {
     Order toEntity(
             String orderCode,
             Long customerId,
+            String idempotencyKey,
+            String requestHash,
             CreateCustomerOrderRequest request,
             RouteCalculationResult route,
             ShippingQuote quote,
