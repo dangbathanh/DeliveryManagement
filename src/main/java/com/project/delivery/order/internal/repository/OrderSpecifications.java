@@ -12,8 +12,6 @@ import java.util.List;
 public final class OrderSpecifications {
 
     private static final String CUSTOMER_ID_FIELD = "customerId";
-    private static final String RECEIVER_CUSTOMER_ID_FIELD =
-            "receiverCustomerId";
 
     private OrderSpecifications() {
     }
@@ -25,17 +23,6 @@ public final class OrderSpecifications {
         return forViewer(
                 CUSTOMER_ID_FIELD,
                 customerId,
-                criteria
-        );
-    }
-
-    public static Specification<Order> forReceiver(
-            Long receiverCustomerId,
-            OrderQueryCriteria criteria
-    ) {
-        return forViewer(
-                RECEIVER_CUSTOMER_ID_FIELD,
-                receiverCustomerId,
                 criteria
         );
     }

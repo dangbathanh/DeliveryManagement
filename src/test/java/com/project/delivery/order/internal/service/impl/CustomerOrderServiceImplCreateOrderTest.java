@@ -7,7 +7,6 @@ import com.project.delivery.core.constant.GoodsWeightTier;
 import com.project.delivery.core.constant.ShippingFeePayer;
 import com.project.delivery.core.constant.ShippingFeePaymentMethod;
 import com.project.delivery.core.exception.BusinessException;
-import com.project.delivery.customer.api.service.CustomerAccountLookupService;
 import com.project.delivery.order.api.dto.request.CreateCustomerOrderRequest;
 import com.project.delivery.order.api.dto.request.OrderAddressRequest;
 import com.project.delivery.order.api.dto.response.OrderResponse;
@@ -55,7 +54,6 @@ class CustomerOrderServiceImplCreateOrderTest {
     @Mock private OrderRepository orderRepository;
     @Mock private OrderMatchingViewResolver matchingViewResolver;
     @Mock private OrderMapper orderMapper;
-    @Mock private CustomerAccountLookupService customerAccountLookupService;
     @Mock private OrderCodeGenerator orderCodeGenerator;
     @Mock private OrderRequestFingerprint requestFingerprint;
     @Mock private OrderResponse response;
@@ -72,14 +70,14 @@ class CustomerOrderServiceImplCreateOrderTest {
         assertSame(response, service.createOrder(CUSTOMER_ID, KEY, REQUEST));
 
         verify(transactionalService, times(2)).create(
-                anyString(), any(), any(), any(), any(), any(), any(), any());
+                anyString(), any(), any(), any(), any(), any(), any());
     }
 
     @Test
     void stopsAfterMaxOrderCodeAttempts() {
         stubPricing();
         when(orderCodeGenerator.generate()).thenReturn("CODE-1", "CODE-2", "CODE-3");
-        when(transactionalService.create(anyString(), any(), any(), any(), any(), any(), any(), any()))
+        when(transactionalService.create(anyString(), any(), any(), any(), any(), any(), any()))
                 .thenThrow(violation(BaseConstant.ORDER_CODE_UNIQUE_CONSTRAINT));
 
         assertThrows(
@@ -88,7 +86,7 @@ class CustomerOrderServiceImplCreateOrderTest {
         );
 
         verify(transactionalService, times(BaseConstant.ORDER_CODE_MAX_ATTEMPTS)).create(
-                anyString(), any(), any(), any(), any(), any(), any(), any());
+                anyString(), any(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -103,7 +101,7 @@ class CustomerOrderServiceImplCreateOrderTest {
         );
 
         verify(transactionalService, times(1)).create(
-                anyString(), any(), any(), any(), any(), any(), any(), any());
+                anyString(), any(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -165,7 +163,7 @@ class CustomerOrderServiceImplCreateOrderTest {
         assertSame(response, service.createOrder(CUSTOMER_ID, KEY, REQUEST));
 
         verify(transactionalService, times(1)).create(
-                anyString(), any(), any(), any(), any(), any(), any(), any());
+                anyString(), any(), any(), any(), any(), any(), any());
     }
 
     private void stubPricing() {
@@ -182,7 +180,6 @@ class CustomerOrderServiceImplCreateOrderTest {
                 eq(KEY),
                 eq(HASH),
                 eq(REQUEST),
-                any(),
                 any(),
                 any()
         );

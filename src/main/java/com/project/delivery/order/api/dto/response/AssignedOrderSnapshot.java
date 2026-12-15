@@ -9,7 +9,6 @@ public record AssignedOrderSnapshot(
         Long orderId,
         String orderCode,
         OrderStatus status,
-        OrderVehicleType vehicleType,
         GoodsType goodsType,
         GoodsWeightTier goodsWeightTier,
         Long declaredGoodsValue,
@@ -33,13 +32,10 @@ public record AssignedOrderSnapshot(
         BigDecimal deliveryLongitude,
 
         long distanceMeters,
-        long routeDurationSeconds,
         Long grossShippingFee,
         Long shippingDiscountAmount,
         Long payableShippingFee,
         Long returnFeeAmount,
-        Integer returnFeeRatePercent,
-        ShippingFeePayer returnFeePayer,
         ExpectedOrderCashFlowResponse expectedCashFlow,
         String currency,
 

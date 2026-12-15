@@ -88,7 +88,6 @@ public class OrderAssignmentServiceImpl
                         order.getId(),
                         order.getOrderCode(),
                         order.getCustomerId(),
-                        order.getReceiverCustomerId(),
                         assignedAt
                 )
         );
@@ -240,7 +239,6 @@ public class OrderAssignmentServiceImpl
                         order.getId(),
                         order.getOrderCode(),
                         order.getCustomerId(),
-                        order.getReceiverCustomerId(),
                         pickedUpAt
                 )
         );
@@ -288,7 +286,6 @@ public class OrderAssignmentServiceImpl
                         order.getId(),
                         order.getOrderCode(),
                         order.getCustomerId(),
-                        order.getReceiverCustomerId(),
                         deliveryStartedAt
                 )
         );
@@ -333,7 +330,6 @@ public class OrderAssignmentServiceImpl
                         order.getId(),
                         order.getOrderCode(),
                         order.getCustomerId(),
-                        order.getReceiverCustomerId(),
                         deliveredAt
                 )
         );
@@ -371,7 +367,6 @@ public class OrderAssignmentServiceImpl
                             order.getId(),
                             order.getOrderCode(),
                             order.getCustomerId(),
-                            order.getReceiverCustomerId(),
                             order.getReturnStartedAt()
                     )
             );
@@ -405,7 +400,6 @@ public class OrderAssignmentServiceImpl
                             order.getId(),
                             order.getOrderCode(),
                             order.getCustomerId(),
-                            order.getReceiverCustomerId(),
                             order.getReturnedAt()
                     )
             );

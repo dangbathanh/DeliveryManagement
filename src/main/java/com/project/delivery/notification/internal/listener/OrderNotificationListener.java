@@ -13,9 +13,7 @@ import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 import java.time.Instant;
-import java.util.LinkedHashSet;
 import java.util.Map;
-import java.util.Set;
 
 @Component
 @RequiredArgsConstructor
@@ -23,40 +21,6 @@ public class OrderNotificationListener {
 
     private final NotificationDispatchService
             notificationDispatcher;
-
-    @Async("notificationTaskExecutor")
-    @TransactionalEventListener(
-            phase = TransactionPhase.AFTER_COMMIT
-    )
-    public void handleOrderCreated(
-            OrderCreatedEvent event
-    ) {
-        if (event.receiverCustomerId() == null) {
-            return;
-        }
-
-        PushNotificationCommand command =
-                new PushNotificationCommand(
-                        NotificationCategory.ORDER,
-                        PushNotificationType.ORDER_CREATED,
-                        "Bạn có đơn giao hàng mới",
-                        "Đơn " + event.orderCode()
-                                + " đã được tạo.",
-                        Map.of(
-                                "orderId",
-                                event.orderId().toString(),
-                                "orderCode",
-                                event.orderCode()
-                        )
-                );
-
-        notificationDispatcher.dispatch(
-                AccountType.CUSTOMER,
-                event.receiverCustomerId(),
-                command,
-                event.occurredAt()
-        );
-    }
 
     @Async("notificationTaskExecutor")
     @TransactionalEventListener(
@@ -81,9 +45,8 @@ public class OrderNotificationListener {
                         )
                 );
 
-        sendToCustomers(
+        sendToCustomer(
                 event.customerId(),
-                event.receiverCustomerId(),
                 command,
                 event.occurredAt()
         );
@@ -113,9 +76,8 @@ public class OrderNotificationListener {
                         )
                 );
 
-        sendToCustomers(
+        sendToCustomer(
                 event.customerId(),
-                event.receiverCustomerId(),
                 command,
                 event.occurredAt()
         );
@@ -143,9 +105,8 @@ public class OrderNotificationListener {
                         )
                 );
 
-        sendToCustomers(
+        sendToCustomer(
                 event.customerId(),
-                event.receiverCustomerId(),
                 command,
                 event.occurredAt()
         );
@@ -174,9 +135,8 @@ public class OrderNotificationListener {
                         )
                 );
 
-        sendToCustomers(
+        sendToCustomer(
                 event.customerId(),
-                event.receiverCustomerId(),
                 command,
                 event.occurredAt()
         );
@@ -204,9 +164,8 @@ public class OrderNotificationListener {
                         )
                 );
 
-        sendToCustomers(
+        sendToCustomer(
                 event.customerId(),
-                event.receiverCustomerId(),
                 command,
                 event.occurredAt()
         );
@@ -235,9 +194,8 @@ public class OrderNotificationListener {
                         )
                 );
 
-        sendToCustomers(
+        sendToCustomer(
                 event.customerId(),
-                event.receiverCustomerId(),
                 command,
                 event.occurredAt()
         );
@@ -266,37 +224,27 @@ public class OrderNotificationListener {
                         )
                 );
 
-        sendToCustomers(
+        sendToCustomer(
                 event.customerId(),
-                event.receiverCustomerId(),
                 command,
                 event.occurredAt()
         );
     }
 
-    private void sendToCustomers(
+    private void sendToCustomer(
             Long customerId,
-            Long receiverCustomerId,
             PushNotificationCommand command,
             Instant occurredAt
     ) {
-        Set<Long> recipientIds = new LinkedHashSet<>();
-
-        if (customerId != null) {
-            recipientIds.add(customerId);
+        if (customerId == null) {
+            return;
         }
 
-        if (receiverCustomerId != null) {
-            recipientIds.add(receiverCustomerId);
-        }
-
-        for (Long recipientId : recipientIds) {
-            notificationDispatcher.dispatch(
-                    AccountType.CUSTOMER,
-                    recipientId,
-                    command,
-                    occurredAt
-            );
-        }
+        notificationDispatcher.dispatch(
+                AccountType.CUSTOMER,
+                customerId,
+                command,
+                occurredAt
+        );
     }
 }

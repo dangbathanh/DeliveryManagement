@@ -1,6 +1,5 @@
 package com.project.delivery.order.internal.service;
 
-import com.project.delivery.cod.api.service.CodReceivableService;
 import com.project.delivery.core.constant.ErrorCode;
 import com.project.delivery.core.constant.OrderCancelledBy;
 import com.project.delivery.core.exception.BusinessException;
@@ -29,7 +28,6 @@ public class OrderCancellationTransactionalService {
     private final List<OrderCancellationPolicy> cancellationPolicies;
     private final List<OrderCancellationParticipant>
             cancellationParticipants;
-    private final CodReceivableService codReceivableService;
     private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
@@ -48,31 +46,6 @@ public class OrderCancellationTransactionalService {
         return cancel(
                 order,
                 OrderCancelledBy.ORDER_OWNER,
-                customerId,
-                reason
-        );
-    }
-
-    @Transactional
-    public Order cancelReceivedOrder(
-            Long receiverCustomerId,
-            Long orderId,
-            String reason
-    ) {
-        Order order = orderRepository
-                .findReceivedOrderForUpdate(
-                        orderId,
-                        receiverCustomerId
-                )
-                .orElseThrow(() -> new BusinessException(
-                        HttpStatus.NOT_FOUND,
-                        ErrorCode.ORDER_NOT_FOUND
-                ));
-
-        return cancel(
-                order,
-                OrderCancelledBy.RECEIVER,
-                receiverCustomerId,
                 reason
         );
     }
@@ -95,11 +68,6 @@ public class OrderCancellationTransactionalService {
             return false;
         }
 
-        codReceivableService.cancelForOrder(
-                order.getId(),
-                expiredAt
-        );
-
         releaseVoucher(order);
         orderRepository.flush();
         publishCancellationEvent(order, expiredAt);
@@ -109,7 +77,6 @@ public class OrderCancellationTransactionalService {
     private Order cancel(
             Order order,
             OrderCancelledBy cancelledBy,
-            Long actorCustomerId,
             String reason
     ) {
         requireCancellationAllowed(order.getId());
@@ -118,7 +85,6 @@ public class OrderCancellationTransactionalService {
 
         boolean cancelled = order.cancel(
                 cancelledBy,
-                actorCustomerId,
                 reason,
                 cancelledAt
         );
@@ -132,11 +98,6 @@ public class OrderCancellationTransactionalService {
 
         participateInCancellation(
                 order.getId(),
-                cancelledAt
-        );
-
-        cancelCodReceivable(
-                order,
                 cancelledAt
         );
 
@@ -156,25 +117,14 @@ public class OrderCancellationTransactionalService {
                         order.getId(),
                         order.getOrderCode(),
                         order.getCustomerId(),
-                        order.getReceiverCustomerId(),
                         order.getCancelledBy(),
                         occurredAt
                 )
         );
     }
 
-    private void cancelCodReceivable(
-            Order order,
-            Instant cancelledAt
-    ) {
-        codReceivableService.cancelForOrder(
-                order.getId(),
-                cancelledAt
-        );
-    }
-
     private void releaseVoucher(Order order) {
-        if (order.getVoucherId() == null) {
+        if (order.getVoucherCode() == null) {
             return;
         }
 

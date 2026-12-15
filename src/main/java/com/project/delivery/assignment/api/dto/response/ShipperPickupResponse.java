@@ -10,12 +10,7 @@ public record ShipperPickupResponse(
         Long orderId,
         OrderStatus orderStatus,
         Instant pickedUpAt,
-        Long advanceId,
-        long advancedAmount,
-        String currency,
         List<Long> proofIds,
-        Long senderCollectionId,
-        long senderCollectionAmount,
-        Instant senderCollectedAt
+        AssignmentCashFlowResponse cashFlow
 ) {
 }

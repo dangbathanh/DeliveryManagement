@@ -10,7 +10,6 @@ public record DeliveryAssignmentCancelledEvent(
         String orderCode,
         Long shipperId,
         Long customerId,
-        Long receiverCustomerId,
         DeliveryAssignmentCancelledBy cancelledBy,
         Instant occurredAt
 ) {

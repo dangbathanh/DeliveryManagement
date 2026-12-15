@@ -6,7 +6,6 @@ public record OrderPaymentConfirmedEvent(
         Long orderId,
         String orderCode,
         Long customerId,
-        Long receiverCustomerId,
         Instant occurredAt
 ) {
 }

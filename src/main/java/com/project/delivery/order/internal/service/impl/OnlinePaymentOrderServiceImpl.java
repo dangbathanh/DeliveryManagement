@@ -115,7 +115,6 @@ public class OnlinePaymentOrderServiceImpl
                         order.getId(),
                         order.getOrderCode(),
                         order.getCustomerId(),
-                        order.getReceiverCustomerId(),
                         Instant.now()
                 )
         );
@@ -222,9 +221,7 @@ public class OnlinePaymentOrderServiceImpl
 
         Long shippingFeeAmount = order.getPayableShippingFee();
 
-        if (shippingFeeAmount == null
-                || shippingFeeAmount < 0
-                || order.getPricingCurrency() == null) {
+        if (shippingFeeAmount == null || shippingFeeAmount < 0) {
             throw new IllegalStateException(
                     "ONLINE shipping fee payment snapshot is incomplete"
             );

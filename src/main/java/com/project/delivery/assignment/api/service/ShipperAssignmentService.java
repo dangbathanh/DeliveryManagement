@@ -24,11 +24,6 @@ public interface ShipperAssignmentService {
             List<MultipartFile> proofImages
     );
 
-    ShipperReceiverCollectionResponse confirmReceiverCollection(
-            Long shipperId,
-            Long assignmentId
-    );
-
     ShipperDeliveryStartResponse startDelivery(
             Long shipperId,
             Long assignmentId

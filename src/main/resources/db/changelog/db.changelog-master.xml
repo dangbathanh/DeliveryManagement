@@ -25,5 +25,8 @@
     <include file="/db/changelog/change_logs/20261214_01_simplify_shipping_pricing.xml"/>
     <include file="/db/changelog/change_logs/20261214_02_simplify_order_address.xml"/>
     <include file="/db/changelog/change_logs/20261215_01_add_order_idempotency.xml"/>
+    <include file="/db/changelog/change_logs/20261215_02_remove_receiver_and_cleanup_orders.xml"/>
+    <include file="/db/changelog/change_logs/20261215_03_drop_order_derived_columns.xml"/>
+    <include file="/db/changelog/change_logs/20261215_04_replace_cod_with_assignment_cash_entries.xml"/>
 
 </databaseChangeLog>

@@ -1,6 +1,5 @@
 package com.project.delivery.assignment.api.dto.response;
 
-import com.project.delivery.cod.api.dto.response.CodAssignmentCashFlowSnapshot;
 import com.project.delivery.core.constant.DeliveryAssignmentCancelledBy;
 import com.project.delivery.core.constant.DeliveryAssignmentStatus;
 import com.project.delivery.order.api.dto.response.AssignedOrderSnapshot;
@@ -22,12 +21,8 @@ public record ShipperAssignmentHistoryDetailResponse(
         String cancellationReason,
 
         OfferOrderPreview orderPreview,
-
-        // Chỉ có khi Assignment COMPLETED.
         AssignedOrderSnapshot completedOrder,
-
-        // Chỉ có khi Assignment COMPLETED.
-        CodAssignmentCashFlowSnapshot cashFlow,
+        AssignmentCashFlowResponse cashFlow,
 
         List<DeliveryProofMetadataResponse> proofs
 ) {

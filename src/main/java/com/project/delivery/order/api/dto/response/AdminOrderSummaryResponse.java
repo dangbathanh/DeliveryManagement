@@ -11,7 +11,6 @@ public record AdminOrderSummaryResponse(
         Long id,
         String orderCode,
         Long customerId,
-        Long receiverCustomerId,
         OrderStatus status,
 
         String senderName,
@@ -27,7 +26,6 @@ public record AdminOrderSummaryResponse(
         Instant createdAt,
         Instant updatedAt,
 
-        OrderMatchingView matching,
-        OrderOutcomeVerificationResponse outcomeVerification
+        OrderMatchingView matching
 ) {
 }

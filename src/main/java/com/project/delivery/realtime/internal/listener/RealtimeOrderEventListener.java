@@ -27,7 +27,6 @@ public class RealtimeOrderEventListener {
                 RealtimeEventType.ORDER_CREATED,
                 event.orderId(),
                 event.customerId(),
-                event.receiverCustomerId(),
                 event.occurredAt()
         );
     }
@@ -42,7 +41,6 @@ public class RealtimeOrderEventListener {
                 RealtimeEventType.ORDER_PAYMENT_CONFIRMED,
                 event.orderId(),
                 event.customerId(),
-                event.receiverCustomerId(),
                 event.occurredAt()
         );
     }
@@ -57,7 +55,6 @@ public class RealtimeOrderEventListener {
                 RealtimeEventType.ORDER_CANCELLED,
                 event.orderId(),
                 event.customerId(),
-                event.receiverCustomerId(),
                 event.occurredAt()
         );
     }
@@ -72,7 +69,6 @@ public class RealtimeOrderEventListener {
                 RealtimeEventType.ORDER_ASSIGNED,
                 event.orderId(),
                 event.customerId(),
-                event.receiverCustomerId(),
                 event.occurredAt()
         );
     }
@@ -87,7 +83,6 @@ public class RealtimeOrderEventListener {
                 RealtimeEventType.ORDER_PICKED_UP,
                 event.orderId(),
                 event.customerId(),
-                event.receiverCustomerId(),
                 event.occurredAt()
         );
     }
@@ -102,7 +97,6 @@ public class RealtimeOrderEventListener {
                 RealtimeEventType.ORDER_DELIVERY_STARTED,
                 event.orderId(),
                 event.customerId(),
-                event.receiverCustomerId(),
                 event.occurredAt()
         );
     }
@@ -117,7 +111,6 @@ public class RealtimeOrderEventListener {
                 RealtimeEventType.ORDER_DELIVERED,
                 event.orderId(),
                 event.customerId(),
-                event.receiverCustomerId(),
                 event.occurredAt()
         );
     }
@@ -132,7 +125,6 @@ public class RealtimeOrderEventListener {
                 RealtimeEventType.ORDER_RETURN_STARTED,
                 event.orderId(),
                 event.customerId(),
-                event.receiverCustomerId(),
                 event.occurredAt()
         );
     }
@@ -147,7 +139,6 @@ public class RealtimeOrderEventListener {
                 RealtimeEventType.ORDER_RETURNED,
                 event.orderId(),
                 event.customerId(),
-                event.receiverCustomerId(),
                 event.occurredAt()
         );
     }
@@ -156,7 +147,6 @@ public class RealtimeOrderEventListener {
             RealtimeEventType eventType,
             Long orderId,
             Long customerId,
-            Long receiverCustomerId,
             java.time.Instant occurredAt
     ) {
         RealtimeUpdateResponse message =
@@ -166,9 +156,8 @@ public class RealtimeOrderEventListener {
                         occurredAt
                 );
 
-        dispatchService.sendToCustomers(
+        dispatchService.sendToCustomer(
                 customerId,
-                receiverCustomerId,
                 message
         );
 

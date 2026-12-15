@@ -12,7 +12,6 @@ import com.project.delivery.order.api.dto.request.OrderAddressRequest;
 import com.project.delivery.order.api.dto.request.OrderLocationRequest;
 import com.project.delivery.order.api.dto.response.CustomerOrderEstimateResponse;
 import com.project.delivery.order.api.dto.response.CustomerOrderSummaryResponse;
-import com.project.delivery.order.api.dto.response.OrderOutcomeVerificationResponse;
 import com.project.delivery.order.api.dto.response.OrderResponse;
 import com.project.delivery.order.api.service.CustomerOrderService;
 import com.project.delivery.order.internal.entity.Order;
@@ -25,7 +24,6 @@ import com.project.delivery.order.internal.service.OrderCodeGenerator;
 import com.project.delivery.order.internal.service.OrderRequestFingerprint;
 import com.project.delivery.order.internal.service.OrderCreationTransactionalService;
 import com.project.delivery.order.internal.service.OrderMatchingViewResolver;
-import com.project.delivery.order.internal.service.OrderOutcomeVerificationTransactionalService;
 import com.project.delivery.pricing.api.dto.request.ShippingPricingRequest;
 import com.project.delivery.pricing.api.dto.response.ShippingQuote;
 import com.project.delivery.pricing.api.service.ShippingPricingService;
@@ -33,7 +31,6 @@ import com.project.delivery.routing.api.dto.RouteCalculationResult;
 import com.project.delivery.routing.api.dto.request.RouteCalculationRequest;
 import com.project.delivery.routing.api.model.RoutePoint;
 import com.project.delivery.routing.api.service.RouteCalculationService;
-import com.project.delivery.customer.api.service.CustomerAccountLookupService;
 import com.project.delivery.voucher.api.dto.response.VoucherDiscountEstimate;
 import com.project.delivery.voucher.api.service.VoucherRedemptionService;
 import lombok.RequiredArgsConstructor;
@@ -61,9 +58,7 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
     private final OrderRepository orderRepository;
     private final OrderMatchingViewResolver matchingViewResolver;
     private final OrderMapper orderMapper;
-    private final CustomerAccountLookupService customerAccountLookupService;
     private final OrderCancellationTransactionalService cancellationService;
-    private final OrderOutcomeVerificationTransactionalService outcomeVerificationService;
     private final VoucherRedemptionService voucherRedemptionService;
     private final OrderCodeGenerator orderCodeGenerator;
     private final OrderRequestFingerprint requestFingerprint;
@@ -97,18 +92,13 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
                 request.goodsWeightTier()
         );
 
-        Long receiverCustomerId = customerAccountLookupService
-                .findCustomerIdByPhoneNumber(request.to().phone())
-                .orElse(null);
-
         try {
             return createWithUniqueOrderCode(
                     customerId,
                     normalizedKey,
                     requestHash,
                     request,
-                    pricing,
-                    receiverCustomerId
+                    pricing
             );
         } catch (DataIntegrityViolationException exception) {
             if (!ConstraintViolationUtils.isViolationOf(
@@ -165,8 +155,7 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
             String idempotencyKey,
             String requestHash,
             CreateCustomerOrderRequest request,
-            PreparedPricing pricing,
-            Long receiverCustomerId
+            PreparedPricing pricing
     ) {
         for (int attempt = 1; ; attempt++) {
             String orderCode = orderCodeGenerator.generate();
@@ -179,8 +168,7 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
                         requestHash,
                         request,
                         pricing.route(),
-                        pricing.quote(),
-                        receiverCustomerId
+                        pricing.quote()
                 );
             } catch (DataIntegrityViolationException exception) {
                 if (attempt >= BaseConstant.ORDER_CODE_MAX_ATTEMPTS
@@ -382,32 +370,6 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
         return orderMapper.toResponse(
                 order,
                 matchingViewResolver.resolveOne(order.getId())
-        );
-    }
-
-    @Override
-    public OrderOutcomeVerificationResponse confirmDeliveryReceived(
-            Long customerId,
-            Long orderId
-    ) {
-        validateOrderId(orderId);
-
-        return outcomeVerificationService.confirmDeliveryByOwner(
-                customerId,
-                orderId
-        );
-    }
-
-    @Override
-    public OrderOutcomeVerificationResponse confirmReturnReceived(
-            Long customerId,
-            Long orderId
-    ) {
-        validateOrderId(orderId);
-
-        return outcomeVerificationService.confirmReturnByOwner(
-                customerId,
-                orderId
         );
     }
 

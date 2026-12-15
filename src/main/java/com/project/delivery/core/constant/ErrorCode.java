@@ -2,10 +2,6 @@ package com.project.delivery.core.constant;
 
 public class ErrorCode {
 
-    public static final String COD_RETURN_NOT_ALLOWED =
-            "error.cod.return.not.allowed";
-    public static final String COD_RETURN_RECEIVER_ALREADY_COLLECTED =
-            "error.cod.return.receiver.already.collected";
     public static final String ORDER_RETURN_PRICING_MISSING =
             "error.order.return.pricing.missing";
 
@@ -155,9 +151,6 @@ public class ErrorCode {
     public static final String ORDER_IDEMPOTENCY_KEY_REUSED =
             "error.order.idempotency.key.reused";
 
-    public static final String RECEIVER_ACCOUNT_REQUIRED_FOR_ONLINE_PAYMENT =
-            "error.order.receiver.account.required.for.online.payment";
-
     public static final String ORDER_CANCELLATION_NOT_ALLOWED =
             "error.order.cancellation.not.allowed";
 
@@ -254,9 +247,6 @@ public class ErrorCode {
     public static final String DELIVERY_PICKUP_NOT_ALLOWED =
             "error.assignment.pickup.not.allowed";
 
-    public static final String DELIVERY_RECEIVER_COLLECTION_NOT_ALLOWED =
-            "error.assignment.receiver.collection.not.allowed";
-
     public static final String ORDER_DELIVERY_START_NOT_ALLOWED =
             "error.order.delivery.start.not.allowed";
 
@@ -283,12 +273,6 @@ public class ErrorCode {
 
     public static final String DELIVERY_FAILURE_REPLAY_MISMATCH =
             "error.delivery.failure.replay.mismatch";
-
-    public static final String ORDER_DELIVERY_VERIFICATION_NOT_ALLOWED =
-            "error.order.delivery.verification.not.allowed";
-
-    public static final String ORDER_RETURN_VERIFICATION_NOT_ALLOWED =
-            "error.order.return.verification.not.allowed";
 
     public static final String MANUAL_ASSIGNMENT_NOT_ALLOWED =
             "error.assignment.manual.not.allowed";

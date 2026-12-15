@@ -22,7 +22,6 @@ public record ShipperOfferResponse(
         int packageQuantity,
         String goodsDescription,
         long distanceMeters,
-        long routeDurationSeconds,
         ShippingFeePayer shippingFeePayer,
         ShippingFeePaymentMethod shippingFeePaymentMethod,
         Long grossShippingFee,

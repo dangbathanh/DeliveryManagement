@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet
+            id="20261215-002-remove-receiver-and-cleanup-orders"
+            author="thanh">
+
+        <dropForeignKeyConstraint
+                baseTableName="orders"
+                constraintName="fk_orders_receiver_customer"/>
+
+        <dropForeignKeyConstraint
+                baseTableName="orders"
+                constraintName="fk_orders_voucher"/>
+
+        <dropIndex
+                tableName="orders"
+                indexName="idx_orders_receiver_created_id"/>
+
+        <dropColumn tableName="orders">
+            <column name="receiver_customer_id"/>
+            <column name="vehicle_type"/>
+            <column name="cancelled_by_customer_id"/>
+            <column name="voucher_id"/>
+            <column name="voucher_discount_type"/>
+            <column name="voucher_discount_value"/>
+            <column name="voucher_maximum_discount_amount"/>
+            <column name="voucher_minimum_gross_shipping_fee"/>
+            <column name="pricing_rate_card_code"/>
+            <column name="pricing_rate_card_version"/>
+            <column name="delivery_verified_at"/>
+            <column name="delivery_verified_by_customer_id"/>
+            <column name="return_verified_at"/>
+            <column name="return_verified_by_customer_id"/>
+        </dropColumn>
+
+        <dropColumn
+                tableName="cod_receivables"
+                columnName="receiver_customer_id"/>
+    </changeSet>
+</databaseChangeLog>

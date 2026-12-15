@@ -76,23 +76,6 @@ public interface OrderRepository
     SELECT order
     FROM Order order
     WHERE order.id = :orderId
-      AND order.receiverCustomerId = :receiverCustomerId
-    """)
-    Optional<Order> findReceivedOrderForUpdate(
-            @Param("orderId") Long orderId,
-            @Param("receiverCustomerId") Long receiverCustomerId
-    );
-
-    Optional<Order> findByIdAndReceiverCustomerId(
-            Long orderId,
-            Long receiverCustomerId
-    );
-
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("""
-    SELECT order
-    FROM Order order
-    WHERE order.id = :orderId
     """)
     Optional<Order> findOrderForUpdate(
             @Param("orderId") Long orderId

@@ -109,7 +109,6 @@ public class CustomerMatchingRetryTransactionalService {
                         matching.getOrderId(),
                         order.orderCode(),
                         order.customerId(),
-                        order.receiverCustomerId(),
                         retriedAt
                 )
         );

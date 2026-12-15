@@ -6,10 +6,8 @@ import com.project.delivery.assignment.internal.entity.DeliveryAssignment;
 import com.project.delivery.assignment.internal.mapper.DeliveryAssignmentMapper;
 import com.project.delivery.assignment.internal.model.*;
 import com.project.delivery.assignment.internal.repository.DeliveryAssignmentRepository;
-import com.project.delivery.cod.api.dto.request.CompleteCodReturnCommand;
-import com.project.delivery.cod.api.dto.request.StartCodReturnCommand;
-import com.project.delivery.cod.api.dto.response.CodReturnSnapshot;
-import com.project.delivery.cod.api.service.CodReturnService;
+import com.project.delivery.assignment.api.dto.response.AssignmentCashFlowResponse;
+import com.project.delivery.assignment.api.dto.response.ReturnCashObligationResponse;
 import com.project.delivery.core.constant.*;
 import com.project.delivery.core.exception.BusinessException;
 import com.project.delivery.order.api.dto.response.AssignmentOrderStateSnapshot;
@@ -33,7 +31,7 @@ public class ShipperReturnTransactionalService {
     private final AssignmentDeliveryStateService stateService;
     private final OrderAssignmentService orderService;
     private final DeliveryAssignmentRepository assignmentRepository;
-    private final CodReturnService codReturnService;
+    private final AssignmentCashEntryService cashEntryService;
     private final DeliveryProofService proofService;
     private final DeliveryAssignmentMapper assignmentMapper;
     private final AssignmentSettlementService settlementService;
@@ -62,25 +60,10 @@ public class ShipperReturnTransactionalService {
 
         if (replay) {
             requireSameFailure(order, request);
-
-            CodReturnSnapshot cashFlow =
-                    codReturnService.requireReturnState(
-                            orderId, assignmentId, shipperId);
-
-            return result(order, assignment, cashFlow, false);
+            return result(order, assignment, false);
         }
 
         Instant startedAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
-
-        CodReturnSnapshot cashFlow = codReturnService.startReturn(
-                new StartCodReturnCommand(
-                        orderId,
-                        assignmentId,
-                        shipperId,
-                        order.returnFeeAmount(),
-                        order.returnFeePayer(),
-                        order.currency(),
-                        startedAt));
 
         if (!assignment.markReturnStarted(startedAt)) {
             throw new IllegalStateException("Assignment return was already started");
@@ -109,7 +92,7 @@ public class ShipperReturnTransactionalService {
                 )
         );
 
-        return result(returningOrder, assignment, cashFlow, true);
+        return result(returningOrder, assignment, true);
     }
 
     @Transactional
@@ -127,20 +110,24 @@ public class ShipperReturnTransactionalService {
 
         stateService.requireProofAllowed(order, DeliveryProofType.RETURN);
 
-        CodReturnSnapshot existing =
-                codReturnService.requireReturnState(orderId, assignmentId, shipperId);
-
-        requireCashFlow(order, assignment, existing);
-
         if (order.status() == OrderStatus.RETURNED) {
-            return result(order, assignment, existing, false);
+            return result(order, assignment, false);
+        }
+
+        if (order.status() != OrderStatus.RETURNING) {
+            throw new BusinessException(
+                    HttpStatus.CONFLICT,
+                    ErrorCode.ORDER_RETURN_COMPLETION_NOT_ALLOWED);
         }
 
         Instant completedAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
 
-        CodReturnSnapshot collected = codReturnService.completeReturn(
-                new CompleteCodReturnCommand(
-                        orderId, assignmentId, shipperId, completedAt));
+        cashEntryService.recordReturn(
+                assignment,
+                cashEntryService.calculateReturnObligation(
+                        order.expectedCashFlow(),
+                        order.returnFeeAmount()),
+                completedAt);
 
         if (!assignment.completeReturn(completedAt)) {
             throw new IllegalStateException("Assignment return was already completed");
@@ -178,17 +165,21 @@ public class ShipperReturnTransactionalService {
                 )
         );
 
-        return result(returnedOrder, assignment, collected, true);
+        return result(returnedOrder, assignment, true);
     }
 
     private ShipperReturnResult result(
             AssignmentOrderStateSnapshot order,
             DeliveryAssignment assignment,
-            CodReturnSnapshot cashFlow,
             boolean newlyRecorded
     ) {
         stateService.requireCompatible(order, assignment);
-        requireCashFlow(order, assignment, cashFlow);
+        ReturnCashObligationResponse obligation =
+                cashEntryService.calculateReturnObligation(
+                        order.expectedCashFlow(),
+                        order.returnFeeAmount());
+        AssignmentCashFlowResponse cashFlow =
+                cashEntryService.getCashFlow(assignment.getId());
 
         List<DeliveryProofSnapshot> failureProofs = proofService.requireRecorded(
                 order.orderId(),
@@ -218,46 +209,8 @@ public class ShipperReturnTransactionalService {
 
         return new ShipperReturnResult(
                 assignmentMapper.toReturnResponse(
-                        assignment, order, cashFlow, failureProofs, returnProofs),
+                        assignment, order, obligation, cashFlow, failureProofs, returnProofs),
                 newlyRecorded);
-    }
-
-    private void requireCashFlow(
-            AssignmentOrderStateSnapshot order,
-            DeliveryAssignment assignment,
-            CodReturnSnapshot cashFlow
-    ) {
-        boolean identityMatches = Objects.equals(cashFlow.orderId(), order.orderId())
-                && Objects.equals(cashFlow.assignmentId(), assignment.getId())
-                && Objects.equals(cashFlow.shipperId(), assignment.getShipperId())
-                && Objects.equals(cashFlow.senderCustomerId(), order.customerId());
-
-        if (!identityMatches) {
-            throw new IllegalStateException("Order and return cash flow identities differ");
-        }
-
-        boolean pricingMatches = Objects.equals(
-                order.returnFeeAmount(), cashFlow.returnFeeAmount())
-                && Objects.equals(order.currency(), cashFlow.currency())
-                && order.returnFeePayer() == ShippingFeePayer.SENDER;
-
-        if (!pricingMatches) {
-            throw new IllegalStateException("Order and return cash flow pricing differ");
-        }
-
-        CodReceivableStatus expectedStatus =
-                order.status() == OrderStatus.RETURNED
-                        ? CodReceivableStatus.RETURNED
-                        : CodReceivableStatus.RETURNING;
-
-        if (cashFlow.receivableStatus() != expectedStatus) {
-            throw new IllegalStateException("Order and COD return statuses differ");
-        }
-
-        if (!Objects.equals(order.returnStartedAt(), cashFlow.startedAt())
-                || !Objects.equals(order.returnedAt(), cashFlow.completedAt())) {
-            throw new IllegalStateException("Order and COD return times differ");
-        }
     }
 
     private void requireSameFailure(

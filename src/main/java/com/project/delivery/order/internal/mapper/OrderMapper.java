@@ -1,9 +1,7 @@
 package com.project.delivery.order.internal.mapper;
 
 import com.project.delivery.assignment.api.dto.response.OrderMatchingView;
-import com.project.delivery.core.constant.OrderOutcomeType;
-import com.project.delivery.core.constant.OrderStatus;
-import com.project.delivery.core.constant.OrderVerificationStatus;
+import com.project.delivery.core.constant.BaseConstant;
 import com.project.delivery.order.api.dto.request.CreateCustomerOrderRequest;
 import com.project.delivery.order.api.dto.response.*;
 import com.project.delivery.order.internal.entity.Order;
@@ -31,7 +29,6 @@ public interface OrderMapper {
     @Mapping(target = "idempotencyKey", source = "idempotencyKey")
     @Mapping(target = "requestHash", source = "requestHash")
     @Mapping(target = "status", constant = "CREATED")
-    @Mapping(target = "vehicleType", constant = "MOTORBIKE")
     @Mapping(target = "goodsType", source = "request.goodsType")
     @Mapping(target = "goodsWeightTier", source = "request.goodsWeightTier")
     @Mapping(target = "packageQuantity", source = "request.packageQuantity", qualifiedByName = "resolvePackageQuantity")
@@ -48,27 +45,7 @@ public interface OrderMapper {
     @Mapping(target = "deliveryLatitude", source = "request.to.latitude")
     @Mapping(target = "deliveryLongitude", source = "request.to.longitude")
     @Mapping(target = "distanceMeters", source = "route.distanceMeters")
-    @Mapping(
-            target = "routeDurationSeconds",
-            source = "route.durationSeconds"
-    )
     @Mapping(target = "pricingRateCardId", source = "quote.rateCardId")
-    @Mapping(target = "pricingRateCardCode", source = "quote.rateCardCode")
-    @Mapping(
-            target = "pricingRateCardVersion",
-            source = "quote.rateCardVersion"
-    )
-    @Mapping(target = "pricingCurrency", source = "quote.currency")
-    @Mapping(target = "pricingBaseFee", source = "quote.baseFee")
-    @Mapping(target = "pricingDistanceFee", source = "quote.distanceFee")
-    @Mapping(
-            target = "pricingGoodsSurcharge",
-            source = "quote.goodsSurcharge"
-    )
-    @Mapping(
-            target = "pricingWeightSurcharge",
-            source = "quote.weightSurcharge"
-    )
     @Mapping(target = "grossShippingFee", source = "quote.grossShippingFee")
     @Mapping(target = "shippingDiscountAmount", constant = "0L")
     @Mapping(target = "payableShippingFee", source = "quote.grossShippingFee")
@@ -88,13 +65,7 @@ public interface OrderMapper {
             target = "shippingFeePaymentMethod",
             source = "request.shippingFeePaymentMethod"
     )
-    @Mapping(target = "receiverCustomerId", source = "receiverCustomerId")
     @Mapping(target = "returnFeeAmount", source = "quote.returnFeeAmount")
-    @Mapping(
-            target = "returnFeeRatePercent",
-            source = "quote.returnFeeRatePercent"
-    )
-    @Mapping(target = "returnFeePayer", source = "quote.returnFeePayer")
     Order toEntity(
             String orderCode,
             Long customerId,
@@ -102,13 +73,13 @@ public interface OrderMapper {
             String requestHash,
             CreateCustomerOrderRequest request,
             RouteCalculationResult route,
-            ShippingQuote quote,
-            Long receiverCustomerId
+            ShippingQuote quote
     );
 
+    @Mapping(target = "pricingCurrency", constant = BaseConstant.VND_CURRENCY)
+    @Mapping(target = "returnFeePayer", constant = "SENDER")
     @Mapping(target = "expectedCashFlow", source = "order", qualifiedByName = "toExpectedCashFlowResponse")
     @Mapping(target = "matching", source = "matching")
-    @Mapping(target = "outcomeVerification", source = "order", qualifiedByName = "toOutcomeVerificationResponse")
     OrderResponse toResponse(
             Order order,
             OrderMatchingView matching
@@ -125,37 +96,19 @@ public interface OrderMapper {
             OrderMatchingView matching
     );
 
-    @Mapping(target = "expectedCashFlow", source = "order", qualifiedByName = "toExpectedCashFlowResponse")
-    @Mapping(target = "matching", source = "matching")
-    @Mapping(target = "outcomeVerification", source = "order", qualifiedByName = "toOutcomeVerificationResponse")
-    ReceiverOrderResponse toReceiverResponse(
-            Order order,
-            OrderMatchingView matching
-    );
-
-    default ReceiverOrderResponse toReceiverResponse(Order order) {
-        return toReceiverResponse(order, null);
-    }
-
-    @Mapping(target = "expectedCashFlow", source = "order", qualifiedByName = "toExpectedCashFlowResponse")
-    @Mapping(target = "matching", source = "matching")
-    ReceiverOrderSummaryResponse toReceiverSummaryResponse(
-            Order order,
-            OrderMatchingView matching
-    );
-
     @Mapping(target = "orderId", source = "id")
-    @Mapping(target = "currency", source = "pricingCurrency")
+    @Mapping(target = "expectedCashFlow", source = "order", qualifiedByName = "toExpectedCashFlowResponse")
+    @Mapping(target = "currency", constant = BaseConstant.VND_CURRENCY)
     AssignmentOrderStateSnapshot toAssignmentOrderStateSnapshot(Order order);
 
     @Mapping(target = "orderId", source = "id")
     @Mapping(target = "expectedCashFlow", source = "order", qualifiedByName = "toExpectedCashFlowResponse")
-    @Mapping(target = "currency", source = "pricingCurrency")
+    @Mapping(target = "currency", constant = BaseConstant.VND_CURRENCY)
     OfferOrderPreview toOfferOrderPreview(Order order);
 
     @Mapping(target = "orderId", source = "id")
     @Mapping(target = "expectedCashFlow", source = "order", qualifiedByName = "toExpectedCashFlowResponse")
-    @Mapping(target = "currency", source = "pricingCurrency")
+    @Mapping(target = "currency", constant = BaseConstant.VND_CURRENCY)
     AssignedOrderSnapshot toAssignedOrderSnapshot(Order order);
 
     @Mapping(target = "orderId", source = "id")
@@ -164,7 +117,7 @@ public interface OrderMapper {
             target = "shippingFeeAmount",
             source = "payableShippingFee"
     )
-    @Mapping(target = "currency", source = "pricingCurrency")
+    @Mapping(target = "currency", constant = BaseConstant.VND_CURRENCY)
     OnlinePaymentOrderSnapshot toOnlinePaymentSnapshot(Order order);
 
     @Named("toExpectedCashFlowResponse")
@@ -197,45 +150,16 @@ public interface OrderMapper {
         return value.trim();
     }
 
-    @Named("toOutcomeVerificationResponse")
-    default OrderOutcomeVerificationResponse
-    toOutcomeVerificationResponse(Order order) {
-        if (order.getStatus() == OrderStatus.DELIVERED) {
-            return new OrderOutcomeVerificationResponse(
-                    order.getId(),
-                    order.getStatus(),
-                    OrderOutcomeType.DELIVERY,
-                    order.getDeliveryVerifiedAt() == null
-                            ? OrderVerificationStatus.PENDING
-                            : OrderVerificationStatus.VERIFIED,
-                    order.getDeliveryVerifiedAt()
-            );
-        }
-
-        if (order.getStatus() == OrderStatus.RETURNED) {
-            return new OrderOutcomeVerificationResponse(
-                    order.getId(),
-                    order.getStatus(),
-                    OrderOutcomeType.RETURN,
-                    order.getReturnVerifiedAt() == null
-                            ? OrderVerificationStatus.PENDING
-                            : OrderVerificationStatus.VERIFIED,
-                    order.getReturnVerifiedAt()
-            );
-        }
-
-        return null;
-    }
-
-    @Mapping(target = "outcomeVerification", source = "order", qualifiedByName = "toOutcomeVerificationResponse")
+    @Mapping(target = "pricingCurrency", constant = BaseConstant.VND_CURRENCY)
     @Mapping(target = "matching", source = "matching")
     AdminOrderSummaryResponse toAdminSummaryResponse(
             Order order,
             OrderMatchingView matching
     );
 
+    @Mapping(target = "pricingCurrency", constant = BaseConstant.VND_CURRENCY)
+    @Mapping(target = "returnFeePayer", constant = "SENDER")
     @Mapping(target = "expectedCashFlow", source = "order", qualifiedByName = "toExpectedCashFlowResponse")
-    @Mapping(target = "outcomeVerification", source = "order", qualifiedByName = "toOutcomeVerificationResponse")
     @Mapping(target = "matching", source = "matching")
     AdminOrderDetailResponse toAdminDetailResponse(
             Order order,

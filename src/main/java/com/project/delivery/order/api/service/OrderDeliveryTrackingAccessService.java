@@ -10,9 +10,4 @@ public interface OrderDeliveryTrackingAccessService {
             Long orderId,
             Long customerId
     );
-
-    DeliveryTrackingOrderContext requireReceived(
-            Long orderId,
-            Long receiverCustomerId
-    );
 }

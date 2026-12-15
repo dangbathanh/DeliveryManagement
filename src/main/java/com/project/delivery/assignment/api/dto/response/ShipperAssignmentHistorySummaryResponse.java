@@ -1,6 +1,5 @@
 package com.project.delivery.assignment.api.dto.response;
 
-import com.project.delivery.cod.api.dto.response.CodRecordedCashFlowTotals;
 import com.project.delivery.core.constant.DeliveryAssignmentCancelledBy;
 import com.project.delivery.core.constant.DeliveryAssignmentStatus;
 import com.project.delivery.order.api.dto.response.OfferOrderPreview;
@@ -15,6 +14,6 @@ public record ShipperAssignmentHistorySummaryResponse(
         Instant endedAt,
         DeliveryAssignmentCancelledBy cancelledBy,
         OfferOrderPreview order,
-        CodRecordedCashFlowTotals cashFlow
+        AssignmentCashFlowResponse cashFlow
 ) {
 }

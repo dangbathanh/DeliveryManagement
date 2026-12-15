@@ -8,7 +8,6 @@ public record OrderCancelledEvent(
         Long orderId,
         String orderCode,
         Long customerId,
-        Long receiverCustomerId,
         OrderCancelledBy cancelledBy,
         Instant occurredAt
 ) {

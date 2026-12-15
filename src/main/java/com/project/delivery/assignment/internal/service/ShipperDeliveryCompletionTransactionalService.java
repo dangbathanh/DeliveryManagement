@@ -6,7 +6,7 @@ import com.project.delivery.assignment.internal.entity.DeliveryAssignment;
 import com.project.delivery.assignment.internal.mapper.DeliveryAssignmentMapper;
 import com.project.delivery.assignment.internal.model.*;
 import com.project.delivery.assignment.internal.repository.DeliveryAssignmentRepository;
-import com.project.delivery.cod.api.service.CodReceivableService;
+import com.project.delivery.assignment.api.dto.response.AssignmentCashFlowResponse;
 import com.project.delivery.core.constant.*;
 import com.project.delivery.core.exception.BusinessException;
 import com.project.delivery.order.api.dto.response.AssignmentOrderStateSnapshot;
@@ -22,14 +22,13 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 
-
 @Service
 @RequiredArgsConstructor
 public class ShipperDeliveryCompletionTransactionalService {
 
     private final OrderAssignmentService orderService;
     private final DeliveryAssignmentRepository assignmentRepository;
-    private final CodReceivableService codReceivableService;
+    private final AssignmentCashEntryService cashEntryService;
     private final DeliveryProofService proofService;
     private final AssignmentDeliveryStateService stateService;
     private final DeliveryAssignmentMapper assignmentMapper;
@@ -66,12 +65,14 @@ public class ShipperDeliveryCompletionTransactionalService {
             );
         }
 
-        CodReceivableStatus receivableStatus =
-                codReceivableService
-                        .requireReadyForDeliveryCompletion(orderId);
-
         Instant deliveredAt = Instant.now()
                 .truncatedTo(ChronoUnit.MICROS);
+
+        AssignmentCashFlowResponse cashFlow = cashEntryService.recordDelivery(
+                assignment,
+                order.expectedCashFlow(),
+                deliveredAt
+        );
 
         List<DeliveryProofSnapshot> proofs = proofService.attach(
                 new AttachDeliveryProofCommand(
@@ -123,7 +124,7 @@ public class ShipperDeliveryCompletionTransactionalService {
                         orderId,
                         deliveredAt,
                         proofs,
-                        receivableStatus
+                        cashFlow
                 );
 
         return new ShipperDeliveryCompletionResult(response, true);
@@ -142,11 +143,8 @@ public class ShipperDeliveryCompletionTransactionalService {
             );
         }
 
-        CodReceivableStatus receivableStatus =
-                codReceivableService
-                        .requireReadyForDeliveryCompletion(
-                                order.orderId()
-                        );
+        AssignmentCashFlowResponse cashFlow =
+                cashEntryService.getCashFlow(assignment.getId());
 
         List<DeliveryProofSnapshot> proofs =
                 proofService.findByAssignment(
@@ -166,7 +164,7 @@ public class ShipperDeliveryCompletionTransactionalService {
                         order.orderId(),
                         assignment.getEndedAt(),
                         proofs,
-                        receivableStatus
+                        cashFlow
                 );
 
         return new ShipperDeliveryCompletionResult(response, false);

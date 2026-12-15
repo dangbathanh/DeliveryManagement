@@ -259,8 +259,6 @@ public class AssignmentSettlementServiceImpl
                 || command.payableShippingFee() < 0
                 || command.returnFeeAmount() == null
                 || command.returnFeeAmount() < 0
-                || command.returnFeePayer()
-                != ShippingFeePayer.SENDER
                 || !BaseConstant.VND_CURRENCY.equals(
                 command.currency()
         )

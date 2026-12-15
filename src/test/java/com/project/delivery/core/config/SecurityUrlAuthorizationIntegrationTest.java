@@ -73,11 +73,6 @@ class SecurityUrlAuthorizationIntegrationTest {
     }
 
     @Test
-    void shipperTokenOnReceiverUrl_isForbidden() throws Exception {
-        perform("/receiver/orders", accessToken(AccountType.SHIPPER)).andExpect(status().isForbidden());
-    }
-
-    @Test
     void customerTokenOnShipperUrl_isForbidden() throws Exception {
         perform("/shipper/wallet", accessToken(AccountType.CUSTOMER)).andExpect(status().isForbidden());
     }

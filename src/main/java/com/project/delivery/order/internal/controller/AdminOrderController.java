@@ -42,7 +42,6 @@ public class AdminOrderController {
             @RequestParam(required = false) OrderStatus status,
             @RequestParam(required = false) String orderCode,
             @RequestParam(required = false) Long customerId,
-            @RequestParam(required = false) Long receiverCustomerId,
             @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
             Instant createdFrom,
@@ -57,7 +56,6 @@ public class AdminOrderController {
                         status,
                         orderCode,
                         customerId,
-                        receiverCustomerId,
                         createdFrom,
                         createdTo,
                         page,

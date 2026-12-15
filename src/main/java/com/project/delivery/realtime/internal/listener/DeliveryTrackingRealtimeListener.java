@@ -32,9 +32,8 @@ public class DeliveryTrackingRealtimeListener {
                         event.expiresAt()
                 );
 
-        dispatchService.sendToCustomers(
+        dispatchService.sendToCustomer(
                 event.customerId(),
-                event.receiverCustomerId(),
                 message
         );
     }

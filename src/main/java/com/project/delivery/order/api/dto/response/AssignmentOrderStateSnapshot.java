@@ -12,7 +12,6 @@ public record AssignmentOrderStateSnapshot(
         Long orderId,
         String orderCode,
         Long customerId,
-        Long receiverCustomerId,
         OrderStatus status,
         BigDecimal pickupLatitude,
         BigDecimal pickupLongitude,
@@ -29,8 +28,7 @@ public record AssignmentOrderStateSnapshot(
         Long shippingDiscountAmount,
         Long payableShippingFee,
         Long returnFeeAmount,
-        Integer returnFeeRatePercent,
-        ShippingFeePayer returnFeePayer,
+        ExpectedOrderCashFlowResponse expectedCashFlow,
         String currency
 ) {
 }

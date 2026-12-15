@@ -1,6 +1,5 @@
 package com.project.delivery.assignment.api.dto.response;
 
-import com.project.delivery.core.constant.CodReceivableStatus;
 import com.project.delivery.core.constant.DeliveryAssignmentStatus;
 import com.project.delivery.core.constant.OrderStatus;
 
@@ -14,6 +13,6 @@ public record ShipperDeliveryCompletionResponse(
         DeliveryAssignmentStatus assignmentStatus,
         Instant deliveredAt,
         List<Long> proofIds,
-        CodReceivableStatus receivableStatus
+        AssignmentCashFlowResponse cashFlow
 ) {
 }

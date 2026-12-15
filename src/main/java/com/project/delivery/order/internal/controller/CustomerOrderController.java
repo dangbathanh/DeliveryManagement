@@ -12,7 +12,6 @@ import com.project.delivery.order.api.dto.request.CreateCustomerOrderRequest;
 import com.project.delivery.order.api.dto.request.EstimateCustomerOrderRequest;
 import com.project.delivery.order.api.dto.response.CustomerOrderEstimateResponse;
 import com.project.delivery.order.api.dto.response.CustomerOrderSummaryResponse;
-import com.project.delivery.order.api.dto.response.OrderOutcomeVerificationResponse;
 import com.project.delivery.order.api.dto.response.OrderResponse;
 import com.project.delivery.order.api.service.CustomerOrderService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -145,38 +144,6 @@ public class CustomerOrderController {
         );
 
         return ResponseUtils.success(null);
-    }
-
-    @PostMapping("/{orderId}/delivery-verification")
-    @Operation(
-            summary = "Sender xác nhận giao hàng khi Receiver không có account"
-    )
-    public ResponseEntity<ApiResponse<OrderOutcomeVerificationResponse>>
-    confirmDeliveryReceived(
-            @AuthenticationPrincipal AppPrincipal principal,
-            @PathVariable Long orderId
-    ) {
-        return ResponseUtils.success(
-                customerOrderService.confirmDeliveryReceived(
-                        principal.subjectId(),
-                        orderId
-                )
-        );
-    }
-
-    @PostMapping("/{orderId}/return-verification")
-    @Operation(summary = "Sender xác nhận đã nhận lại hàng hoàn")
-    public ResponseEntity<ApiResponse<OrderOutcomeVerificationResponse>>
-    confirmReturnReceived(
-            @AuthenticationPrincipal AppPrincipal principal,
-            @PathVariable Long orderId
-    ) {
-        return ResponseUtils.success(
-                customerOrderService.confirmReturnReceived(
-                        principal.subjectId(),
-                        orderId
-                )
-        );
     }
 
 }

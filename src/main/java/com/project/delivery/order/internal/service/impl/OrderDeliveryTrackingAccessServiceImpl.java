@@ -44,24 +44,6 @@ public class OrderDeliveryTrackingAccessServiceImpl
                 .orElseThrow(this::notFound);
     }
 
-    @Override
-    @Transactional(readOnly = true)
-    public DeliveryTrackingOrderContext requireReceived(
-            Long orderId,
-            Long receiverCustomerId
-    ) {
-        validateId(orderId, "Order ID");
-        validateId(receiverCustomerId, "Receiver Customer ID");
-
-        return orderRepository
-                .findByIdAndReceiverCustomerId(
-                        orderId,
-                        receiverCustomerId
-                )
-                .map(trackingMapper::toContext)
-                .orElseThrow(this::notFound);
-    }
-
     private BusinessException notFound() {
         return new BusinessException(
                 HttpStatus.NOT_FOUND,

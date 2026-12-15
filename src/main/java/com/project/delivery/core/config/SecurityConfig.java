@@ -84,7 +84,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(getPublicUris()).permitAll()
-                        .requestMatchers("/customer/**", "/receiver/**")
+                        .requestMatchers("/customer/**")
                         .hasAuthority(AccountType.CUSTOMER.accountAuthority())
                         .requestMatchers("/shipper/**")
                         .hasAuthority(AccountType.SHIPPER.accountAuthority())

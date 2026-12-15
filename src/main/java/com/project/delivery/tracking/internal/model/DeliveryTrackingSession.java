@@ -4,7 +4,6 @@ public record DeliveryTrackingSession(
         Long assignmentId,
         Long orderId,
         Long shipperId,
-        Long customerId,
-        Long receiverCustomerId
+        Long customerId
 ) {
 }
