@@ -16,7 +16,6 @@ public record AdminOrderQueryCriteria(
         OrderStatus status,
         String orderCode,
         Long customerId,
-        Long receiverCustomerId,
         Instant createdFrom,
         Instant createdTo,
         int page,
@@ -27,14 +26,12 @@ public record AdminOrderQueryCriteria(
             OrderStatus status,
             String orderCode,
             Long customerId,
-            Long receiverCustomerId,
             Instant createdFrom,
             Instant createdTo,
             int page,
             int size
     ) {
         validateOptionalId(customerId);
-        validateOptionalId(receiverCustomerId);
         validatePagination(page, size);
         validateCreatedRange(createdFrom, createdTo);
 
@@ -42,7 +39,6 @@ public record AdminOrderQueryCriteria(
                 status,
                 normalizeOrderCode(orderCode),
                 customerId,
-                receiverCustomerId,
                 createdFrom,
                 createdTo,
                 page,

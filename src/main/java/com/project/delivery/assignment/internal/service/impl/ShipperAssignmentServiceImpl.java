@@ -11,8 +11,6 @@ import com.project.delivery.assignment.internal.model.ShipperReturnResult;
 import com.project.delivery.assignment.internal.repository.DeliveryAssignmentRepository;
 import com.project.delivery.assignment.internal.repository.DeliveryAssignmentRoutingProjection;
 import com.project.delivery.assignment.internal.service.*;
-import com.project.delivery.cod.api.dto.response.CodReturnSnapshot;
-import com.project.delivery.cod.api.service.CodReturnService;
 import com.project.delivery.core.constant.*;
 import com.project.delivery.core.exception.BusinessException;
 import com.project.delivery.order.api.dto.response.AssignedOrderSnapshot;
@@ -37,14 +35,13 @@ public class ShipperAssignmentServiceImpl
     private final ShipperAssignmentCancellationTransactionalService
             cancellationService;
     private final ShipperPickupTransactionalService pickupService;
-    private final ShipperReceiverCollectionTransactionalService receiverCollectionService;
     private final ShipperDeliveryStartTransactionalService
             deliveryStartService;
     private final ShipperDeliveryCompletionTransactionalService
             deliveryCompletionService;
     private final DeliveryProofOperationService proofOperationService;
     private final ShipperReturnTransactionalService returnService;
-    private final CodReturnService codReturnService;
+    private final AssignmentCashEntryService cashEntryService;
 
     private final DeliveryAssignmentMapper assignmentMapper;
 
@@ -83,41 +80,30 @@ public class ShipperAssignmentServiceImpl
             );
         }
 
-        CodReturnSnapshot returnCashFlow = null;
+        ReturnCashObligationResponse returnObligation = null;
 
         if (order.status() == OrderStatus.RETURNING) {
-            returnCashFlow = codReturnService.getForAssignment(
-                    order.orderId(),
-                    assignment.getId(),
-                    shipperId);
-
-            if (returnCashFlow.receivableStatus() != CodReceivableStatus.RETURNING
-                    || returnCashFlow.completedAt() != null) {
-                throw new IllegalStateException(
-                        "Current Assignment and COD return states differ");
-            }
-
-            boolean timelineMatches = Objects.equals(
-                    assignment.getReturnStartedAt(), order.returnStartedAt())
-                    && Objects.equals(order.returnStartedAt(), returnCashFlow.startedAt());
-
-            if (!timelineMatches || order.returnStartedAt() == null) {
+            if (order.returnStartedAt() == null
+                    || !Objects.equals(
+                    assignment.getReturnStartedAt(),
+                    order.returnStartedAt()
+            )) {
                 throw new IllegalStateException(
                         "Current Assignment return timestamps differ");
             }
 
-            boolean pricingMatches = Objects.equals(
-                    order.returnFeeAmount(), returnCashFlow.returnFeeAmount())
-                    && Objects.equals(order.currency(), returnCashFlow.currency())
-                    && order.returnFeePayer() == ShippingFeePayer.SENDER;
-
-            if (!pricingMatches) {
-                throw new IllegalStateException(
-                        "Current Assignment return pricing differs");
-            }
+            returnObligation = cashEntryService.calculateReturnObligation(
+                    order.expectedCashFlow(),
+                    order.returnFeeAmount()
+            );
         }
 
-        return assignmentMapper.toResponse(assignment, order, returnCashFlow);
+        return assignmentMapper.toResponse(
+                assignment,
+                order,
+                cashEntryService.getCashFlow(assignment.getId()),
+                returnObligation
+        );
     }
 
     @Override
@@ -173,28 +159,6 @@ public class ShipperAssignmentServiceImpl
                 ShipperPickupResult::newlyPickedUp);
 
         return result.response();
-    }
-
-    @Override
-    public ShipperReceiverCollectionResponse confirmReceiverCollection(
-            Long shipperId,
-            Long assignmentId
-    ) {
-        validateShipperId(shipperId);
-        validateAssignmentId(assignmentId);
-
-        DeliveryAssignmentRoutingProjection routing = assignmentRepository
-                .findRoutingByIdAndShipperId(assignmentId, shipperId)
-                .orElseThrow(() -> new BusinessException(
-                        HttpStatus.NOT_FOUND,
-                        ErrorCode.DELIVERY_ASSIGNMENT_NOT_FOUND
-                ));
-
-        return receiverCollectionService.confirm(
-                routing.getAssignmentId(),
-                routing.getOrderId(),
-                routing.getShipperId()
-        );
     }
 
     @Override

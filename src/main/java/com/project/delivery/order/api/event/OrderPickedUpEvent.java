@@ -6,7 +6,6 @@ public record OrderPickedUpEvent(
         Long orderId,
         String orderCode,
         Long customerId,
-        Long receiverCustomerId,
         Instant occurredAt
 ) {
 }

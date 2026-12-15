@@ -6,7 +6,6 @@ import com.project.delivery.order.api.dto.request.CreateCustomerOrderRequest;
 import com.project.delivery.order.api.dto.request.EstimateCustomerOrderRequest;
 import com.project.delivery.order.api.dto.response.CustomerOrderEstimateResponse;
 import com.project.delivery.order.api.dto.response.CustomerOrderSummaryResponse;
-import com.project.delivery.order.api.dto.response.OrderOutcomeVerificationResponse;
 import com.project.delivery.order.api.dto.response.OrderResponse;
 
 import java.time.Instant;
@@ -40,16 +39,6 @@ public interface CustomerOrderService {
             Long customerId,
             Long orderId,
             String reason
-    );
-
-    OrderOutcomeVerificationResponse confirmDeliveryReceived(
-            Long customerId,
-            Long orderId
-    );
-
-    OrderOutcomeVerificationResponse confirmReturnReceived(
-            Long customerId,
-            Long orderId
     );
 
 }

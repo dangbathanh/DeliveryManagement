@@ -19,9 +19,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 
 import java.time.Instant;
 import java.util.HashMap;
-import java.util.LinkedHashSet;
 import java.util.Map;
-import java.util.Set;
 
 @Component
 @RequiredArgsConstructor
@@ -136,9 +134,8 @@ public class AssignmentNotificationListener {
                         )
                 );
 
-        sendToCustomers(
+        sendToCustomer(
                 event.customerId(),
-                event.receiverCustomerId(),
                 command,
                 event.occurredAt()
         );
@@ -169,9 +166,8 @@ public class AssignmentNotificationListener {
                         )
                 );
 
-        sendToCustomers(
+        sendToCustomer(
                 event.customerId(),
-                event.receiverCustomerId(),
                 command,
                 event.occurredAt()
         );
@@ -222,37 +218,27 @@ public class AssignmentNotificationListener {
             return;
         }
 
-        sendToCustomers(
+        sendToCustomer(
                 event.customerId(),
-                event.receiverCustomerId(),
                 command,
                 event.occurredAt()
         );
     }
 
-    private void sendToCustomers(
+    private void sendToCustomer(
             Long customerId,
-            Long receiverCustomerId,
             PushNotificationCommand command,
             Instant occurredAt
     ) {
-        Set<Long> recipientIds = new LinkedHashSet<>();
-
-        if (customerId != null) {
-            recipientIds.add(customerId);
+        if (customerId == null) {
+            return;
         }
 
-        if (receiverCustomerId != null) {
-            recipientIds.add(receiverCustomerId);
-        }
-
-        for (Long recipientId : recipientIds) {
-            notificationDispatcher.dispatch(
-                    AccountType.CUSTOMER,
-                    recipientId,
-                    command,
-                    occurredAt
-            );
-        }
+        notificationDispatcher.dispatch(
+                AccountType.CUSTOMER,
+                customerId,
+                command,
+                occurredAt
+        );
     }
 }

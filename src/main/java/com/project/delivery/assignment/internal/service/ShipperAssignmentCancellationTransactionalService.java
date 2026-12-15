@@ -164,7 +164,6 @@ public class ShipperAssignmentCancellationTransactionalService {
                         order.orderCode(),
                         assignment.getShipperId(),
                         order.customerId(),
-                        order.receiverCustomerId(),
                         assignment.getCancelledBy(),
                         cancelledAt
                 )

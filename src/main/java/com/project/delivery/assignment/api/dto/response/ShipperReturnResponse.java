@@ -1,6 +1,5 @@
 package com.project.delivery.assignment.api.dto.response;
 
-import com.project.delivery.cod.api.dto.response.CodReturnSnapshot;
 import com.project.delivery.core.constant.DeliveryAssignmentStatus;
 import com.project.delivery.core.constant.DeliveryFailureReason;
 import com.project.delivery.core.constant.OrderStatus;
@@ -17,7 +16,8 @@ public record ShipperReturnResponse(
         String failureNote,
         Instant returnStartedAt,
         Instant returnedAt,
-        CodReturnSnapshot returnCashFlow,
+        ReturnCashObligationResponse returnObligation,
+        AssignmentCashFlowResponse cashFlow,
         List<Long> failureProofIds,
         List<Long> returnProofIds
 ) {

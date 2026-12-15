@@ -86,9 +86,8 @@ public class RealtimeAssignmentEventListener {
          * orderId trong message báo cho client tải lại Order,
          * vì Order có thể đã trở về CREATED để matching lại.
          */
-        dispatchService.sendToCustomers(
+        dispatchService.sendToCustomer(
                 event.customerId(),
-                event.receiverCustomerId(),
                 message
         );
 
@@ -131,9 +130,8 @@ public class RealtimeAssignmentEventListener {
                         event.occurredAt()
                 );
 
-        dispatchService.sendToCustomers(
+        dispatchService.sendToCustomer(
                 event.customerId(),
-                event.receiverCustomerId(),
                 message
         );
 
@@ -154,9 +152,8 @@ public class RealtimeAssignmentEventListener {
                         event.occurredAt()
                 );
 
-        dispatchService.sendToCustomers(
+        dispatchService.sendToCustomer(
                 event.customerId(),
-                event.receiverCustomerId(),
                 message
         );
 

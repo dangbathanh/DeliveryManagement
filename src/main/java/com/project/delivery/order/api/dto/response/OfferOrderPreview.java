@@ -13,15 +13,12 @@ public record OfferOrderPreview(
         int packageQuantity,
         String goodsDescription,
         long distanceMeters,
-        long routeDurationSeconds,
         ShippingFeePayer shippingFeePayer,
         ShippingFeePaymentMethod shippingFeePaymentMethod,
         Long grossShippingFee,
         Long shippingDiscountAmount,
         Long payableShippingFee,
         Long returnFeeAmount,
-        Integer returnFeeRatePercent,
-        ShippingFeePayer returnFeePayer,
         ExpectedOrderCashFlowResponse expectedCashFlow,
         String currency
 ) {

@@ -266,7 +266,6 @@ public class DeliveryOfferDecisionTransactionalService {
                             matching.getOrderId(),
                             order.orderCode(),
                             order.customerId(),
-                            order.receiverCustomerId(),
                             decidedAt
                     )
             );

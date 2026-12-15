@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet
+            id="20261215-003-drop-order-derived-columns"
+            author="thanh">
+
+        <dropColumn tableName="orders">
+            <column name="pricing_currency"/>
+            <column name="pricing_base_fee"/>
+            <column name="pricing_distance_fee"/>
+            <column name="pricing_goods_surcharge"/>
+            <column name="pricing_weight_surcharge"/>
+            <column name="return_fee_rate_percent"/>
+            <column name="return_fee_payer"/>
+            <column name="route_duration_seconds"/>
+        </dropColumn>
+    </changeSet>
+</databaseChangeLog>

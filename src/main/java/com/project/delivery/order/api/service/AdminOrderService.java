@@ -14,7 +14,6 @@ public interface AdminOrderService {
             OrderStatus status,
             String orderCode,
             Long customerId,
-            Long receiverCustomerId,
             Instant createdFrom,
             Instant createdTo,
             int page,

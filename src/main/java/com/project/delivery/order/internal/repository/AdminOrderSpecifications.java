@@ -41,13 +41,6 @@ public final class AdminOrderSpecifications {
                 ));
             }
 
-            if (criteria.receiverCustomerId() != null) {
-                predicates.add(builder.equal(
-                        root.get("receiverCustomerId"),
-                        criteria.receiverCustomerId()
-                ));
-            }
-
             if (criteria.createdFrom() != null) {
                 predicates.add(builder.greaterThanOrEqualTo(
                         root.<Instant>get("createdAt"),

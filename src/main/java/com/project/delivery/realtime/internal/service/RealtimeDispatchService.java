@@ -8,9 +8,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 
-import java.util.LinkedHashSet;
-import java.util.Set;
-
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -27,28 +24,19 @@ public class RealtimeDispatchService {
 
     private final SimpMessagingTemplate messagingTemplate;
 
-    public void sendToCustomers(
+    public void sendToCustomer(
             Long customerId,
-            Long receiverCustomerId,
             RealtimeUpdateResponse message
     ) {
-        Set<Long> recipientIds = new LinkedHashSet<>();
-
-        if (customerId != null) {
-            recipientIds.add(customerId);
+        if (customerId == null) {
+            return;
         }
 
-        if (receiverCustomerId != null) {
-            recipientIds.add(receiverCustomerId);
-        }
-
-        for (Long recipientId : recipientIds) {
-            sendToUser(
-                    AccountType.CUSTOMER,
-                    recipientId,
-                    message
-            );
-        }
+        sendToUser(
+                AccountType.CUSTOMER,
+                customerId,
+                message
+        );
     }
 
     public void sendToShipper(

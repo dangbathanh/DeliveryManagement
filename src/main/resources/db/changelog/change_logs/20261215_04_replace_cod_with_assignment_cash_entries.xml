@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet
+            id="20261215-004-drop-cod-tables"
+            author="thanh">
+
+        <dropTable tableName="cod_return_collections"/>
+        <dropTable tableName="cod_return_receivables"/>
+        <dropTable tableName="cod_collections"/>
+        <dropTable tableName="cod_advances"/>
+        <dropTable tableName="cod_receivables"/>
+    </changeSet>
+
+    <changeSet
+            id="20261215-005-create-assignment-cash-entries"
+            author="thanh">
+
+        <createTable tableName="assignment_cash_entries">
+            <column name="id" type="bigint" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+
+            <column name="assignment_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="order_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="shipper_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="entry_type" type="varchar(30)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="amount" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="recorded_at" type="timestamp(6)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column
+                    name="created_at"
+                    type="timestamp"
+                    defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+
+            <column
+                    name="created_by"
+                    type="varchar(255)"
+                    defaultValue="SYSTEM">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="updated_at" type="timestamp"/>
+            <column name="updated_by" type="varchar(255)"/>
+
+            <column
+                    name="is_deleted"
+                    type="boolean"
+                    defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addUniqueConstraint
+                tableName="assignment_cash_entries"
+                columnNames="assignment_id,entry_type"
+                constraintName="uk_assignment_cash_entries_assignment_type"/>
+
+        <createIndex
+                tableName="assignment_cash_entries"
+                indexName="idx_assignment_cash_entries_order">
+            <column name="order_id"/>
+        </createIndex>
+
+        <createIndex
+                tableName="assignment_cash_entries"
+                indexName="idx_assignment_cash_entries_shipper">
+            <column name="shipper_id"/>
+        </createIndex>
+
+        <addForeignKeyConstraint
+                baseTableName="assignment_cash_entries"
+                baseColumnNames="assignment_id"
+                referencedTableName="delivery_assignments"
+                referencedColumnNames="id"
+                constraintName="fk_assignment_cash_entries_assignment"/>
+
+        <addForeignKeyConstraint
+                baseTableName="assignment_cash_entries"
+                baseColumnNames="order_id"
+                referencedTableName="orders"
+                referencedColumnNames="id"
+                constraintName="fk_assignment_cash_entries_order"/>
+
+        <addForeignKeyConstraint
+                baseTableName="assignment_cash_entries"
+                baseColumnNames="shipper_id"
+                referencedTableName="shippers"
+                referencedColumnNames="id"
+                constraintName="fk_assignment_cash_entries_shipper"/>
+    </changeSet>
+</databaseChangeLog>

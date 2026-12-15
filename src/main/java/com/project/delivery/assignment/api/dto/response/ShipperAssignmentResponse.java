@@ -1,6 +1,5 @@
 package com.project.delivery.assignment.api.dto.response;
 
-import com.project.delivery.cod.api.dto.response.CodReturnSnapshot;
 import com.project.delivery.core.constant.DeliveryAssignmentStatus;
 import com.project.delivery.order.api.dto.response.AssignedOrderSnapshot;
 
@@ -15,6 +14,7 @@ public record ShipperAssignmentResponse(
         Instant deliveryStartedAt,
         Instant returnStartedAt,
         AssignedOrderSnapshot order,
-        CodReturnSnapshot returnCashFlow
+        AssignmentCashFlowResponse cashFlow,
+        ReturnCashObligationResponse returnObligation
 ) {
 }

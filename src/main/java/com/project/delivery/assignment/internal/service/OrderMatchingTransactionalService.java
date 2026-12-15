@@ -490,7 +490,6 @@ public class OrderMatchingTransactionalService {
                         matching.getOrderId(),
                         order.orderCode(),
                         order.customerId(),
-                        order.receiverCustomerId(),
                         exhaustedAt
                 )
         );

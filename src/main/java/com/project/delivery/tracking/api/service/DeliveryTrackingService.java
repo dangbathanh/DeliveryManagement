@@ -16,9 +16,4 @@ public interface DeliveryTrackingService {
             Long customerId,
             Long orderId
     );
-
-    DeliveryTrackingLocationResponse getForReceiver(
-            Long receiverCustomerId,
-            Long orderId
-    );
 }

@@ -11,7 +11,6 @@ public record OrderResponse(
         String orderCode,
         Long customerId,
         OrderStatus status,
-        OrderVehicleType vehicleType,
         GoodsType goodsType,
         GoodsWeightTier goodsWeightTier,
         Long declaredGoodsValue,
@@ -35,26 +34,13 @@ public record OrderResponse(
         BigDecimal deliveryLongitude,
 
         long distanceMeters,
-        long routeDurationSeconds,
         Long pricingRateCardId,
-        String pricingRateCardCode,
-        Long pricingRateCardVersion,
         String pricingCurrency,
-        Long pricingBaseFee,
-        Long pricingDistanceFee,
-        Long pricingGoodsSurcharge,
-        Long pricingWeightSurcharge,
         Long grossShippingFee,
-        Long voucherId,
         String voucherCode,
-        VoucherDiscountType voucherDiscountType,
-        Long voucherDiscountValue,
-        Long voucherMaximumDiscountAmount,
-        Long voucherMinimumGrossShippingFee,
         Long shippingDiscountAmount,
         Long payableShippingFee,
         Long returnFeeAmount,
-        Integer returnFeeRatePercent,
         ShippingFeePayer returnFeePayer,
         ExpectedOrderCashFlowResponse expectedCashFlow,
         Instant paymentDueAt,
@@ -66,10 +52,6 @@ public record OrderResponse(
         DeliveryFailureReason deliveryFailureReason,
         String deliveryFailureNote,
         Instant returnStartedAt,
-        Instant returnedAt,
-
-        OrderOutcomeVerificationResponse outcomeVerification
-
-
+        Instant returnedAt
 ) {
 }

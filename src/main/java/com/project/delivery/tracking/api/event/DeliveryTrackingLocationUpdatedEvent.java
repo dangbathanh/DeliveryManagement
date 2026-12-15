@@ -7,7 +7,6 @@ public record DeliveryTrackingLocationUpdatedEvent(
         Long orderId,
         Long assignmentId,
         Long customerId,
-        Long receiverCustomerId,
         BigDecimal latitude,
         BigDecimal longitude,
         BigDecimal accuracyMeters,

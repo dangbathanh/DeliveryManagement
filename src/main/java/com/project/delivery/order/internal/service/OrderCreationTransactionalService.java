@@ -1,7 +1,5 @@
 package com.project.delivery.order.internal.service;
 
-import com.project.delivery.cod.api.dto.request.InitCodReceivableCommand;
-import com.project.delivery.cod.api.service.CodReceivableService;
 import com.project.delivery.core.constant.BaseConstant;
 import com.project.delivery.core.constant.ShippingFeePaymentMethod;
 import com.project.delivery.order.api.dto.request.CreateCustomerOrderRequest;
@@ -35,7 +33,6 @@ public class OrderCreationTransactionalService {
     private final OrderMapper orderMapper;
     private final VoucherRedemptionService
             voucherRedemptionService;
-    private final CodReceivableService codReceivableService;
     private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
@@ -46,8 +43,7 @@ public class OrderCreationTransactionalService {
             String requestHash,
             CreateCustomerOrderRequest request,
             RouteCalculationResult route,
-            ShippingQuote quote,
-            Long receiverCustomerId
+            ShippingQuote quote
     ) {
         Order order = orderMapper.toEntity(
                 orderCode,
@@ -56,8 +52,7 @@ public class OrderCreationTransactionalService {
                 requestHash,
                 request,
                 route,
-                quote,
-                receiverCustomerId
+                quote
         );
 
         order = orderRepository.save(order);
@@ -69,7 +64,6 @@ public class OrderCreationTransactionalService {
         );
 
         prepareOnlineShippingFeePayment(order);
-        initCodReceivable(order);
 
         orderRepository.flush();
 
@@ -78,7 +72,6 @@ public class OrderCreationTransactionalService {
                         order.getId(),
                         order.getOrderCode(),
                         order.getCustomerId(),
-                        order.getReceiverCustomerId(),
                         Instant.now()
                 )
         );
@@ -120,12 +113,7 @@ public class OrderCreationTransactionalService {
                 );
 
         order.applyVoucherDiscount(
-                redemption.voucherId(),
                 redemption.voucherCode(),
-                redemption.discountType(),
-                redemption.discountValue(),
-                redemption.maximumDiscountAmount(),
-                redemption.minimumGrossShippingFee(),
                 redemption.discountAmount(),
                 redemption.payableShippingFee()
         );
@@ -156,20 +144,6 @@ public class OrderCreationTransactionalService {
         }
 
         order.requireOnlineShippingFeePayment();
-    }
-
-    private void initCodReceivable(Order order) {
-        codReceivableService.initForOrder(
-                new InitCodReceivableCommand(
-                        order.getId(),
-                        order.getCustomerId(),
-                        order.getReceiverCustomerId(),
-                        order.calculateExpectedAdvanceAmount(),
-                        order.calculateExpectedSenderCollectionAmount(),
-                        order.calculateExpectedReceiverCollectionAmount(),
-                        order.getPricingCurrency()
-                )
-        );
     }
 
 }

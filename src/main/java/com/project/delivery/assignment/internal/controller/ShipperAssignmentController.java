@@ -138,21 +138,6 @@ public class ShipperAssignmentController {
         );
     }
 
-    @PostMapping("/{assignmentId}/receiver-collection")
-    @Operation(summary = "Shipper xác nhận đã thu đủ tiền mặt từ Receiver")
-    public ResponseEntity<ApiResponse<ShipperReceiverCollectionResponse>>
-    confirmReceiverCollection(
-            @AuthenticationPrincipal AppPrincipal principal,
-            @PathVariable Long assignmentId
-    ) {
-        return ResponseUtils.success(
-                assignmentService.confirmReceiverCollection(
-                        principal.subjectId(),
-                        assignmentId
-                )
-        );
-    }
-
     @PostMapping("/{assignmentId}/start-delivery")
     @Operation(summary = "Shipper bắt đầu giao hàng tới Receiver")
     public ResponseEntity<ApiResponse<ShipperDeliveryStartResponse>>

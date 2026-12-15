@@ -58,10 +58,6 @@ public class Order extends BaseEntity {
     OrderStatus status;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "vehicle_type", nullable = false, length = 50)
-    OrderVehicleType vehicleType;
-
-    @Enumerated(EnumType.STRING)
     @Column(name = "goods_type", nullable = false, length = 50)
     GoodsType goodsType;
 
@@ -132,60 +128,17 @@ public class Order extends BaseEntity {
     @Column(name = "distance_meters", nullable = false)
     long distanceMeters;
 
-    @Column(name = "route_duration_seconds", nullable = false)
-    long routeDurationSeconds;
-
     @Column(name = "pricing_rate_card_id")
     Long pricingRateCardId;
 
-    @Column(
-            name = "pricing_rate_card_code",
-            length = BaseConstant.SHIPPING_RATE_CARD_CODE_MAX_LENGTH
-    )
-    String pricingRateCardCode;
-
-    @Column(name = "pricing_rate_card_version")
-    Long pricingRateCardVersion;
-
-    @Column(name = "pricing_currency", length = 3)
-    String pricingCurrency;
-
-    @Column(name = "pricing_base_fee")
-    Long pricingBaseFee;
-
-    @Column(name = "pricing_distance_fee")
-    Long pricingDistanceFee;
-
-    @Column(name = "pricing_goods_surcharge")
-    Long pricingGoodsSurcharge;
-
-    @Column(name = "pricing_weight_surcharge")
-    Long pricingWeightSurcharge;
-
     @Column(name = "gross_shipping_fee")
     Long grossShippingFee;
-
-    @Column(name = "voucher_id")
-    Long voucherId;
 
     @Column(
             name = "voucher_code",
             length = BaseConstant.VOUCHER_CODE_MAX_LENGTH
     )
     String voucherCode;
-
-    @Enumerated(EnumType.STRING)
-    @Column(name = "voucher_discount_type", length = 30)
-    VoucherDiscountType voucherDiscountType;
-
-    @Column(name = "voucher_discount_value")
-    Long voucherDiscountValue;
-
-    @Column(name = "voucher_maximum_discount_amount")
-    Long voucherMaximumDiscountAmount;
-
-    @Column(name = "voucher_minimum_gross_shipping_fee")
-    Long voucherMinimumGrossShippingFee;
 
     @Column(name = "shipping_discount_amount")
     Long shippingDiscountAmount;
@@ -195,16 +148,6 @@ public class Order extends BaseEntity {
 
     @Column(name = "return_fee_amount")
     Long returnFeeAmount;
-
-    @Column(name = "return_fee_rate_percent")
-    Integer returnFeeRatePercent;
-
-    @Enumerated(EnumType.STRING)
-    @Column(name = "return_fee_payer", length = 20)
-    ShippingFeePayer returnFeePayer;
-
-    @Column(name = "receiver_customer_id")
-    Long receiverCustomerId;
 
     @Column(name = "picked_up_at")
     Instant pickedUpAt;
@@ -221,9 +164,6 @@ public class Order extends BaseEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "cancelled_by", length = 30)
     OrderCancelledBy cancelledBy;
-
-    @Column(name = "cancelled_by_customer_id")
-    Long cancelledByCustomerId;
 
     @Column(name = "cancellation_reason", length = 500)
     String cancellationReason;
@@ -244,17 +184,6 @@ public class Order extends BaseEntity {
     @Column(name = "returned_at")
     Instant returnedAt;
 
-    @Column(name = "delivery_verified_at")
-    Instant deliveryVerifiedAt;
-
-    @Column(name = "delivery_verified_by_customer_id")
-    Long deliveryVerifiedByCustomerId;
-
-    @Column(name = "return_verified_at")
-    Instant returnVerifiedAt;
-
-    @Column(name = "return_verified_by_customer_id")
-    Long returnVerifiedByCustomerId;
 
     public boolean markPickedUp(Instant pickedUpAt) {
         if (status == OrderStatus.PICKED_UP) {
@@ -328,12 +257,7 @@ public class Order extends BaseEntity {
     }
 
     public void applyVoucherDiscount(
-            Long voucherId,
             String voucherCode,
-            VoucherDiscountType discountType,
-            long discountValue,
-            Long maximumDiscountAmount,
-            long minimumGrossShippingFee,
             long discountAmount,
             long payableShippingFee
     ) {
@@ -343,16 +267,13 @@ public class Order extends BaseEntity {
             );
         }
 
-        if (this.voucherId != null) {
+        if (this.voucherCode != null) {
             throw new IllegalStateException(
                     "Order already has a voucher"
             );
         }
 
-        if (voucherId == null
-                || voucherCode == null
-                || voucherCode.isBlank()
-                || discountType == null) {
+        if (voucherCode == null || voucherCode.isBlank()) {
             throw new IllegalArgumentException(
                     "Voucher snapshot is invalid"
             );
@@ -376,14 +297,7 @@ public class Order extends BaseEntity {
             );
         }
 
-        this.voucherId = voucherId;
         this.voucherCode = voucherCode;
-        this.voucherDiscountType = discountType;
-        this.voucherDiscountValue = discountValue;
-        this.voucherMaximumDiscountAmount =
-                maximumDiscountAmount;
-        this.voucherMinimumGrossShippingFee =
-                minimumGrossShippingFee;
         this.shippingDiscountAmount = discountAmount;
         this.payableShippingFee = payableShippingFee;
     }
@@ -422,7 +336,6 @@ public class Order extends BaseEntity {
 
     public boolean cancel(
             OrderCancelledBy cancelledBy,
-            Long cancelledByCustomerId,
             String reason,
             Instant cancelledAt
     ) {
@@ -431,10 +344,7 @@ public class Order extends BaseEntity {
             return false;
         }
 
-        if (cancelledBy == null
-                || cancelledByCustomerId == null
-                || cancelledByCustomerId <= 0
-                || cancelledAt == null) {
+        if (cancelledBy == null || cancelledAt == null) {
             throw new IllegalArgumentException(
                     "Cancellation actor and time are required"
             );
@@ -442,7 +352,6 @@ public class Order extends BaseEntity {
 
         status = OrderStatus.CANCELLED;
         this.cancelledBy = cancelledBy;
-        this.cancelledByCustomerId = cancelledByCustomerId;
         cancellationReason = normalizeCancellationReason(reason);
         this.cancelledAt = cancelledAt;
         return true;
@@ -537,9 +446,6 @@ public class Order extends BaseEntity {
             );
         }
 
-        /*
-         * Order đã được thanh toán hoặc đã bị hủy không được transition lại.
-         */
         if (status != OrderStatus.PENDING_PAYMENT) {
             return false;
         }
@@ -550,7 +456,6 @@ public class Order extends BaseEntity {
 
         status = OrderStatus.CANCELLED;
         cancelledBy = OrderCancelledBy.SYSTEM;
-        cancelledByCustomerId = null;
         cancellationReason = "Online payment window expired";
         cancelledAt = expiredAt;
         return true;
@@ -699,26 +604,14 @@ public class Order extends BaseEntity {
     }
 
     private void requireReturnPricing() {
-        boolean missing = returnFeeAmount == null
-                || returnFeeRatePercent == null
-                || returnFeePayer == null;
-
-        if (missing) {
+        if (returnFeeAmount == null) {
             throw new BusinessException(
                     HttpStatus.CONFLICT,
                     ErrorCode.ORDER_RETURN_PRICING_MISSING);
         }
 
-        if (returnFeeAmount < 0 || returnFeeRatePercent < 0) {
+        if (returnFeeAmount < 0) {
             throw new IllegalStateException("Order return pricing is invalid");
-        }
-
-        if (returnFeePayer != ShippingFeePayer.SENDER) {
-            throw new IllegalStateException("Order return payer must be Sender");
-        }
-
-        if (!BaseConstant.VND_CURRENCY.equals(pricingCurrency)) {
-            throw new IllegalStateException("Order return currency is invalid");
         }
     }
 
@@ -748,107 +641,6 @@ public class Order extends BaseEntity {
         }
 
         return normalized;
-    }
-
-    public boolean confirmDeliveryReceived(
-            Long verifierCustomerId,
-            Instant verifiedAt
-    ) {
-        requireVerificationActor(verifierCustomerId);
-
-        if (status != OrderStatus.DELIVERED || deliveredAt == null) {
-            throw new IllegalStateException(
-                    "Only a delivered Order can be verified"
-            );
-        }
-
-        if (deliveryVerifiedAt != null) {
-            if (!Objects.equals(
-                    deliveryVerifiedByCustomerId,
-                    verifierCustomerId
-            )) {
-                throw new IllegalStateException(
-                        "Delivery verification actor is inconsistent"
-                );
-            }
-
-            return false;
-        }
-
-        if (deliveryVerifiedByCustomerId != null) {
-            throw new IllegalStateException(
-                    "Delivery verification metadata is inconsistent"
-            );
-        }
-
-        requireVerificationTime(verifiedAt, deliveredAt);
-
-        deliveryVerifiedAt = verifiedAt;
-        deliveryVerifiedByCustomerId = verifierCustomerId;
-        return true;
-    }
-
-    public boolean confirmReturnReceived(
-            Long verifierCustomerId,
-            Instant verifiedAt
-    ) {
-        requireVerificationActor(verifierCustomerId);
-
-        if (status != OrderStatus.RETURNED || returnedAt == null) {
-            throw new IllegalStateException(
-                    "Only a returned Order can be verified"
-            );
-        }
-
-        if (returnVerifiedAt != null) {
-            if (!Objects.equals(
-                    returnVerifiedByCustomerId,
-                    verifierCustomerId
-            )) {
-                throw new IllegalStateException(
-                        "Return verification actor is inconsistent"
-                );
-            }
-
-            return false;
-        }
-
-        if (returnVerifiedByCustomerId != null) {
-            throw new IllegalStateException(
-                    "Return verification metadata is inconsistent"
-            );
-        }
-
-        requireVerificationTime(verifiedAt, returnedAt);
-
-        returnVerifiedAt = verifiedAt;
-        returnVerifiedByCustomerId = verifierCustomerId;
-        return true;
-    }
-
-    private void requireVerificationActor(Long verifierCustomerId) {
-        if (verifierCustomerId == null || verifierCustomerId <= 0) {
-            throw new IllegalArgumentException(
-                    "Verification actor ID must be greater than zero"
-            );
-        }
-    }
-
-    private void requireVerificationTime(
-            Instant verifiedAt,
-            Instant completedAt
-    ) {
-        if (verifiedAt == null) {
-            throw new IllegalArgumentException(
-                    "Verification time is required"
-            );
-        }
-
-        if (verifiedAt.isBefore(completedAt)) {
-            throw new IllegalArgumentException(
-                    "Verification cannot precede completion"
-            );
-        }
     }
 
 }

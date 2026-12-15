@@ -10,10 +10,8 @@ public record AdminOrderDetailResponse(
         Long id,
         String orderCode,
         Long customerId,
-        Long receiverCustomerId,
         OrderStatus status,
 
-        OrderVehicleType vehicleType,
         GoodsType goodsType,
         GoodsWeightTier goodsWeightTier,
         Long declaredGoodsValue,
@@ -35,24 +33,12 @@ public record AdminOrderDetailResponse(
         BigDecimal deliveryLongitude,
 
         long distanceMeters,
-        long routeDurationSeconds,
 
         Long pricingRateCardId,
-        String pricingRateCardCode,
-        Long pricingRateCardVersion,
         String pricingCurrency,
-        Long pricingBaseFee,
-        Long pricingDistanceFee,
-        Long pricingGoodsSurcharge,
-        Long pricingWeightSurcharge,
         Long grossShippingFee,
 
-        Long voucherId,
         String voucherCode,
-        VoucherDiscountType voucherDiscountType,
-        Long voucherDiscountValue,
-        Long voucherMaximumDiscountAmount,
-        Long voucherMinimumGrossShippingFee,
         Long shippingDiscountAmount,
         Long payableShippingFee,
 
@@ -61,7 +47,6 @@ public record AdminOrderDetailResponse(
         Instant paymentDueAt,
 
         Long returnFeeAmount,
-        Integer returnFeeRatePercent,
         ShippingFeePayer returnFeePayer,
         ExpectedOrderCashFlowResponse expectedCashFlow,
 
@@ -71,7 +56,6 @@ public record AdminOrderDetailResponse(
 
         Instant cancelledAt,
         OrderCancelledBy cancelledBy,
-        Long cancelledByCustomerId,
         String cancellationReason,
 
         DeliveryFailureReason deliveryFailureReason,
@@ -82,7 +66,6 @@ public record AdminOrderDetailResponse(
         Instant createdAt,
         Instant updatedAt,
 
-        OrderMatchingView matching,
-        OrderOutcomeVerificationResponse outcomeVerification
+        OrderMatchingView matching
 ) {
 }

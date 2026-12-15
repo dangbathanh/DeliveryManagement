@@ -7,7 +7,6 @@ public record OrderMatchingExhaustedEvent(
         Long orderId,
         String orderCode,
         Long customerId,
-        Long receiverCustomerId,
         Instant occurredAt
 ) {
 }

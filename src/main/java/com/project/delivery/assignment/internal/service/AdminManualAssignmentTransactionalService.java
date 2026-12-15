@@ -373,7 +373,6 @@ public class AdminManualAssignmentTransactionalService {
                             order.orderCode(),
                             previous.getShipperId(),
                             order.customerId(),
-                            order.receiverCustomerId(),
                             previous.getCancelledBy(),
                             occurredAt
                     )

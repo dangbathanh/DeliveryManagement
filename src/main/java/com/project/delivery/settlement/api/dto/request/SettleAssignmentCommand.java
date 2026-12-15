@@ -17,7 +17,6 @@ public record SettleAssignmentCommand(
         Long shippingDiscountAmount,
         Long payableShippingFee,
         Long returnFeeAmount,
-        ShippingFeePayer returnFeePayer,
         String currency,
         Instant settledAt
 ) {

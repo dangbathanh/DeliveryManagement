@@ -65,7 +65,6 @@ public class DeliveryTrackingServiceImpl
                             session.orderId(),
                             session.assignmentId(),
                             session.customerId(),
-                            session.receiverCustomerId(),
                             stored.latitude(),
                             stored.longitude(),
                             stored.accuracyMeters(),
@@ -94,25 +93,6 @@ public class DeliveryTrackingServiceImpl
                 orderAccessService.requireOwned(orderId, customerId);
 
         requireOwnerTrackableStatus(order.status());
-
-        DeliveryTrackingAssignmentContext assignment =
-                assignmentQueryService.requireActiveForOrder(orderId);
-
-        return readLocation(order, assignment);
-    }
-
-    @Override
-    public DeliveryTrackingLocationResponse getForReceiver(
-            Long receiverCustomerId,
-            Long orderId
-    ) {
-        DeliveryTrackingOrderContext order =
-                orderAccessService.requireReceived(
-                        orderId,
-                        receiverCustomerId
-                );
-
-        requireReceiverTrackableStatus(order.status());
 
         DeliveryTrackingAssignmentContext assignment =
                 assignmentQueryService.requireActiveForOrder(orderId);
@@ -151,18 +131,12 @@ public class DeliveryTrackingServiceImpl
 
         requireOwnerTrackableStatus(order.status());
 
-        Long receiverCustomerId =
-                order.status() == OrderStatus.RETURNING
-                        ? null
-                        : order.receiverCustomerId();
-
         DeliveryTrackingSession session =
                 new DeliveryTrackingSession(
                         assignment.assignmentId(),
                         assignment.orderId(),
                         assignment.shipperId(),
-                        order.customerId(),
-                        receiverCustomerId
+                        order.customerId()
                 );
 
         redisService.setIfAbsent(
@@ -404,17 +378,6 @@ public class DeliveryTrackingServiceImpl
     private void requireOwnerTrackableStatus(OrderStatus status) {
         boolean allowed = switch (status) {
             case ASSIGNED, PICKED_UP, IN_DELIVERY, RETURNING -> true;
-            default -> false;
-        };
-
-        if (!allowed) {
-            throw trackingNotAvailable();
-        }
-    }
-
-    private void requireReceiverTrackableStatus(OrderStatus status) {
-        boolean allowed = switch (status) {
-            case ASSIGNED, PICKED_UP, IN_DELIVERY -> true;
             default -> false;
         };
 

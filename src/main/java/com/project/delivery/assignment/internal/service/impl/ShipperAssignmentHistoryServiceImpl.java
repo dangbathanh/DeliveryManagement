@@ -10,10 +10,8 @@ import com.project.delivery.assignment.internal.model.ShipperAssignmentHistoryCr
 import com.project.delivery.assignment.internal.repository.DeliveryAssignmentRepository;
 import com.project.delivery.assignment.internal.repository.DeliveryProofRepository;
 import com.project.delivery.assignment.internal.repository.ShipperAssignmentHistorySpecifications;
-import com.project.delivery.cod.api.dto.request.CodAssignmentCashFlowQuery;
-import com.project.delivery.cod.api.dto.response.CodAssignmentCashFlowSnapshot;
-import com.project.delivery.cod.api.service.CodAssignmentCashFlowQueryService;
-import com.project.delivery.core.constant.CodReceivableStatus;
+import com.project.delivery.assignment.api.dto.response.AssignmentCashFlowResponse;
+import com.project.delivery.assignment.internal.service.AssignmentCashEntryService;
 import com.project.delivery.core.constant.DeliveryAssignmentStatus;
 import com.project.delivery.core.constant.ErrorCode;
 import com.project.delivery.core.constant.OrderStatus;
@@ -48,7 +46,7 @@ public class ShipperAssignmentHistoryServiceImpl
     private final DeliveryProofRepository proofRepository;
     private final DeliveryProofMapper proofMapper;
     private final OrderAssignmentService orderService;
-    private final CodAssignmentCashFlowQueryService cashFlowService;
+    private final AssignmentCashEntryService cashEntryService;
 
     @Override
     @Transactional(
@@ -91,7 +89,7 @@ public class ShipperAssignmentHistoryServiceImpl
         Map<Long, OfferOrderPreview> previews =
                 orderService.getOfferPreviews(orderIds);
 
-        Map<Long, CodAssignmentCashFlowSnapshot> cashFlows =
+        Map<Long, AssignmentCashFlowResponse> cashFlows =
                 getCompletedCashFlows(content);
 
         List<ShipperAssignmentHistorySummaryResponse> responses =
@@ -157,7 +155,7 @@ public class ShipperAssignmentHistoryServiceImpl
                         assignment.getOrderId()
                 );
 
-        CodAssignmentCashFlowSnapshot cashFlow =
+        AssignmentCashFlowResponse cashFlow =
                 requireCashFlow(
                         getCompletedCashFlows(List.of(assignment)),
                         assignment.getId()
@@ -172,11 +170,7 @@ public class ShipperAssignmentHistoryServiceImpl
                         .map(proofMapper::toMetadataResponse)
                         .toList();
 
-        validateCompletedState(
-                assignment,
-                completedOrder,
-                cashFlow
-        );
+        validateCompletedState(assignment, completedOrder);
 
         return new ShipperAssignmentHistoryDetailResponse(
                 assignment.getId(),
@@ -196,32 +190,26 @@ public class ShipperAssignmentHistoryServiceImpl
         );
     }
 
-    private Map<Long, CodAssignmentCashFlowSnapshot>
+    private Map<Long, AssignmentCashFlowResponse>
     getCompletedCashFlows(
             Collection<DeliveryAssignment> assignments
     ) {
-        List<CodAssignmentCashFlowQuery> queries =
+        List<Long> completedIds =
                 assignments.stream()
                         .filter(assignment ->
                                 assignment.getStatus()
                                         == DeliveryAssignmentStatus.COMPLETED
                         )
-                        .map(assignment ->
-                                new CodAssignmentCashFlowQuery(
-                                        assignment.getOrderId(),
-                                        assignment.getId(),
-                                        assignment.getShipperId()
-                                )
-                        )
+                        .map(DeliveryAssignment::getId)
                         .toList();
 
-        return cashFlowService.getForAssignments(queries);
+        return cashEntryService.getCashFlows(completedIds);
     }
 
     private ShipperAssignmentHistorySummaryResponse toSummary(
             DeliveryAssignment assignment,
             OfferOrderPreview preview,
-            CodAssignmentCashFlowSnapshot cashFlow
+            AssignmentCashFlowResponse cashFlow
     ) {
         requireTerminalAssignment(assignment);
 
@@ -249,7 +237,7 @@ public class ShipperAssignmentHistoryServiceImpl
                 assignment.getEndedAt(),
                 assignment.getCancelledBy(),
                 preview,
-                cashFlow == null ? null : cashFlow.totals()
+                cashFlow
         );
     }
 
@@ -289,24 +277,11 @@ public class ShipperAssignmentHistoryServiceImpl
 
     private void validateCompletedState(
             DeliveryAssignment assignment,
-            AssignedOrderSnapshot order,
-            CodAssignmentCashFlowSnapshot cashFlow
+            AssignedOrderSnapshot order
     ) {
         boolean identityMatches = Objects.equals(
                 assignment.getOrderId(),
                 order.orderId()
-        )
-                && Objects.equals(
-                assignment.getOrderId(),
-                cashFlow.orderId()
-        )
-                && Objects.equals(
-                assignment.getId(),
-                cashFlow.assignmentId()
-        )
-                && Objects.equals(
-                assignment.getShipperId(),
-                cashFlow.shipperId()
         );
 
         if (!identityMatches
@@ -319,11 +294,7 @@ public class ShipperAssignmentHistoryServiceImpl
         }
 
         if (assignment.getReturnStartedAt() == null) {
-            if (order.status() != OrderStatus.DELIVERED
-                    || cashFlow.receivableStatus()
-                    != CodReceivableStatus.NOT_REQUIRED
-                    && cashFlow.receivableStatus()
-                    != CodReceivableStatus.COLLECTED) {
+            if (order.status() != OrderStatus.DELIVERED) {
                 throw new IllegalStateException(
                         "Delivered Assignment terminal states differ"
                 );
@@ -333,8 +304,6 @@ public class ShipperAssignmentHistoryServiceImpl
         }
 
         boolean returned = order.status() == OrderStatus.RETURNED
-                && cashFlow.receivableStatus()
-                == CodReceivableStatus.RETURNED
                 && Objects.equals(
                 assignment.getReturnStartedAt(),
                 order.returnStartedAt()
@@ -377,11 +346,11 @@ public class ShipperAssignmentHistoryServiceImpl
         return preview;
     }
 
-    private CodAssignmentCashFlowSnapshot requireCashFlow(
-            Map<Long, CodAssignmentCashFlowSnapshot> cashFlows,
+    private AssignmentCashFlowResponse requireCashFlow(
+            Map<Long, AssignmentCashFlowResponse> cashFlows,
             Long assignmentId
     ) {
-        CodAssignmentCashFlowSnapshot cashFlow =
+        AssignmentCashFlowResponse cashFlow =
                 cashFlows.get(assignmentId);
 
         if (cashFlow == null) {

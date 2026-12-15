@@ -5,12 +5,7 @@ import com.project.delivery.assignment.internal.entity.DeliveryAssignment;
 import com.project.delivery.assignment.internal.mapper.DeliveryAssignmentMapper;
 import com.project.delivery.assignment.internal.model.*;
 import com.project.delivery.assignment.internal.repository.DeliveryAssignmentRepository;
-import com.project.delivery.cod.api.dto.request.RecordCodAdvanceCommand;
-import com.project.delivery.cod.api.dto.request.RecordCodCollectionCommand;
-import com.project.delivery.cod.api.dto.response.CodAdvanceSnapshot;
-import com.project.delivery.cod.api.dto.response.CodCollectionSnapshot;
-import com.project.delivery.cod.api.service.CodAdvanceService;
-import com.project.delivery.cod.api.service.CodCollectionService;
+import com.project.delivery.assignment.api.dto.response.AssignmentCashFlowResponse;
 import com.project.delivery.core.constant.*;
 import com.project.delivery.core.exception.BusinessException;
 import com.project.delivery.order.api.dto.response.AssignmentOrderStateSnapshot;
@@ -31,9 +26,8 @@ public class ShipperPickupTransactionalService {
 
     private final OrderAssignmentService orderService;
     private final DeliveryAssignmentRepository assignmentRepository;
-    private final CodAdvanceService codAdvanceService;
     private final DeliveryProofService proofService;
-    private final CodCollectionService codCollectionService;
+    private final AssignmentCashEntryService cashEntryService;
     private final AssignmentDeliveryStateService stateService;
     private final DeliveryAssignmentMapper assignmentMapper;
     private final ApplicationEventPublisher eventPublisher;
@@ -77,25 +71,11 @@ public class ShipperPickupTransactionalService {
 
         Instant pickedUpAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
 
-        CodAdvanceSnapshot advance =
-                codAdvanceService.recordForPickup(
-                        new RecordCodAdvanceCommand(
-                                orderId,
-                                assignmentId,
-                                shipperId,
-                                pickedUpAt
-                        )
-                );
-
-        CodCollectionSnapshot senderCollection =
-                codCollectionService.recordSenderCollectionForPickup(
-                        new RecordCodCollectionCommand(
-                                orderId,
-                                assignmentId,
-                                shipperId,
-                                pickedUpAt
-                        )
-                );
+        AssignmentCashFlowResponse cashFlow = cashEntryService.recordPickup(
+                assignment,
+                order.expectedCashFlow(),
+                pickedUpAt
+        );
 
         List<DeliveryProofSnapshot> proofs =
                 proofService.attach(
@@ -133,9 +113,8 @@ public class ShipperPickupTransactionalService {
                         assignmentId,
                         orderId,
                         pickedUpAt,
-                        advance,
-                        senderCollection,
-                        proofs
+                        proofs,
+                        cashFlow
                 ),
                 true
         );
@@ -153,25 +132,8 @@ public class ShipperPickupTransactionalService {
             );
         }
 
-        CodAdvanceSnapshot advance =
-                codAdvanceService.requireRecordedForPickup(
-                        new RecordCodAdvanceCommand(
-                                order.orderId(),
-                                assignment.getId(),
-                                assignment.getShipperId(),
-                                pickedUpAt
-                        )
-                );
-
-        CodCollectionSnapshot senderCollection =
-                codCollectionService.requireRecordedSenderCollection(
-                        new RecordCodCollectionCommand(
-                                order.orderId(),
-                                assignment.getId(),
-                                assignment.getShipperId(),
-                                pickedUpAt
-                        )
-                );
+        AssignmentCashFlowResponse cashFlow =
+                cashEntryService.getCashFlow(assignment.getId());
 
         List<DeliveryProofSnapshot> proofs = proofService.requireRecorded(
                 order.orderId(),
@@ -186,9 +148,8 @@ public class ShipperPickupTransactionalService {
                         assignment.getId(),
                         order.orderId(),
                         pickedUpAt,
-                        advance,
-                        senderCollection,
-                        proofs
+                        proofs,
+                        cashFlow
                 ),
                 false
         );
