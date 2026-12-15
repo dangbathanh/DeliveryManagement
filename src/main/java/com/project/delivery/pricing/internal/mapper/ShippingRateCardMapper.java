@@ -1,14 +1,17 @@
 package com.project.delivery.pricing.internal.mapper;
 
+import com.project.delivery.core.constant.BaseConstant;
 import com.project.delivery.pricing.api.dto.request.SaveShippingRateCardRequest;
+import com.project.delivery.pricing.api.dto.response.ShippingQuote;
 import com.project.delivery.pricing.api.dto.response.ShippingRateCardDetailResponse;
 import com.project.delivery.pricing.api.dto.response.ShippingRateCardSummaryResponse;
 import com.project.delivery.pricing.internal.entity.ShippingDistanceTier;
 import com.project.delivery.pricing.internal.entity.ShippingGoodsSurcharge;
 import com.project.delivery.pricing.internal.entity.ShippingRateCard;
-import com.project.delivery.pricing.internal.entity.ShippingScopeRate;
 import com.project.delivery.pricing.internal.entity.ShippingWeightSurcharge;
+import com.project.delivery.pricing.internal.repository.projection.ActiveRateCardView;
 import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
 
 import java.util.Comparator;
 import java.util.List;
@@ -16,22 +19,28 @@ import java.util.List;
 @Mapper(componentModel = "spring")
 public interface ShippingRateCardMapper {
 
-    default List<ShippingScopeRate> toScopeRates(
+    @Mapping(target = "rateCardId", source = "rateCard.id")
+    @Mapping(target = "rateCardCode", source = "rateCard.code")
+    @Mapping(target = "rateCardVersion", source = "rateCard.versionNumber")
+    @Mapping(target = "returnFeeRatePercent", constant = "" + BaseConstant.RETURN_FEE_RATE_PERCENT)
+    @Mapping(target = "returnFeePayer", constant = "SENDER")
+    ShippingQuote toQuote(
+            ActiveRateCardView rateCard,
+            long distanceFee,
+            long goodsSurcharge,
+            long weightSurcharge,
+            long grossShippingFee,
+            long returnFeeAmount
+    );
+
+    default List<ShippingDistanceTier> toDistanceTiers(
             SaveShippingRateCardRequest request
     ) {
-        return request.scopeRates().stream()
-                .map(scope -> ShippingScopeRate.create(
-                        scope.routeScope(),
-                        scope.baseDistanceMeters(),
-                        scope.baseFee(),
-                        scope.distanceTiers().stream()
-                                .map(tier ->
-                                        ShippingDistanceTier.create(
-                                                tier.fromDistanceMeters(),
-                                                tier.toDistanceMeters(),
-                                                tier.feePerStartedKilometer()
-                                        ))
-                                .toList()
+        return request.distanceTiers().stream()
+                .map(tier -> ShippingDistanceTier.create(
+                        tier.fromDistanceMeters(),
+                        tier.toDistanceMeters(),
+                        tier.feePerStartedKilometer()
                 ))
                 .toList();
     }
@@ -110,42 +119,14 @@ public interface ShippingRateCardMapper {
                 rateCard.getActivatedAt(),
                 rateCard.getRetiredAt(),
                 rateCard.getCreatedAt(),
-                toScopeRateResponses(rateCard.getScopeRates()),
+                rateCard.getBaseDistanceMeters(),
+                rateCard.getBaseFee(),
+                toDistanceTierResponses(rateCard.getDistanceTiers()),
                 toGoodsSurchargeResponses(
                         rateCard.getGoodsSurcharges()
                 ),
                 toWeightSurchargeResponses(
                         rateCard.getWeightSurcharges()
-                )
-        );
-    }
-
-    default List<
-            ShippingRateCardDetailResponse.ScopeRateResponse>
-    toScopeRateResponses(
-            List<ShippingScopeRate> scopeRates
-    ) {
-        if (scopeRates == null || scopeRates.isEmpty()) {
-            return List.of();
-        }
-
-        return scopeRates.stream()
-                .sorted(Comparator.comparingInt(
-                        scopeRate ->
-                                scopeRate.getRouteScope().ordinal()
-                ))
-                .map(this::toScopeRateResponse)
-                .toList();
-    }
-
-    default ShippingRateCardDetailResponse.ScopeRateResponse
-    toScopeRateResponse(ShippingScopeRate scopeRate) {
-        return new ShippingRateCardDetailResponse.ScopeRateResponse(
-                scopeRate.getRouteScope(),
-                scopeRate.getBaseDistanceMeters(),
-                scopeRate.getBaseFee(),
-                toDistanceTierResponses(
-                        scopeRate.getDistanceTiers()
                 )
         );
     }

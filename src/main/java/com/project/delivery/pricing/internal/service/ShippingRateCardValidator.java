@@ -3,13 +3,11 @@ package com.project.delivery.pricing.internal.service;
 import com.project.delivery.core.constant.BaseConstant;
 import com.project.delivery.core.constant.GoodsType;
 import com.project.delivery.core.constant.GoodsWeightTier;
-import com.project.delivery.core.constant.RouteScope;
 import com.project.delivery.pricing.api.dto.request.SaveShippingRateCardRequest;
 import org.springframework.stereotype.Component;
 import com.project.delivery.pricing.internal.entity.ShippingDistanceTier;
 import com.project.delivery.pricing.internal.entity.ShippingGoodsSurcharge;
 import com.project.delivery.pricing.internal.entity.ShippingRateCard;
-import com.project.delivery.pricing.internal.entity.ShippingScopeRate;
 import com.project.delivery.pricing.internal.entity.ShippingWeightSurcharge;
 
 import java.util.Comparator;
@@ -25,35 +23,15 @@ public class ShippingRateCardValidator {
             SaveShippingRateCardRequest request
     ) {
         if (request == null
-                || request.scopeRates() == null
+                || request.distanceTiers() == null
                 || request.goodsSurcharges() == null
                 || request.weightSurcharges() == null) {
             return false;
         }
 
-        return hasAllScopes(request)
-                && hasAllGoodsTypes(request)
+        return hasAllGoodsTypes(request)
                 && hasAllWeightTiers(request)
-                && request.scopeRates().stream()
-                .allMatch(this::hasValidDistanceTiers);
-    }
-
-    private boolean hasAllScopes(
-            SaveShippingRateCardRequest request
-    ) {
-        Set<RouteScope> actual = new HashSet<>();
-
-        boolean unique = request.scopeRates().stream()
-                .map(
-                        SaveShippingRateCardRequest
-                                .ScopeRateRequest::routeScope
-                )
-                .allMatch(actual::add);
-
-        return unique
-                && actual.equals(
-                EnumSet.allOf(RouteScope.class)
-        );
+                && hasValidDistanceTiers(request);
     }
 
     private boolean hasAllGoodsTypes(
@@ -93,18 +71,16 @@ public class ShippingRateCardValidator {
     }
 
     private boolean hasValidDistanceTiers(
-            SaveShippingRateCardRequest.ScopeRateRequest scope
+            SaveShippingRateCardRequest request
     ) {
-        if (scope == null
-                || scope.baseDistanceMeters() == null
-                || scope.baseDistanceMeters() <= 0
-                || isNotAlignedToBillingUnit(scope.baseDistanceMeters())
-                || scope.distanceTiers() == null
-                || scope.distanceTiers().isEmpty()) {
+        if (request.baseDistanceMeters() == null
+                || request.baseDistanceMeters() <= 0
+                || isNotAlignedToBillingUnit(request.baseDistanceMeters())
+                || request.distanceTiers().isEmpty()) {
             return false;
         }
 
-        boolean containsInvalidTier = scope.distanceTiers().stream()
+        boolean containsInvalidTier = request.distanceTiers().stream()
                 .anyMatch(tier ->
                         tier == null
                                 || tier.fromDistanceMeters() == null
@@ -125,7 +101,7 @@ public class ShippingRateCardValidator {
         }
 
         List<SaveShippingRateCardRequest.DistanceTierRequest> tiers =
-                scope.distanceTiers().stream()
+                request.distanceTiers().stream()
                         .sorted(Comparator.comparingLong(
                                 SaveShippingRateCardRequest
                                         .DistanceTierRequest
@@ -135,7 +111,7 @@ public class ShippingRateCardValidator {
 
         if (!tiers.getFirst()
                 .fromDistanceMeters()
-                .equals(scope.baseDistanceMeters())) {
+                .equals(request.baseDistanceMeters())) {
             return false;
         }
 
@@ -175,21 +151,13 @@ public class ShippingRateCardValidator {
 
     public boolean isValidForActivation(ShippingRateCard rateCard) {
         if (rateCard == null
-                || rateCard.getScopeRates() == null
+                || rateCard.getDistanceTiers() == null
                 || rateCard.getGoodsSurcharges() == null
                 || rateCard.getWeightSurcharges() == null) {
             return false;
         }
 
-        Set<RouteScope> actualScopes = new HashSet<>();
-
-        boolean scopesValid = rateCard.getScopeRates().stream()
-                .allMatch(scope ->
-                        scope != null
-                                && scope.getRouteScope() != null
-                                && actualScopes.add(scope.getRouteScope())
-                                && hasValidDistanceTiers(scope)
-                );
+        boolean distanceTiersValid = hasValidDistanceTiers(rateCard);
 
         Set<GoodsType> actualGoodsTypes = new HashSet<>();
 
@@ -213,10 +181,9 @@ public class ShippingRateCardValidator {
                                 )
                         );
 
-        return scopesValid
+        return distanceTiersValid
                 && goodsSurchargesValid
                 && weightSurchargesValid
-                && actualScopes.equals(EnumSet.allOf(RouteScope.class))
                 && actualGoodsTypes.equals(EnumSet.allOf(GoodsType.class))
                 && actualWeightTiers.equals(
                 EnumSet.allOf(GoodsWeightTier.class)
@@ -243,32 +210,26 @@ public class ShippingRateCardValidator {
                 && actualWeightTiers.add(surcharge.getWeightTier());
     }
 
-    private boolean hasValidDistanceTiers(ShippingScopeRate scope) {
-        if (scope.getBaseDistanceMeters() <= 0
-                || scope.getBaseDistanceMeters()
+    private boolean hasValidDistanceTiers(ShippingRateCard rateCard) {
+        if (rateCard.getBaseDistanceMeters() <= 0
+                || rateCard.getBaseDistanceMeters()
                 > BaseConstant.SHIPPING_MAX_DISTANCE_METERS
                 || isNotAlignedToBillingUnit(
-                scope.getBaseDistanceMeters()
+                rateCard.getBaseDistanceMeters()
         )
-                || scope.getBaseFee() < 0
-                || scope.getDistanceTiers() == null
-                || scope.getDistanceTiers().isEmpty()) {
+                || rateCard.getBaseFee() < 0
+                || rateCard.getDistanceTiers().isEmpty()) {
             return false;
         }
 
         List<ShippingDistanceTier> tiers =
-                scope.getDistanceTiers().stream()
+                rateCard.getDistanceTiers().stream()
                         .sorted(Comparator.comparingLong(
                                 ShippingDistanceTier::getFromDistanceMeters
                         ))
                         .toList();
 
-        if (tiers.getFirst().getFromDistanceMeters()
-                != scope.getBaseDistanceMeters()) {
-            return false;
-        }
-
-        long expectedFrom = scope.getBaseDistanceMeters();
+        long expectedFrom = rateCard.getBaseDistanceMeters();
 
         for (int index = 0; index < tiers.size(); index++) {
             ShippingDistanceTier current = tiers.get(index);
@@ -276,7 +237,6 @@ public class ShippingRateCardValidator {
 
             if (current == null
                     || current.getFromDistanceMeters() != expectedFrom
-                    || current.getFromDistanceMeters() < 0
                     || isNotAlignedToBillingUnit(
                     current.getFromDistanceMeters()
             )

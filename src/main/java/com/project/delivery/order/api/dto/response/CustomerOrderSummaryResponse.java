@@ -19,8 +19,7 @@ public record CustomerOrderSummaryResponse(
 
         String receiverName,
         String receiverPhone,
-        String deliveryDetailAddress,
-        String deliveryProvinceCode,
+        String deliveryAddress,
 
         Long declaredGoodsValue,
         Long goodsCollectionAmount,

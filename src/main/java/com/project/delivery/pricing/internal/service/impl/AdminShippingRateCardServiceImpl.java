@@ -133,14 +133,15 @@ public class AdminShippingRateCardServiceImpl
                 );
 
         rateCard.replaceConfiguration(
-                mapper.toScopeRates(request),
+                request.baseDistanceMeters(),
+                request.baseFee(),
+                mapper.toDistanceTiers(request),
                 mapper.toGoodsSurcharges(request),
                 mapper.toWeightSurcharges(request)
         );
 
         rateCard = rateCardRepository.saveAndFlush(rateCard);
 
-        // Configuration là managed entity; flush để phát hiện lỗi sớm.
         configurationRepository.flush();
 
         log.info(
@@ -171,7 +172,7 @@ public class AdminShippingRateCardServiceImpl
                                 ErrorCode.SHIPPING_RATE_CARD_NOT_FOUND
                         ));
 
-        if (!rateCard.isDraft()) {
+        if (rateCard.isNotDraft()) {
             throw new BusinessException(
                     HttpStatus.CONFLICT,
                     ErrorCode.SHIPPING_RATE_CARD_NOT_EDITABLE,
@@ -191,15 +192,13 @@ public class AdminShippingRateCardServiceImpl
 
         rateCard.rename(request.name());
 
-        /*
-         * Flush việc xóa orphan trước khi insert cấu hình mới.
-         * Nếu không, các unique constraint của bảng con có thể bị đụng.
-         */
         rateCard.clearConfiguration();
         rateCardRepository.flush();
 
         rateCard.replaceConfiguration(
-                mapper.toScopeRates(request),
+                request.baseDistanceMeters(),
+                request.baseFee(),
+                mapper.toDistanceTiers(request),
                 mapper.toGoodsSurcharges(request),
                 mapper.toWeightSurcharges(request)
         );
@@ -234,7 +233,7 @@ public class AdminShippingRateCardServiceImpl
                                 ErrorCode.SHIPPING_RATE_CARD_NOT_FOUND
                         ));
 
-        if (!target.isDraft()) {
+        if (target.isNotDraft()) {
             throw new BusinessException(
                     HttpStatus.CONFLICT,
                     ErrorCode.SHIPPING_RATE_CARD_STATUS_INVALID,

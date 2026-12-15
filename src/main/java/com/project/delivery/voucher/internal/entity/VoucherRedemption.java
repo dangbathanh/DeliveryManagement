@@ -86,8 +86,7 @@ public class VoucherRedemption extends BaseEntity {
             );
         }
 
-        if (grossShippingFee < 0
-                || discountAmount < 0
+        if (discountAmount < 0
                 || discountAmount > grossShippingFee) {
             throw new IllegalArgumentException(
                     "Redemption amounts are invalid"

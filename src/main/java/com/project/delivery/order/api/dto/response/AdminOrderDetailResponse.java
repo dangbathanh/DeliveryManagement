@@ -24,21 +24,16 @@ public record AdminOrderDetailResponse(
 
         String senderName,
         String senderPhone,
-        String pickupDetailAddress,
-        String pickupMapAddress,
-        String pickupProvinceCode,
+        String pickupAddress,
         BigDecimal pickupLatitude,
         BigDecimal pickupLongitude,
 
         String receiverName,
         String receiverPhone,
-        String deliveryDetailAddress,
-        String deliveryMapAddress,
-        String deliveryProvinceCode,
+        String deliveryAddress,
         BigDecimal deliveryLatitude,
         BigDecimal deliveryLongitude,
 
-        RouteScope routeScope,
         long distanceMeters,
         long routeDurationSeconds,
 

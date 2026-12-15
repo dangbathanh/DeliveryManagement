@@ -39,6 +39,20 @@ public class Order extends BaseEntity {
     @Column(name = "customer_id", nullable = false)
     Long customerId;
 
+    @Column(
+            name = "idempotency_key",
+            nullable = false,
+            length = BaseConstant.ORDER_IDEMPOTENCY_KEY_MAX_LENGTH
+    )
+    String idempotencyKey;
+
+    @Column(
+            name = "request_hash",
+            nullable = false,
+            length = BaseConstant.ORDER_REQUEST_HASH_LENGTH
+    )
+    String requestHash;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 50)
     OrderStatus status;
@@ -91,18 +105,8 @@ public class Order extends BaseEntity {
     @Column(name = "sender_phone", nullable = false, length = 20)
     String senderPhone;
 
-    @Column(name = "pickup_detail_address", nullable = false)
-    String pickupDetailAddress;
-
-    @Column(name = "pickup_map_address", nullable = false, columnDefinition = "TEXT")
-    String pickupMapAddress;
-
-    @Column(
-            name = "pickup_province_code",
-            nullable = false,
-            length = BaseConstant.PROVINCE_CODE_LENGTH
-    )
-    String pickupProvinceCode;
+    @Column(name = "pickup_address", nullable = false)
+    String pickupAddress;
 
     @Column(name = "pickup_latitude", nullable = false, precision = 10, scale = 8)
     BigDecimal pickupLatitude;
@@ -116,18 +120,8 @@ public class Order extends BaseEntity {
     @Column(name = "receiver_phone", nullable = false, length = 20)
     String receiverPhone;
 
-    @Column(name = "delivery_detail_address", nullable = false)
-    String deliveryDetailAddress;
-
-    @Column(name = "delivery_map_address", nullable = false, columnDefinition = "TEXT")
-    String deliveryMapAddress;
-
-    @Column(
-            name = "delivery_province_code",
-            nullable = false,
-            length = BaseConstant.PROVINCE_CODE_LENGTH
-    )
-    String deliveryProvinceCode;
+    @Column(name = "delivery_address", nullable = false)
+    String deliveryAddress;
 
     @Column(name = "delivery_latitude", nullable = false, precision = 10, scale = 8)
     BigDecimal deliveryLatitude;
@@ -333,31 +327,6 @@ public class Order extends BaseEntity {
         }
     }
 
-    public void assignDisplayCode(String displayCode) {
-        if (getId() == null) {
-            throw new IllegalStateException(
-                    "Order must be persisted before assigning display code"
-            );
-        }
-
-        if (orderCode == null
-                || !orderCode.startsWith(
-                BaseConstant.ORDER_PROVISIONAL_CODE_PREFIX
-        )) {
-            throw new IllegalStateException(
-                    "Order display code has already been assigned"
-            );
-        }
-
-        if (displayCode == null || displayCode.isBlank()) {
-            throw new IllegalArgumentException(
-                    "Order display code must not be blank"
-            );
-        }
-
-        this.orderCode = displayCode;
-    }
-
     public void applyVoucherDiscount(
             Long voucherId,
             String voucherCode,
@@ -401,8 +370,7 @@ public class Order extends BaseEntity {
         long expectedPayable =
                 grossShippingFee - discountAmount;
 
-        if (payableShippingFee != expectedPayable
-                || payableShippingFee < 0) {
+        if (payableShippingFee != expectedPayable) {
             throw new IllegalArgumentException(
                     "Payable shipping fee is invalid"
             );

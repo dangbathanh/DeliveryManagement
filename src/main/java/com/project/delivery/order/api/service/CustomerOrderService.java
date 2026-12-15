@@ -3,23 +3,24 @@ package com.project.delivery.order.api.service;
 import com.project.delivery.core.constant.OrderStatus;
 import com.project.delivery.core.model.PagedData;
 import com.project.delivery.order.api.dto.request.CreateCustomerOrderRequest;
+import com.project.delivery.order.api.dto.request.EstimateCustomerOrderRequest;
+import com.project.delivery.order.api.dto.response.CustomerOrderEstimateResponse;
 import com.project.delivery.order.api.dto.response.CustomerOrderSummaryResponse;
 import com.project.delivery.order.api.dto.response.OrderOutcomeVerificationResponse;
 import com.project.delivery.order.api.dto.response.OrderResponse;
 
 import java.time.Instant;
-import com.project.delivery.order.api.dto.request.PreviewCustomerOrderPricingRequest;
-import com.project.delivery.order.api.dto.response.CustomerOrderPricingPreviewResponse;
 
 public interface CustomerOrderService {
 
-    CustomerOrderPricingPreviewResponse previewOrder(
+    CustomerOrderEstimateResponse estimateOrder(
             Long customerId,
-            PreviewCustomerOrderPricingRequest request
+            EstimateCustomerOrderRequest request
     );
 
     OrderResponse createOrder(
             Long customerId,
+            String idempotencyKey,
             CreateCustomerOrderRequest request
     );
 

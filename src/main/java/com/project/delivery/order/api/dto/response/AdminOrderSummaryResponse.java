@@ -16,8 +16,6 @@ public record AdminOrderSummaryResponse(
 
         String senderName,
         String receiverName,
-        String pickupProvinceCode,
-        String deliveryProvinceCode,
 
         ShippingFeePayer shippingFeePayer,
         ShippingFeePaymentMethod shippingFeePaymentMethod,

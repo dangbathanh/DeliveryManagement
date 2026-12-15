@@ -56,13 +56,19 @@ public class ShippingRateCard extends BaseEntity {
     @Column(name = "lock_version", nullable = false)
     Long lockVersion;
 
+    @Column(name = "base_distance_meters", nullable = false)
+    long baseDistanceMeters;
+
+    @Column(name = "base_fee", nullable = false)
+    long baseFee;
+
     @OneToMany(
             mappedBy = "rateCard",
             cascade = CascadeType.ALL,
             orphanRemoval = true
     )
-    @OrderBy("routeScope ASC")
-    List<ShippingScopeRate> scopeRates = new ArrayList<>();
+    @OrderBy("fromDistanceMeters ASC")
+    List<ShippingDistanceTier> distanceTiers = new ArrayList<>();
 
     @OneToMany(
             mappedBy = "rateCard",
@@ -94,12 +100,12 @@ public class ShippingRateCard extends BaseEntity {
         return rateCard;
     }
 
-    public boolean isDraft() {
-        return status == ShippingRateCardStatus.DRAFT;
+    public boolean isNotDraft() {
+        return status != ShippingRateCardStatus.DRAFT;
     }
 
     public void rename(String name) {
-        if (!isDraft()) {
+        if (isNotDraft()) {
             throw new IllegalStateException(
                     "Only draft rate card can be renamed"
             );
@@ -108,23 +114,27 @@ public class ShippingRateCard extends BaseEntity {
     }
 
     public void replaceConfiguration(
-            List<ShippingScopeRate> scopeRates,
+            long baseDistanceMeters,
+            long baseFee,
+            List<ShippingDistanceTier> distanceTiers,
             List<ShippingGoodsSurcharge> goodsSurcharges,
             List<ShippingWeightSurcharge> weightSurcharges
     ) {
-        if (!isDraft()) {
+        if (isNotDraft()) {
             throw new IllegalStateException(
                     "Only draft rate card can be updated"
             );
         }
 
-        scopeRates.forEach(this::addScopeRate);
+        this.baseDistanceMeters = baseDistanceMeters;
+        this.baseFee = baseFee;
+        distanceTiers.forEach(this::addDistanceTier);
         goodsSurcharges.forEach(this::addGoodsSurcharge);
         weightSurcharges.forEach(this::addWeightSurcharge);
     }
 
     public void activate(Instant now) {
-        if (!isDraft()) {
+        if (isNotDraft()) {
             throw new IllegalStateException(
                     "Only draft rate card can be activated"
             );
@@ -146,9 +156,9 @@ public class ShippingRateCard extends BaseEntity {
         retiredAt = now;
     }
 
-    private void addScopeRate(ShippingScopeRate scopeRate) {
-        scopeRate.attachTo(this);
-        scopeRates.add(scopeRate);
+    private void addDistanceTier(ShippingDistanceTier tier) {
+        tier.attachTo(this);
+        distanceTiers.add(tier);
     }
 
     private void addGoodsSurcharge(
@@ -166,13 +176,13 @@ public class ShippingRateCard extends BaseEntity {
     }
 
     public void clearConfiguration() {
-        if (!isDraft()) {
+        if (isNotDraft()) {
             throw new IllegalStateException(
                     "Only draft rate card can be updated"
             );
         }
 
-        scopeRates.clear();
+        distanceTiers.clear();
         goodsSurcharges.clear();
         weightSurcharges.clear();
     }

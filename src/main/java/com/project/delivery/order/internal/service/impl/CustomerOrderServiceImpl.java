@@ -4,10 +4,13 @@ import com.project.delivery.assignment.api.dto.response.OrderMatchingView;
 import com.project.delivery.core.constant.*;
 import com.project.delivery.core.exception.BusinessException;
 import com.project.delivery.core.model.PagedData;
+import com.project.delivery.core.util.ConstraintViolationUtils;
+import com.project.delivery.core.util.TextNormalizer;
 import com.project.delivery.order.api.dto.request.CreateCustomerOrderRequest;
-import com.project.delivery.order.api.dto.request.AcceptedPricingPreviewRequest;
-import com.project.delivery.order.api.dto.request.PreviewCustomerOrderPricingRequest;
-import com.project.delivery.order.api.dto.response.CustomerOrderPricingPreviewResponse;
+import com.project.delivery.order.api.dto.request.EstimateCustomerOrderRequest;
+import com.project.delivery.order.api.dto.request.OrderAddressRequest;
+import com.project.delivery.order.api.dto.request.OrderLocationRequest;
+import com.project.delivery.order.api.dto.response.CustomerOrderEstimateResponse;
 import com.project.delivery.order.api.dto.response.CustomerOrderSummaryResponse;
 import com.project.delivery.order.api.dto.response.OrderOutcomeVerificationResponse;
 import com.project.delivery.order.api.dto.response.OrderResponse;
@@ -18,6 +21,8 @@ import com.project.delivery.order.internal.model.OrderQueryCriteria;
 import com.project.delivery.order.internal.repository.OrderRepository;
 import com.project.delivery.order.internal.repository.OrderSpecifications;
 import com.project.delivery.order.internal.service.OrderCancellationTransactionalService;
+import com.project.delivery.order.internal.service.OrderCodeGenerator;
+import com.project.delivery.order.internal.service.OrderRequestFingerprint;
 import com.project.delivery.order.internal.service.OrderCreationTransactionalService;
 import com.project.delivery.order.internal.service.OrderMatchingViewResolver;
 import com.project.delivery.order.internal.service.OrderOutcomeVerificationTransactionalService;
@@ -28,10 +33,12 @@ import com.project.delivery.routing.api.dto.RouteCalculationResult;
 import com.project.delivery.routing.api.dto.request.RouteCalculationRequest;
 import com.project.delivery.routing.api.model.RoutePoint;
 import com.project.delivery.routing.api.service.RouteCalculationService;
-import com.project.delivery.customer.api.dto.response.CustomerOrderCreationContext;
 import com.project.delivery.customer.api.service.CustomerAccountLookupService;
-import com.project.delivery.customer.api.service.CustomerOrderCreationContextService;
+import com.project.delivery.voucher.api.dto.response.VoucherDiscountEstimate;
+import com.project.delivery.voucher.api.service.VoucherRedemptionService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -41,13 +48,13 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
+import java.util.Optional;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class CustomerOrderServiceImpl implements CustomerOrderService {
 
-    private final CustomerOrderCreationContextService creationContextService;
     private final RouteCalculationService routeCalculationService;
     private final OrderCreationTransactionalService transactionalService;
     private final ShippingPricingService shippingPricingService;
@@ -57,153 +64,231 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
     private final CustomerAccountLookupService customerAccountLookupService;
     private final OrderCancellationTransactionalService cancellationService;
     private final OrderOutcomeVerificationTransactionalService outcomeVerificationService;
-
+    private final VoucherRedemptionService voucherRedemptionService;
+    private final OrderCodeGenerator orderCodeGenerator;
+    private final OrderRequestFingerprint requestFingerprint;
 
     @Override
     @Transactional(propagation = Propagation.NEVER)
     public OrderResponse createOrder(
             Long customerId,
+            String idempotencyKey,
             CreateCustomerOrderRequest request
     ) {
+        String normalizedKey = normalizeIdempotencyKey(idempotencyKey);
+        String requestHash = requestFingerprint.hash(request);
 
-        validateGoodsCollectionAmount(request);
-        validateShippingFeeSelection(request);
-
-        PreparedOrderPricingPreview prepared = preparePricingPreview(
+        Optional<OrderResponse> replay = findReplay(
                 customerId,
-                new PreviewCustomerOrderPricingRequest(
-                        request.pickupAddressId(),
-                        request.goodsType(),
-                        request.goodsWeightTier(),
-                        request.deliveryProvinceCode(),
-                        request.deliveryLatitude(),
-                        request.deliveryLongitude()
-                )
+                normalizedKey,
+                requestHash
         );
 
-        requireAcceptedPricingPreview(request.acceptedPricingPreview(), prepared.quote());
+        if (replay.isPresent()) {
+            return replay.get();
+        }
+
+        validateShippingFeeSelection(request);
+
+        PreparedPricing pricing = preparePricing(
+                toLocation(request.from()),
+                toLocation(request.to()),
+                request.goodsType(),
+                request.goodsWeightTier()
+        );
 
         Long receiverCustomerId = customerAccountLookupService
-                .findCustomerIdByPhoneNumber(request.receiverPhone())
+                .findCustomerIdByPhoneNumber(request.to().phone())
                 .orElse(null);
 
-        return transactionalService.create(
-                request,
-                prepared.context(),
-                prepared.route(),
-                prepared.quote(),
-                receiverCustomerId
+        try {
+            return createWithUniqueOrderCode(
+                    customerId,
+                    normalizedKey,
+                    requestHash,
+                    request,
+                    pricing,
+                    receiverCustomerId
+            );
+        } catch (DataIntegrityViolationException exception) {
+            if (!ConstraintViolationUtils.isViolationOf(
+                    exception,
+                    BaseConstant.ORDER_IDEMPOTENCY_UNIQUE_CONSTRAINT
+            )) {
+                throw exception;
+            }
+
+            return findReplay(customerId, normalizedKey, requestHash)
+                    .orElseThrow(() -> exception);
+        }
+    }
+
+    private Optional<OrderResponse> findReplay(
+            Long customerId,
+            String idempotencyKey,
+            String requestHash
+    ) {
+        return orderRepository
+                .findByCustomerIdAndIdempotencyKey(customerId, idempotencyKey)
+                .map(order -> {
+                    if (!requestHash.equals(order.getRequestHash())) {
+                        throw new BusinessException(
+                                HttpStatus.UNPROCESSABLE_CONTENT,
+                                ErrorCode.ORDER_IDEMPOTENCY_KEY_REUSED
+                        );
+                    }
+
+                    return orderMapper.toResponse(
+                            order,
+                            matchingViewResolver.resolveOne(order.getId())
+                    );
+                });
+    }
+
+    private String normalizeIdempotencyKey(String idempotencyKey) {
+        String normalized = TextNormalizer.trimToNull(idempotencyKey);
+
+        if (normalized == null
+                || normalized.length()
+                > BaseConstant.ORDER_IDEMPOTENCY_KEY_MAX_LENGTH) {
+            throw new BusinessException(
+                    HttpStatus.BAD_REQUEST,
+                    ErrorCode.ORDER_IDEMPOTENCY_KEY_INVALID
+            );
+        }
+
+        return normalized;
+    }
+
+    private OrderResponse createWithUniqueOrderCode(
+            Long customerId,
+            String idempotencyKey,
+            String requestHash,
+            CreateCustomerOrderRequest request,
+            PreparedPricing pricing,
+            Long receiverCustomerId
+    ) {
+        for (int attempt = 1; ; attempt++) {
+            String orderCode = orderCodeGenerator.generate();
+
+            try {
+                return transactionalService.create(
+                        orderCode,
+                        customerId,
+                        idempotencyKey,
+                        requestHash,
+                        request,
+                        pricing.route(),
+                        pricing.quote(),
+                        receiverCustomerId
+                );
+            } catch (DataIntegrityViolationException exception) {
+                if (attempt >= BaseConstant.ORDER_CODE_MAX_ATTEMPTS
+                        || !ConstraintViolationUtils.isViolationOf(
+                        exception,
+                        BaseConstant.ORDER_CODE_UNIQUE_CONSTRAINT
+                )) {
+                    throw exception;
+                }
+
+                log.warn(
+                        "Order code collision orderCode={} attempt={}",
+                        orderCode,
+                        attempt
+                );
+            }
+        }
+    }
+
+    private OrderLocationRequest toLocation(OrderAddressRequest address) {
+        return new OrderLocationRequest(
+                address.latitude(),
+                address.longitude()
         );
     }
 
     @Override
     @Transactional(propagation = Propagation.NEVER)
-    public CustomerOrderPricingPreviewResponse previewOrder(
+    public CustomerOrderEstimateResponse estimateOrder(
             Long customerId,
-            PreviewCustomerOrderPricingRequest request
+            EstimateCustomerOrderRequest request
     ) {
-        PreparedOrderPricingPreview prepared = preparePricingPreview(customerId, request);
-        ShippingQuote quote = prepared.quote();
 
-        return new CustomerOrderPricingPreviewResponse(
-                prepared.routeScope(),
-                prepared.route().distanceMeters(),
-                prepared.route().durationSeconds(),
-                quote.rateCardId(),
-                quote.rateCardCode(),
-                quote.rateCardVersion(),
-                quote.currency(),
-                quote.grossShippingFee(),
-                quote.returnFeeAmount(),
-                quote.returnFeeRatePercent(),
-                quote.returnFeePayer()
+        PreparedPricing pricing = preparePricing(
+                request.from(),
+                request.to(),
+                request.goodsType(),
+                request.goodsWeightTier()
+        );
+
+        ShippingQuote quote = pricing.quote();
+
+        VoucherDiscountEstimate voucher = estimateVoucherIfRequested(
+                customerId,
+                request.voucherCode(),
+                quote.grossShippingFee()
+        );
+
+        return orderMapper.toEstimateResponse(
+                pricing.route(),
+                quote,
+                voucher
         );
     }
 
-    private PreparedOrderPricingPreview preparePricingPreview(
+    private VoucherDiscountEstimate estimateVoucherIfRequested(
             Long customerId,
-            PreviewCustomerOrderPricingRequest request
+            String voucherCode,
+            long grossShippingFee
     ) {
-        validateCustomerId(customerId);
+        if (voucherCode == null || voucherCode.isBlank()) {
+            return new VoucherDiscountEstimate(
+                    null,
+                    0L,
+                    grossShippingFee
+            );
+        }
 
-        CustomerOrderCreationContext context =
-                creationContextService.getCreationContext(
-                        customerId,
-                        request.pickupAddressId()
-                );
+        return voucherRedemptionService.estimateDiscount(
+                customerId,
+                voucherCode,
+                grossShippingFee
+        );
+    }
 
+    private PreparedPricing preparePricing(
+            OrderLocationRequest from,
+            OrderLocationRequest to,
+            GoodsType goodsType,
+            GoodsWeightTier goodsWeightTier
+    ) {
         RouteCalculationResult route = routeCalculationService.calculate(
                 new RouteCalculationRequest(
                         new RoutePoint(
-                                context.pickupLatitude(),
-                                context.pickupLongitude()
+                                from.latitude(),
+                                from.longitude()
                         ),
                         new RoutePoint(
-                                request.deliveryLatitude(),
-                                request.deliveryLongitude()
+                                to.latitude(),
+                                to.longitude()
                         ),
                         RoutingTravelMode.TWO_WHEELER
                 )
         );
 
-        RouteScope routeScope = RouteScope.fromProvinceCodes(
-                context.pickupProvinceCode(),
-                request.deliveryProvinceCode()
-        );
-
         ShippingQuote quote = shippingPricingService.calculate(
                 new ShippingPricingRequest(
                         route.distanceMeters(),
-                        routeScope,
-                        request.goodsType(),
-                        request.goodsWeightTier()
+                        goodsType,
+                        goodsWeightTier
                 )
         );
 
-        return new PreparedOrderPricingPreview(context, route, routeScope, quote);
+        return new PreparedPricing(route, quote);
     }
 
-    private void requireAcceptedPricingPreview(
-            AcceptedPricingPreviewRequest accepted,
-            ShippingQuote calculated
-    ) {
-        if (accepted == null
-                || accepted.grossShippingFee() == null
-                || accepted.returnFeeAmount() == null
-                || accepted.returnFeeRatePercent() == null
-                || accepted.returnFeePayer() == null
-                || accepted.currency() == null) {
-            throw new BusinessException(
-                    HttpStatus.BAD_REQUEST,
-                    ErrorCode.VALIDATE_ERROR
-            );
-        }
-
-        boolean matches =
-                accepted.grossShippingFee()
-                        == calculated.grossShippingFee()
-                && accepted.returnFeeAmount()
-                        == calculated.returnFeeAmount()
-                && accepted.returnFeeRatePercent()
-                        == calculated.returnFeeRatePercent()
-                && accepted.returnFeePayer() == calculated.returnFeePayer()
-                && Objects.equals(
-                        accepted.currency(),
-                        calculated.currency()
-                );
-
-        if (!matches) {
-            throw new BusinessException(
-                    HttpStatus.CONFLICT,
-                    ErrorCode.ORDER_PRICING_PREVIEW_CHANGED
-            );
-        }
-    }
-
-    private record PreparedOrderPricingPreview(
-            CustomerOrderCreationContext context,
+    private record PreparedPricing(
             RouteCalculationResult route,
-            RouteScope routeScope,
             ShippingQuote quote
     ) {
     }
@@ -219,7 +304,6 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
             int page,
             int size
     ) {
-        validateCustomerId(customerId);
 
         OrderQueryCriteria criteria = OrderQueryCriteria.of(
                 status,
@@ -266,7 +350,6 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
             Long customerId,
             Long orderId
     ) {
-        validateCustomerId(customerId);
         validateOrderId(orderId);
 
         Order order = orderRepository
@@ -288,7 +371,6 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
             Long orderId,
             String reason
     ) {
-        validateCustomerId(customerId);
         validateOrderId(orderId);
 
         Order order = cancellationService.cancelOwnedOrder(
@@ -308,7 +390,6 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
             Long customerId,
             Long orderId
     ) {
-        validateCustomerId(customerId);
         validateOrderId(orderId);
 
         return outcomeVerificationService.confirmDeliveryByOwner(
@@ -322,21 +403,12 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
             Long customerId,
             Long orderId
     ) {
-        validateCustomerId(customerId);
         validateOrderId(orderId);
 
         return outcomeVerificationService.confirmReturnByOwner(
                 customerId,
                 orderId
         );
-    }
-
-    private void validateCustomerId(Long customerId) {
-        if (customerId == null || customerId <= 0) {
-            throw new IllegalArgumentException(
-                    "Customer ID must be greater than zero"
-            );
-        }
     }
 
     private void validateOrderId(Long orderId) {
@@ -348,35 +420,9 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
         }
     }
 
-    private void validateGoodsCollectionAmount(
-            CreateCustomerOrderRequest request
-    ) {
-        if (request == null
-                || request.goodsCollectionAmount() == null
-                || request.goodsCollectionAmount() < 0
-                || request.goodsCollectionAmount()
-                > BaseConstant.ORDER_MAX_GOODS_COLLECTION_AMOUNT_VND) {
-            throw new BusinessException(
-                    HttpStatus.UNPROCESSABLE_CONTENT,
-                    ErrorCode.ORDER_GOODS_COLLECTION_AMOUNT_OUT_OF_RANGE,
-                    0,
-                    BaseConstant.ORDER_MAX_GOODS_COLLECTION_AMOUNT_VND
-            );
-        }
-    }
-
     private void validateShippingFeeSelection(
             CreateCustomerOrderRequest request
     ) {
-        if (request == null
-                || request.shippingFeePayer() == null
-                || request.shippingFeePaymentMethod() == null) {
-            throw new BusinessException(
-                    HttpStatus.BAD_REQUEST,
-                    ErrorCode.VALIDATE_ERROR
-            );
-        }
-
         if (request.shippingFeePaymentMethod()
                 == ShippingFeePaymentMethod.ONLINE
                 && request.shippingFeePayer()

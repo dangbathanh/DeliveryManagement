@@ -8,7 +8,6 @@ public record CustomerAddressResponse(
         String contactPhone,
         String detailAddress,
         String mapAddress,
-        String provinceCode,
         BigDecimal latitude,
         BigDecimal longitude,
         boolean isDefault

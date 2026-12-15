@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet
+            id="20261214-002-simplify-order-address"
+            author="thanh">
+
+        <dropColumn tableName="orders" columnName="pickup_map_address"/>
+        <dropColumn tableName="orders" columnName="delivery_map_address"/>
+        <dropColumn tableName="orders" columnName="pickup_province_code"/>
+        <dropColumn tableName="orders" columnName="delivery_province_code"/>
+
+        <renameColumn
+                tableName="orders"
+                oldColumnName="pickup_detail_address"
+                newColumnName="pickup_address"
+                columnDataType="varchar(255)"/>
+        <renameColumn
+                tableName="orders"
+                oldColumnName="delivery_detail_address"
+                newColumnName="delivery_address"
+                columnDataType="varchar(255)"/>
+
+        <addNotNullConstraint
+                tableName="orders"
+                columnName="pickup_address"
+                columnDataType="varchar(255)"/>
+        <addNotNullConstraint
+                tableName="orders"
+                columnName="delivery_address"
+                columnDataType="varchar(255)"/>
+
+        <dropColumn tableName="customer_addresses" columnName="province_code"/>
+    </changeSet>
+</databaseChangeLog>

@@ -37,8 +37,6 @@ public class GoogleRoutesClient {
             }
 
             return response;
-        } catch (RoutingProviderException exception) {
-            throw exception;
         } catch (RestClientResponseException exception) {
             throw new RoutingProviderException(
                     "Google Routes request failed with status=" + exception.getStatusCode().value(),

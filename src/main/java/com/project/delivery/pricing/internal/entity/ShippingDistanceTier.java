@@ -20,8 +20,8 @@ import lombok.experimental.FieldDefaults;
 public class ShippingDistanceTier extends BaseEntity {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "scope_rate_id", nullable = false)
-    ShippingScopeRate scopeRate;
+    @JoinColumn(name = "rate_card_id", nullable = false)
+    ShippingRateCard rateCard;
 
     @Column(name = "from_distance_meters", nullable = false)
     long fromDistanceMeters;
@@ -44,7 +44,7 @@ public class ShippingDistanceTier extends BaseEntity {
         return tier;
     }
 
-    void attachTo(ShippingScopeRate scopeRate) {
-        this.scopeRate = scopeRate;
+    void attachTo(ShippingRateCard rateCard) {
+        this.rateCard = rateCard;
     }
 }

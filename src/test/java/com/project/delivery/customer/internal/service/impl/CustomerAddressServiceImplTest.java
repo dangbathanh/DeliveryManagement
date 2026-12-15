@@ -29,8 +29,7 @@ class CustomerAddressServiceImplTest {
     private static final long CUSTOMER_ID = 1L;
     private static final long ADDRESS_ID = 2L;
     private static final CreateCustomerAddressRequest REQUEST = new CreateCustomerAddressRequest(
-            "Customer", "0900000000", "Street", "City", "01", BigDecimal.ONE, BigDecimal.TEN, false);
-
+            "Customer", "0900000000", "Street", "City", BigDecimal.ONE, BigDecimal.TEN, false);
     @Mock private CustomerRepository customers;
     @Mock private CustomerAddressRepository addresses;
     @Mock private CustomerAddressMapper mapper;

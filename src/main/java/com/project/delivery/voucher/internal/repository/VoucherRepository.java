@@ -41,4 +41,6 @@ public interface VoucherRepository extends JpaRepository<Voucher, Long>, Availab
             @Param("code") String code
     );
 
+    Optional<Voucher> findByCode(String code);
+
 }

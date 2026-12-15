@@ -80,8 +80,6 @@ public class BaseConstant {
     public static final BigDecimal MIN_LONGITUDE = BigDecimal.valueOf(-180);
     public static final BigDecimal MAX_LONGITUDE = BigDecimal.valueOf(180);
 
-    public static final int PROVINCE_CODE_LENGTH = 2;
-
     public static final Duration SHIPPER_CANDIDATE_LOCATION_TTL =
             Duration.ofSeconds(30);
 
@@ -101,13 +99,24 @@ public class BaseConstant {
             "shipper:location:candidate:data:";
 
     public static final String ORDER_CODE_PREFIX = "GHX";
-    public static final String ORDER_PROVISIONAL_CODE_PREFIX = "TMP-";
-    public static final int ORDER_CODE_DIGITS = 8;
+    public static final String ORDER_CODE_DATE_PATTERN = "uuMMdd";
+    public static final String ORDER_CODE_ALPHABET =
+            "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+    public static final int ORDER_CODE_RANDOM_LENGTH = 6;
+    public static final int ORDER_CODE_LENGTH = 16;
+    public static final int ORDER_CODE_MAX_ATTEMPTS = 3;
+    public static final String ORDER_CODE_UNIQUE_CONSTRAINT =
+            "uk_orders_order_code";
+    public static final int ORDER_IDEMPOTENCY_KEY_MAX_LENGTH = 100;
+    public static final int ORDER_REQUEST_HASH_LENGTH = 64;
+    public static final String ORDER_IDEMPOTENCY_UNIQUE_CONSTRAINT =
+            "uk_orders_customer_idempotency_key";
 
     public static final int ORDER_TYPE_MAX_LENGTH = 50;
     public static final int ORDER_DESCRIPTION_MAX_LENGTH = 500;
     public static final int ORDER_CONTACT_NAME_MAX_LENGTH = 255;
     public static final int ORDER_CONTACT_PHONE_MAX_LENGTH = 20;
+    public static final String ORDER_CONTACT_PHONE_PATTERN = "0\\d{9,10}";
     public static final int ORDER_DETAIL_ADDRESS_MAX_LENGTH = 255;
     public static final int ORDER_TEXT_MAX_LENGTH = 65_535;
 
@@ -137,7 +146,6 @@ public class BaseConstant {
     public static final long ORDER_MAX_GOODS_COLLECTION_AMOUNT_VND =
             1_000_000L;
 
-    public static final int ORDER_CODE_MAX_LENGTH = 50;
     public static final int ORDER_MAX_PAGE_SIZE = 100;
 
     public static final long ONLINE_PAYMENT_MIN_AMOUNT_VND = 1_000L;
