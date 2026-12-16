@@ -2,6 +2,7 @@ package com.project.delivery.order.internal.mapper;
 
 import com.project.delivery.assignment.api.dto.response.OrderMatchingView;
 import com.project.delivery.core.constant.BaseConstant;
+import com.project.delivery.core.constant.DeliveryServiceType;
 import com.project.delivery.order.api.dto.request.CreateCustomerOrderRequest;
 import com.project.delivery.order.api.dto.response.*;
 import com.project.delivery.order.internal.entity.Order;
@@ -16,8 +17,10 @@ import org.mapstruct.Named;
 @Mapper(componentModel = "spring")
 public interface OrderMapper {
 
+    @Mapping(target = "serviceType", source = "serviceType")
     @Mapping(target = "routeDurationSeconds", source = "route.durationSeconds")
     CustomerOrderEstimateResponse toEstimateResponse(
+            DeliveryServiceType serviceType,
             RouteCalculationResult route,
             ShippingQuote quote,
             VoucherDiscountEstimate voucher
@@ -29,6 +32,7 @@ public interface OrderMapper {
     @Mapping(target = "idempotencyKey", source = "idempotencyKey")
     @Mapping(target = "requestHash", source = "requestHash")
     @Mapping(target = "status", constant = "CREATED")
+    @Mapping(target = "serviceType", source = "request.serviceType")
     @Mapping(target = "goodsType", source = "request.goodsType")
     @Mapping(target = "goodsWeightTier", source = "request.goodsWeightTier")
     @Mapping(target = "packageQuantity", source = "request.packageQuantity", qualifiedByName = "resolvePackageQuantity")

@@ -1,5 +1,6 @@
 package com.project.delivery.order.api.dto.request;
 
+import com.project.delivery.core.constant.DeliveryServiceType;
 import com.project.delivery.core.constant.BaseConstant;
 import com.project.delivery.core.constant.GoodsType;
 import com.project.delivery.core.constant.GoodsWeightTier;
@@ -16,6 +17,9 @@ public record EstimateCustomerOrderRequest(
         @NotNull
         @Valid
         OrderLocationRequest to,
+
+        @NotNull
+        DeliveryServiceType serviceType,
 
         @NotNull
         GoodsType goodsType,

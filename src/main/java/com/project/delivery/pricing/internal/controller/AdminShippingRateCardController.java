@@ -1,6 +1,7 @@
 package com.project.delivery.pricing.internal.controller;
 
 import com.project.delivery.core.config.OpenAPIConfig;
+import com.project.delivery.core.constant.DeliveryServiceType;
 import com.project.delivery.core.constant.ShippingRateCardStatus;
 import com.project.delivery.core.model.ApiResponse;
 import com.project.delivery.core.model.PagedData;
@@ -41,12 +42,14 @@ public class AdminShippingRateCardController {
     public ResponseEntity<ApiResponse<
                     PagedData<ShippingRateCardSummaryResponse>>> getRateCards(
             @RequestParam(required = false)
+            DeliveryServiceType serviceType,
+            @RequestParam(required = false)
             ShippingRateCardStatus status,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
         return ResponseUtils.success(
-                service.getRateCards(status, page, size)
+                service.getRateCards(serviceType, status, page, size)
         );
     }
 

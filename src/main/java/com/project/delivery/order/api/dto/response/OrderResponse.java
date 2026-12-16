@@ -1,5 +1,6 @@
 package com.project.delivery.order.api.dto.response;
 
+import com.project.delivery.core.constant.DeliveryServiceType;
 import com.project.delivery.assignment.api.dto.response.OrderMatchingView;
 import com.project.delivery.core.constant.*;
 
@@ -11,6 +12,7 @@ public record OrderResponse(
         String orderCode,
         Long customerId,
         OrderStatus status,
+        DeliveryServiceType serviceType,
         GoodsType goodsType,
         GoodsWeightTier goodsWeightTier,
         Long declaredGoodsValue,

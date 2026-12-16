@@ -1,6 +1,7 @@
 package com.project.delivery.pricing.internal.service.impl;
 
 import com.project.delivery.core.constant.BaseConstant;
+import com.project.delivery.core.constant.DeliveryServiceType;
 import com.project.delivery.core.constant.ErrorCode;
 import com.project.delivery.core.constant.ShippingRateCardStatus;
 import com.project.delivery.core.exception.BusinessException;
@@ -42,6 +43,7 @@ public class AdminShippingRateCardServiceImpl
     @Override
     @Transactional(readOnly = true)
     public PagedData<ShippingRateCardSummaryResponse> getRateCards(
+            DeliveryServiceType serviceType,
             ShippingRateCardStatus status,
             int page,
             int size
@@ -57,13 +59,11 @@ public class AdminShippingRateCardServiceImpl
                 )
         );
 
-        Page<ShippingRateCard> rateCards =
-                status == null
-                        ? rateCardRepository.findAll(pageRequest)
-                        : rateCardRepository.findByStatus(
-                        status,
-                        pageRequest
-                );
+        Page<ShippingRateCard> rateCards = findRateCards(
+                serviceType,
+                status,
+                pageRequest
+        );
 
         return PagedData.<ShippingRateCardSummaryResponse>builder()
                 .page(rateCards.getNumber())
@@ -112,13 +112,15 @@ public class AdminShippingRateCardServiceImpl
         }
 
         ShippingPricingConfiguration configuration =
-                getConfigurationForUpdate();
+                getConfigurationForUpdate(request.serviceType());
 
         long versionNumber =
                 configuration.allocateVersionNumber();
 
         String code =
                 BaseConstant.SHIPPING_RATE_CARD_CODE_PREFIX
+                        + request.serviceType().name()
+                        + "-"
                         + String.format(
                         Locale.ROOT,
                         "%04d",
@@ -127,6 +129,7 @@ public class AdminShippingRateCardServiceImpl
 
         ShippingRateCard rateCard =
                 ShippingRateCard.createDraft(
+                        request.serviceType(),
                         code,
                         request.name(),
                         versionNumber
@@ -180,6 +183,13 @@ public class AdminShippingRateCardServiceImpl
             );
         }
 
+        if (rateCard.getServiceType() != request.serviceType()) {
+            throw new BusinessException(
+                    HttpStatus.BAD_REQUEST,
+                    ErrorCode.VALIDATE_ERROR
+            );
+        }
+
         if (request.lockVersion() == null
                 || !request.lockVersion().equals(
                 rateCard.getLockVersion()
@@ -223,8 +233,15 @@ public class AdminShippingRateCardServiceImpl
         validateRateCardId(rateCardId);
         validateAdminId(adminId);
 
+        DeliveryServiceType serviceType = rateCardRepository
+                .findServiceTypeById(rateCardId)
+                .orElseThrow(() -> new BusinessException(
+                        HttpStatus.NOT_FOUND,
+                        ErrorCode.SHIPPING_RATE_CARD_NOT_FOUND
+                ));
+
         ShippingPricingConfiguration configuration =
-                getConfigurationForUpdate();
+                getConfigurationForUpdate(serviceType);
 
         ShippingRateCard target =
                 rateCardRepository.findByIdForUpdate(rateCardId)
@@ -317,13 +334,37 @@ public class AdminShippingRateCardServiceImpl
         }
     }
 
-    private ShippingPricingConfiguration getConfigurationForUpdate() {
+    private Page<ShippingRateCard> findRateCards(
+            DeliveryServiceType serviceType,
+            ShippingRateCardStatus status,
+            PageRequest pageRequest
+    ) {
+        if (serviceType == null) {
+            return status == null
+                    ? rateCardRepository.findAll(pageRequest)
+                    : rateCardRepository.findByStatus(status, pageRequest);
+        }
+
+        return status == null
+                ? rateCardRepository.findByServiceType(
+                serviceType,
+                pageRequest
+        )
+                : rateCardRepository.findByServiceTypeAndStatus(
+                serviceType,
+                status,
+                pageRequest
+        );
+    }
+
+    private ShippingPricingConfiguration getConfigurationForUpdate(
+            DeliveryServiceType serviceType
+    ) {
         return configurationRepository
-                .findByIdForUpdate(
-                        BaseConstant.SHIPPING_PRICING_CONFIGURATION_ID
-                )
+                .findByServiceTypeForUpdate(serviceType)
                 .orElseThrow(() -> new IllegalStateException(
-                        "Shipping pricing configuration singleton is missing"
+                        "Shipping pricing configuration is missing for "
+                                + serviceType
                 ));
     }
 

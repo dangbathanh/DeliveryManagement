@@ -1,5 +1,6 @@
 package com.project.delivery.pricing.api.dto.response;
 
+import com.project.delivery.core.constant.DeliveryServiceType;
 import com.project.delivery.core.constant.GoodsType;
 import com.project.delivery.core.constant.GoodsWeightTier;
 import com.project.delivery.core.constant.ShippingRateCardStatus;
@@ -9,6 +10,7 @@ import java.util.List;
 
 public record ShippingRateCardDetailResponse(
         Long id,
+        DeliveryServiceType serviceType,
         String code,
         String name,
         long versionNumber,
