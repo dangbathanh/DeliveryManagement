@@ -9,4 +9,17 @@ public record OrderMatchingView(
         Long assignmentId,
         ShipperPublicSummary shipper
 ) {
+
+    public OrderMatchingView withoutShipperContact() {
+        if (shipper == null) {
+            return this;
+        }
+
+        return new OrderMatchingView(
+                orderId,
+                state,
+                assignmentId,
+                shipper.withoutContact()
+        );
+    }
 }

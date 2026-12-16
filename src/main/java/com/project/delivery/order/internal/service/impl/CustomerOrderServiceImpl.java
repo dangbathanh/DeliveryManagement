@@ -131,7 +131,7 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
 
                     return orderMapper.toResponse(
                             order,
-                            matchingViewResolver.resolveOne(order.getId())
+                            matchingViewResolver.resolveOneForCustomer(order)
                     );
                 });
     }
@@ -318,7 +318,7 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
         List<Order> content = orders.getContent();
 
         Map<Long, OrderMatchingView> matchingViews =
-                matchingViewResolver.resolveAll(content);
+                matchingViewResolver.resolveAllForCustomer(content);
 
         List<CustomerOrderSummaryResponse> responses =
                 content.stream()
@@ -354,7 +354,7 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
 
         return orderMapper.toResponse(
                 order,
-                matchingViewResolver.resolveOne(order.getId())
+                matchingViewResolver.resolveOneForCustomer(order)
         );
     }
 
@@ -374,7 +374,7 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
 
         return orderMapper.toResponse(
                 order,
-                matchingViewResolver.resolveOne(order.getId())
+                matchingViewResolver.resolveOneForCustomer(order)
         );
     }
 
