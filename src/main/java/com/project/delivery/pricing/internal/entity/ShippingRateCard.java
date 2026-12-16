@@ -1,6 +1,7 @@
 package com.project.delivery.pricing.internal.entity;
 
 import com.project.delivery.core.constant.BaseConstant;
+import com.project.delivery.core.constant.DeliveryServiceType;
 import com.project.delivery.core.constant.ShippingRateCardStatus;
 import com.project.delivery.core.entity.BaseEntity;
 import jakarta.persistence.CascadeType;
@@ -36,7 +37,11 @@ public class ShippingRateCard extends BaseEntity {
     @Column(nullable = false, length = 100)
     String name;
 
-    @Column(name = "version_number", nullable = false, unique = true)
+    @Enumerated(EnumType.STRING)
+    @Column(name = "service_type", nullable = false, updatable = false, length = 30)
+    DeliveryServiceType serviceType;
+
+    @Column(name = "version_number", nullable = false)
     long versionNumber;
 
     @Enumerated(EnumType.STRING)
@@ -87,11 +92,13 @@ public class ShippingRateCard extends BaseEntity {
     List<ShippingWeightSurcharge> weightSurcharges = new ArrayList<>();
 
     public static ShippingRateCard createDraft(
+            DeliveryServiceType serviceType,
             String code,
             String name,
             long versionNumber
     ) {
         ShippingRateCard rateCard = new ShippingRateCard();
+        rateCard.serviceType = serviceType;
         rateCard.code = code;
         rateCard.name = name.trim();
         rateCard.versionNumber = versionNumber;

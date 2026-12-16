@@ -86,6 +86,7 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
         validateShippingFeeSelection(request);
 
         PreparedPricing pricing = preparePricing(
+                request.serviceType(),
                 toLocation(request.from()),
                 toLocation(request.to()),
                 request.goodsType(),
@@ -203,6 +204,7 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
     ) {
 
         PreparedPricing pricing = preparePricing(
+                request.serviceType(),
                 request.from(),
                 request.to(),
                 request.goodsType(),
@@ -218,6 +220,7 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
         );
 
         return orderMapper.toEstimateResponse(
+                request.serviceType(),
                 pricing.route(),
                 quote,
                 voucher
@@ -245,6 +248,7 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
     }
 
     private PreparedPricing preparePricing(
+            DeliveryServiceType serviceType,
             OrderLocationRequest from,
             OrderLocationRequest to,
             GoodsType goodsType,
@@ -260,12 +264,13 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
                                 to.latitude(),
                                 to.longitude()
                         ),
-                        RoutingTravelMode.TWO_WHEELER
+                        serviceType.travelMode()
                 )
         );
 
         ShippingQuote quote = shippingPricingService.calculate(
                 new ShippingPricingRequest(
+                        serviceType,
                         route.distanceMeters(),
                         goodsType,
                         goodsWeightTier

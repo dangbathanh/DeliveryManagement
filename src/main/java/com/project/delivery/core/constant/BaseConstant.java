@@ -127,7 +127,6 @@ public class BaseConstant {
     public static final long SHIPPING_MAX_DISTANCE_METERS = 2_000_000L;
     public static final long SHIPPING_MAX_AMOUNT_VND = 1_000_000_000L;
 
-    public static final long SHIPPING_PRICING_CONFIGURATION_ID = 1L;
     public static final String SHIPPING_RATE_CARD_CODE_PREFIX = "SRC-";
     public static final String VND_CURRENCY = "VND";
 

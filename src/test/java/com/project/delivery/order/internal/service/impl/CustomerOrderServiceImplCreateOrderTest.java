@@ -2,6 +2,7 @@ package com.project.delivery.order.internal.service.impl;
 
 import com.project.delivery.core.constant.BaseConstant;
 import com.project.delivery.core.constant.ErrorCode;
+import com.project.delivery.core.constant.DeliveryServiceType;
 import com.project.delivery.core.constant.GoodsType;
 import com.project.delivery.core.constant.GoodsWeightTier;
 import com.project.delivery.core.constant.ShippingFeePayer;
@@ -212,6 +213,7 @@ class CustomerOrderServiceImplCreateOrderTest {
                         new BigDecimal("10.77400000"),
                         new BigDecimal("106.70380000")
                 ),
+                DeliveryServiceType.MOTORBIKE,
                 GoodsType.STANDARD,
                 GoodsWeightTier.UP_TO_2_KG,
                 0L,

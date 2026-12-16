@@ -33,9 +33,7 @@ public class ShippingPricingServiceImpl implements ShippingPricingService {
         validateRequest(request);
 
         ActiveRateCardView rateCard = configurationRepository
-                .findActiveRateCard(
-                        BaseConstant.SHIPPING_PRICING_CONFIGURATION_ID
-                )
+                .findActiveRateCard(request.serviceType())
                 .orElseThrow(() -> new BusinessException(
                         HttpStatus.SERVICE_UNAVAILABLE,
                         ErrorCode.SHIPPING_PRICING_NOT_CONFIGURED
@@ -110,6 +108,7 @@ public class ShippingPricingServiceImpl implements ShippingPricingService {
 
     private void validateRequest(ShippingPricingRequest request) {
         if (request == null
+                || request.serviceType() == null
                 || request.goodsType() == null
                 || request.weightTier() == null
                 || request.distanceMeters() < 0
@@ -214,10 +213,6 @@ public class ShippingPricingServiceImpl implements ShippingPricingService {
                     distanceMeters,
                     tier.getToDistanceMeters()
             );
-
-            if (segmentEnd <= tier.getFromDistanceMeters()) {
-                continue;
-            }
 
             long segmentMeters = segmentEnd
                     - tier.getFromDistanceMeters();

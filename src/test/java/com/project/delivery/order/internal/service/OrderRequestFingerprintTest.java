@@ -1,5 +1,6 @@
 package com.project.delivery.order.internal.service;
 
+import com.project.delivery.core.constant.DeliveryServiceType;
 import com.project.delivery.core.constant.GoodsType;
 import com.project.delivery.core.constant.GoodsWeightTier;
 import com.project.delivery.core.constant.ShippingFeePayer;
@@ -56,6 +57,7 @@ class OrderRequestFingerprintTest {
                         new BigDecimal("10.77400000"),
                         new BigDecimal("106.70380000")
                 ),
+                DeliveryServiceType.MOTORBIKE,
                 GoodsType.STANDARD,
                 GoodsWeightTier.UP_TO_2_KG,
                 0L,

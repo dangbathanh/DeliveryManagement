@@ -58,6 +58,10 @@ public class Order extends BaseEntity {
     OrderStatus status;
 
     @Enumerated(EnumType.STRING)
+    @Column(name = "service_type", nullable = false, updatable = false, length = 30)
+    DeliveryServiceType serviceType;
+
+    @Enumerated(EnumType.STRING)
     @Column(name = "goods_type", nullable = false, length = 50)
     GoodsType goodsType;
 

@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet
+            id="20261216-001-pricing-configuration-service-type"
+            author="thanh">
+
+        <addColumn tableName="shipping_pricing_configurations">
+            <column name="service_type" type="varchar(30)"/>
+        </addColumn>
+
+        <update tableName="shipping_pricing_configurations">
+            <column name="service_type" value="MOTORBIKE"/>
+            <where>id = 1</where>
+        </update>
+
+        <addNotNullConstraint
+                tableName="shipping_pricing_configurations"
+                columnName="service_type"
+                columnDataType="varchar(30)"/>
+
+        <addUniqueConstraint
+                tableName="shipping_pricing_configurations"
+                columnNames="service_type"
+                constraintName="uk_shipping_pricing_configurations_service_type"/>
+    </changeSet>
+
+    <changeSet
+            id="20261216-002-rate-card-service-type"
+            author="thanh">
+
+        <addColumn tableName="shipping_rate_cards">
+            <column name="service_type" type="varchar(30)"/>
+        </addColumn>
+
+        <update tableName="shipping_rate_cards">
+            <column name="service_type" value="MOTORBIKE"/>
+        </update>
+
+        <update tableName="shipping_rate_cards">
+            <column
+                    name="code"
+                    valueComputed="CONCAT('SRC-MOTORBIKE-', LPAD(version_number, 4, '0'))"/>
+        </update>
+
+        <addNotNullConstraint
+                tableName="shipping_rate_cards"
+                columnName="service_type"
+                columnDataType="varchar(30)"/>
+
+        <dropUniqueConstraint
+                tableName="shipping_rate_cards"
+                constraintName="uk_shipping_rate_cards_version"/>
+
+        <addUniqueConstraint
+                tableName="shipping_rate_cards"
+                columnNames="service_type,version_number"
+                constraintName="uk_shipping_rate_cards_service_type_version"/>
+    </changeSet>
+
+    <changeSet
+            id="20261216-003-order-service-type"
+            author="thanh">
+
+        <addColumn tableName="orders">
+            <column name="service_type" type="varchar(30)"/>
+        </addColumn>
+
+        <update tableName="orders">
+            <column name="service_type" value="MOTORBIKE"/>
+        </update>
+
+        <addNotNullConstraint
+                tableName="orders"
+                columnName="service_type"
+                columnDataType="varchar(30)"/>
+    </changeSet>
+</databaseChangeLog>

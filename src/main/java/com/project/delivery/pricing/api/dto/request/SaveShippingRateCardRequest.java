@@ -1,6 +1,7 @@
 package com.project.delivery.pricing.api.dto.request;
 
 import com.project.delivery.core.constant.BaseConstant;
+import com.project.delivery.core.constant.DeliveryServiceType;
 import com.project.delivery.core.constant.GoodsType;
 import com.project.delivery.core.constant.GoodsWeightTier;
 import jakarta.validation.Valid;
@@ -14,6 +15,9 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 
 public record SaveShippingRateCardRequest(
+        @NotNull
+        DeliveryServiceType serviceType,
+
         @NotBlank
         @Size(max = BaseConstant.SHIPPING_RATE_CARD_NAME_MAX_LENGTH)
         String name,

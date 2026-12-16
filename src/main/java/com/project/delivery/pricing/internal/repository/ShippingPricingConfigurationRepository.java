@@ -1,5 +1,6 @@
 package com.project.delivery.pricing.internal.repository;
 
+import com.project.delivery.core.constant.DeliveryServiceType;
 import com.project.delivery.pricing.internal.entity.ShippingPricingConfiguration;
 import com.project.delivery.pricing.internal.repository.projection.ActiveRateCardView;
 import jakarta.persistence.LockModeType;
@@ -15,10 +16,10 @@ public interface ShippingPricingConfigurationRepository
     @Query("""
         SELECT configuration
         FROM ShippingPricingConfiguration configuration
-        WHERE configuration.id = :configurationId
+        WHERE configuration.serviceType = :serviceType
         """)
-    Optional<ShippingPricingConfiguration> findByIdForUpdate(
-            @Param("configurationId") Long configurationId
+    Optional<ShippingPricingConfiguration> findByServiceTypeForUpdate(
+            @Param("serviceType") DeliveryServiceType serviceType
     );
 
     @Query("""
@@ -31,9 +32,9 @@ public interface ShippingPricingConfigurationRepository
                rateCard.baseFee AS baseFee
         FROM ShippingPricingConfiguration configuration
         JOIN configuration.activeRateCard rateCard
-        WHERE configuration.id = :configurationId
+        WHERE configuration.serviceType = :serviceType
         """)
     Optional<ActiveRateCardView> findActiveRateCard(
-            @Param("configurationId") Long configurationId
+            @Param("serviceType") DeliveryServiceType serviceType
     );
 }

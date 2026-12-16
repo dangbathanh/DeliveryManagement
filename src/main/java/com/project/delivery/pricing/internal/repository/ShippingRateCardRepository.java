@@ -1,5 +1,6 @@
 package com.project.delivery.pricing.internal.repository;
 
+import com.project.delivery.core.constant.DeliveryServiceType;
 import com.project.delivery.core.constant.GoodsType;
 import com.project.delivery.core.constant.GoodsWeightTier;
 import com.project.delivery.core.constant.ShippingRateCardStatus;
@@ -20,6 +21,26 @@ public interface ShippingRateCardRepository
     Page<ShippingRateCard> findByStatus(
             ShippingRateCardStatus status,
             Pageable pageable
+    );
+
+    Page<ShippingRateCard> findByServiceType(
+            DeliveryServiceType serviceType,
+            Pageable pageable
+    );
+
+    Page<ShippingRateCard> findByServiceTypeAndStatus(
+            DeliveryServiceType serviceType,
+            ShippingRateCardStatus status,
+            Pageable pageable
+    );
+
+    @Query("""
+        SELECT rateCard.serviceType
+        FROM ShippingRateCard rateCard
+        WHERE rateCard.id = :rateCardId
+        """)
+    Optional<DeliveryServiceType> findServiceTypeById(
+            @Param("rateCardId") Long rateCardId
     );
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

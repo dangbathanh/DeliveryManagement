@@ -78,6 +78,7 @@ public interface ShippingRateCardMapper {
 
         return new ShippingRateCardSummaryResponse(
                 rateCard.getId(),
+                rateCard.getServiceType(),
                 rateCard.getCode(),
                 rateCard.getName(),
                 rateCard.getVersionNumber(),
@@ -110,6 +111,7 @@ public interface ShippingRateCardMapper {
 
         return new ShippingRateCardDetailResponse(
                 rateCard.getId(),
+                rateCard.getServiceType(),
                 rateCard.getCode(),
                 rateCard.getName(),
                 rateCard.getVersionNumber(),
