@@ -40,7 +40,8 @@ public class ShipperAuthController {
     @PostMapping("/register")
     @Operation(
             summary = "Đăng ký tài khoản shipper",
-            description = "Tạo phiên đăng ký shipper, lưu thông tin chờ xác thực vào Redis và gửi mã OTP qua email. Thông tin hồ sơ/KYC sẽ được bổ sung sau khi xác thực OTP."
+            description = "Tạo phiên đăng ký shipper, lưu thông tin chờ xác thực vào Redis và gửi mã OTP qua email. "
+                    + "Thông tin hồ sơ/KYC sẽ được bổ sung sau khi xác thực OTP."
     )
     public ResponseEntity<ApiResponse<RegisterOtpResponse>> register(
             @Valid @RequestBody ShipperRegisterRequest request,
@@ -57,7 +58,8 @@ public class ShipperAuthController {
     @PostMapping("/verify-otp")
     @Operation(
             summary = "Xác thực OTP đăng ký shipper",
-            description = "Xác thực OTP, tạo tài khoản shipper với access ACTIVE và onboarding PENDING_PROFILE, sau đó xóa dữ liệu chờ xác thực trong Redis. Shipper cần đăng nhập sau khi đăng ký thành công."
+            description = "Xác thực OTP, tạo tài khoản shipper với access ACTIVE và onboarding PENDING_PROFILE, "
+                    + "sau đó xóa dữ liệu chờ xác thực trong Redis. Shipper cần đăng nhập sau khi đăng ký thành công."
     )
     public ResponseEntity<ApiResponse<Void>> verifyOtp(@Valid @RequestBody VerifyOtpRequest request) {
         shipperRegistrationService.verifyOtp(request);
@@ -67,7 +69,8 @@ public class ShipperAuthController {
     @PostMapping("/resend-otp")
     @Operation(
             summary = "Gửi lại OTP đăng ký shipper",
-            description = "Sinh và gửi OTP mới cho phiên đăng ký shipper đang tồn tại nếu đã hết thời gian chờ gửi lại và chưa vượt quá giới hạn gửi lại."
+            description = "Sinh và gửi OTP mới cho phiên đăng ký shipper đang tồn tại "
+                    + "nếu đã hết thời gian chờ gửi lại và chưa vượt quá giới hạn gửi lại."
     )
     public ResponseEntity<ApiResponse<RegisterOtpResponse>> resendOtp(
             @Valid @RequestBody ResendOtpRequest request,

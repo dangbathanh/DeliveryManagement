@@ -77,7 +77,8 @@ public class OrderCreationTransactionalService {
         );
 
         log.info(
-                "Customer order created customerId={} orderId={} orderCode={} distanceMeters={} durationSeconds={} rateCardVersion={} grossShippingFee={} voucherCode={} discountAmount={} payableShippingFee={}",
+                "Customer order created customerId={} orderId={} orderCode={} distanceMeters={} durationSeconds={} "
+                        + "rateCardVersion={} grossShippingFee={} voucherCode={} discountAmount={} payableShippingFee={}",
                 customerId,
                 order.getId(),
                 order.getOrderCode(),

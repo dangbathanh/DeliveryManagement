@@ -49,7 +49,8 @@ public class Rsa256Utils {
     }
 
     // Verify signature using SHA256withRSA
-    public static boolean verify(String data, String signature, PublicKey publicKey) throws NoSuchAlgorithmException, InvalidKeyException, SignatureException {
+    public static boolean verify(String data, String signature, PublicKey publicKey)
+            throws NoSuchAlgorithmException, InvalidKeyException, SignatureException {
         Signature verifier = Signature.getInstance("SHA256withRSA");
         verifier.initVerify(publicKey);
         verifier.update(data.getBytes(StandardCharsets.UTF_8));

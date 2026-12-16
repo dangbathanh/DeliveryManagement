@@ -17,29 +17,29 @@ import org.testcontainers.utility.DockerImageName;
 @ActiveProfiles("test")
 class DeliveryManagementApplicationTests {
 
-	private static final String REDIS_PASSWORD = "test-redis-password";
+    private static final String REDIS_PASSWORD = "test-redis-password";
 
-	@Container
-	@ServiceConnection
-	static final MariaDBContainer MARIA_DB =
-			new MariaDBContainer("mariadb:11.8");
+    @Container
+    @ServiceConnection
+    static final MariaDBContainer MARIA_DB =
+            new MariaDBContainer("mariadb:11.8");
 
-	@SuppressWarnings("resource")
-	@Container
-	static final GenericContainer<?> REDIS =
-			new GenericContainer<>(DockerImageName.parse("redis:7.4-alpine"))
-					.withExposedPorts(6379)
-					.withCommand("redis-server", "--requirepass", REDIS_PASSWORD);
+    @SuppressWarnings("resource")
+    @Container
+    static final GenericContainer<?> REDIS =
+            new GenericContainer<>(DockerImageName.parse("redis:7.4-alpine"))
+                    .withExposedPorts(6379)
+                    .withCommand("redis-server", "--requirepass", REDIS_PASSWORD);
 
-	@DynamicPropertySource
-	static void redisProperties(DynamicPropertyRegistry registry) {
-		registry.add("spring.data.redis.host", REDIS::getHost);
-		registry.add("spring.data.redis.port", () -> REDIS.getMappedPort(6379));
-		registry.add("spring.data.redis.password", () -> REDIS_PASSWORD);
-	}
+    @DynamicPropertySource
+    static void redisProperties(DynamicPropertyRegistry registry) {
+        registry.add("spring.data.redis.host", REDIS::getHost);
+        registry.add("spring.data.redis.port", () -> REDIS.getMappedPort(6379));
+        registry.add("spring.data.redis.password", () -> REDIS_PASSWORD);
+    }
 
-	@Test
-	void contextLoads() {
+    @Test
+    void contextLoads() {
 
-	}
+    }
 }
