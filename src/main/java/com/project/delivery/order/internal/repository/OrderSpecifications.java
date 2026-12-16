@@ -11,8 +11,6 @@ import java.util.List;
 
 public final class OrderSpecifications {
 
-    private static final String CUSTOMER_ID_FIELD = "customerId";
-
     private OrderSpecifications() {
     }
 
@@ -20,25 +18,13 @@ public final class OrderSpecifications {
             Long customerId,
             OrderQueryCriteria criteria
     ) {
-        return forViewer(
-                CUSTOMER_ID_FIELD,
-                customerId,
-                criteria
-        );
-    }
-
-    private static Specification<Order> forViewer(
-            String viewerField,
-            Long viewerCustomerId,
-            OrderQueryCriteria criteria
-    ) {
         return (root, query, builder) -> {
             List<Predicate> predicates = new ArrayList<>();
 
             predicates.add(
                     builder.equal(
-                            root.get(viewerField),
-                            viewerCustomerId
+                            root.get("customerId"),
+                            customerId
                     )
             );
 
