@@ -1,6 +1,5 @@
 package com.project.delivery.customer.internal.entity;
 
-import com.project.delivery.core.constant.BaseConstant;
 import com.project.delivery.core.entity.BaseEntity;
 import jakarta.persistence.*;
 import lombok.*;

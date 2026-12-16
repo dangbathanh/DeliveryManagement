@@ -1,3 +1,6 @@
+import com.github.spotbugs.snom.Confidence
+import com.github.spotbugs.snom.Effort
+import com.github.spotbugs.snom.SpotBugsTask
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.PathSensitive
@@ -6,6 +9,8 @@ import org.gradle.process.CommandLineArgumentProvider
 
 plugins {
 	java
+	checkstyle
+	id("com.github.spotbugs") version "6.5.15"
 	id("org.springframework.boot") version "4.1.0"
 	id("io.spring.dependency-management") version "1.1.7"
 }
@@ -95,4 +100,34 @@ tasks.withType<Test>().configureEach {
 			agentJar.from(mockitoAgent)
 		}
 	)
+}
+checkstyle {
+	toolVersion = "14.5.0"
+	configFile = file("config/checkstyle/checkstyle.xml")
+	maxWarnings = 0
+	isIgnoreFailures = false
+}
+
+spotbugs {
+	effort.set(Effort.DEFAULT)
+	reportLevel.set(Confidence.HIGH)
+	excludeFilter.set(file("config/spotbugs/exclude.xml"))
+}
+
+tasks.named("spotbugsTest") {
+	enabled = false
+}
+
+tasks.withType<SpotBugsTask>().configureEach {
+	reports.create("html") {
+		required.set(true)
+	}
+}
+
+tasks.bootJar {
+	archiveFileName.set("app.jar")
+}
+
+tasks.jar {
+	enabled = false
 }

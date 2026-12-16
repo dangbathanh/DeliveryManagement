@@ -350,7 +350,10 @@ public class WebhookTransactionalService {
                         expectedCurrency
                 ) && SUCCESS_CODE.equals(
                         webhook.resultCode()
-                ) && webhook.paymentLinkId() != null && webhook.paymentLinkId().length() <= 64 && webhook.reference() != null && webhook.reference().length() <= 100;
+                ) && webhook.paymentLinkId() != null
+                && webhook.paymentLinkId().length() <= 64
+                && webhook.reference() != null
+                && webhook.reference().length() <= 100;
 
         if (!matches) {
             throw new BusinessException(

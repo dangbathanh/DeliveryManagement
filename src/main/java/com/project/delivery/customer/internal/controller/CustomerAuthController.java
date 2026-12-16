@@ -68,7 +68,8 @@ public class CustomerAuthController {
     @PostMapping("/verify-otp")
     @Operation(
             summary = "Xác thực OTP đăng ký khách hàng",
-            description = "Xác thực OTP, tạo tài khoản khách hàng với trạng thái ACTIVE và xóa dữ liệu chờ xác thực trong Redis. Khách hàng cần đăng nhập sau khi đăng ký thành công."
+            description = "Xác thực OTP, tạo tài khoản khách hàng với trạng thái ACTIVE và xóa dữ liệu chờ xác thực trong Redis. "
+                    + "Khách hàng cần đăng nhập sau khi đăng ký thành công."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
