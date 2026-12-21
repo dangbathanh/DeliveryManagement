@@ -43,6 +43,7 @@ dependencies {
 	implementation("io.minio:minio:9.0.2")
 	implementation("com.fasterxml.uuid:java-uuid-generator:5.1.0")
 	implementation("org.springframework.boot:spring-boot-starter-mail")
+	implementation("org.springframework.boot:spring-boot-starter-kafka")
 	implementation("org.mapstruct:mapstruct:1.5.5.Final")
 	annotationProcessor("org.mapstruct:mapstruct-processor:1.5.5.Final")
 	implementation("io.jsonwebtoken:jjwt-api:0.12.7")
@@ -72,6 +73,9 @@ dependencies {
 	)
 	testImplementation(
 		"org.testcontainers:testcontainers-mariadb"
+	)
+	testImplementation(
+		"org.testcontainers:testcontainers-kafka"
 	)
 
 	testImplementation("org.mockito:mockito-core")

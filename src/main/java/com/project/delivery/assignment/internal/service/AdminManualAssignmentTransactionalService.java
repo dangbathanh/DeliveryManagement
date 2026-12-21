@@ -45,6 +45,7 @@ public class AdminManualAssignmentTransactionalService {
     private final DeliveryAssignmentRepository assignmentRepository;
     private final ApplicationEventPublisher eventPublisher;
     private final AssignmentCommissionService commissionService;
+    private final OrderMatchingInitializationService matchingInitializationService;
 
     @Transactional
     public AdminManualAssignmentResult assign(
@@ -112,9 +113,7 @@ public class AdminManualAssignmentTransactionalService {
 
         OrderMatching matching = matchingRepository
                 .findByOrderIdForUpdate(orderId)
-                .orElseThrow(() -> new IllegalStateException(
-                        "Manual Assignment Order has no Matching"
-                ));
+                .orElseGet(() -> matchingInitializationService.startForLockedOrder(order));
 
         DeliveryAssignment previous =
                 routing == null

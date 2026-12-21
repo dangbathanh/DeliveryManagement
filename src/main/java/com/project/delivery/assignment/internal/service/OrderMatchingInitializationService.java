@@ -8,6 +8,7 @@ import com.project.delivery.order.api.dto.response.AssignmentOrderStateSnapshot;
 import com.project.delivery.order.api.service.OrderAssignmentService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,37 +22,35 @@ public class OrderMatchingInitializationService {
     private final OrderMatchingRepository matchingRepository;
     private final AssignmentMatchingProperties properties;
 
-    @Transactional(propagation = Propagation.MANDATORY)
-    public void initialize(Long orderId, Instant startedAt) {
-        requireInput(orderId, startedAt);
-
-        AssignmentOrderStateSnapshot order =
-                orderService.lockForAssignmentProcessing(orderId);
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void ensureMatching(Long orderId) {
+        AssignmentOrderStateSnapshot order = orderService.lockForAssignmentProcessing(orderId);
 
         if (order.status() != OrderStatus.CREATED) {
             return;
         }
 
-        if (matchingRepository
-                .findByOrderIdForUpdate(orderId)
-                .isPresent()) {
+        if (matchingRepository.findByOrderIdForUpdate(orderId).isPresent()) {
             return;
         }
 
-        OrderMatching matching = OrderMatching.start(
-                orderId,
-                startedAt,
-                startedAt.plus(properties.getSearchWindow())
-        );
-
-        matchingRepository.saveAndFlush(matching);
+        createMatching(orderId);
     }
 
-    private void requireInput(Long orderId, Instant startedAt) {
-        if (orderId == null || orderId <= 0 || startedAt == null) {
-            throw new IllegalArgumentException(
-                    "Matching initialization input is invalid"
-            );
+    @Transactional(propagation = Propagation.MANDATORY)
+    public OrderMatching startForLockedOrder(AssignmentOrderStateSnapshot order) {
+        if (order.status() != OrderStatus.CREATED) {
+            throw new IllegalStateException("Order in status " + order.status() + " has no Matching");
         }
+
+        return createMatching(order.orderId());
+    }
+
+    private OrderMatching createMatching(Long orderId) {
+        Instant startedAt = Instant.now();
+
+        return matchingRepository.saveAndFlush(
+                OrderMatching.start(orderId, startedAt, startedAt.plus(properties.getSearchWindow()))
+        );
     }
 }

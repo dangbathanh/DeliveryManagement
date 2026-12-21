@@ -29,6 +29,7 @@ public class CustomerMatchingRetryTransactionalService {
     private final DeliveryOfferRepository offerRepository;
     private final AssignmentMatchingProperties properties;
     private final ApplicationEventPublisher eventPublisher;
+    private final OrderMatchingInitializationService matchingInitializationService;
 
     @Transactional
     public void retry(
@@ -56,10 +57,7 @@ public class CustomerMatchingRetryTransactionalService {
 
         OrderMatching matching = matchingRepository
                 .findByOrderIdForUpdate(orderId)
-                .orElseThrow(() -> new BusinessException(
-                        HttpStatus.NOT_FOUND,
-                        ErrorCode.ORDER_MATCHING_NOT_FOUND
-                ));
+                .orElseGet(() -> matchingInitializationService.startForLockedOrder(order));
 
         /*
          * Request gọi lặp sau khi retry đã mở lại Matching.

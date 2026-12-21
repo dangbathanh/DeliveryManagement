@@ -14,6 +14,7 @@ import com.project.delivery.order.internal.mapper.OrderMapper;
 import com.project.delivery.order.internal.repository.OnlinePaymentExpiryCandidateProjection;
 import com.project.delivery.order.internal.repository.OrderRepository;
 import com.project.delivery.order.internal.service.OrderCancellationTransactionalService;
+import com.project.delivery.order.internal.service.OrderOutboxPublisher;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
@@ -35,6 +36,7 @@ public class OnlinePaymentOrderServiceImpl
             cancellationService;
     private final OrderMapper orderMapper;
     private final ApplicationEventPublisher eventPublisher;
+    private final OrderOutboxPublisher orderOutboxPublisher;
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
@@ -110,14 +112,17 @@ public class OnlinePaymentOrderServiceImpl
             return;
         }
 
+        Instant occurredAt = Instant.now();
+
         eventPublisher.publishEvent(
                 new OrderPaymentConfirmedEvent(
                         order.getId(),
                         order.getOrderCode(),
                         order.getCustomerId(),
-                        Instant.now()
+                        occurredAt
                 )
         );
+        orderOutboxPublisher.publishOpenedForAssignment(order, occurredAt);
     }
 
     @Override
@@ -227,10 +232,6 @@ public class OnlinePaymentOrderServiceImpl
             );
         }
 
-        /*
-         * Voucher đã giảm hết phí: Order dùng lựa chọn ONLINE
-         * nhưng không cần tạo Payment hoặc checkout.
-         */
         if (shippingFeeAmount == 0) {
             throw new BusinessException(
                     HttpStatus.CONFLICT,

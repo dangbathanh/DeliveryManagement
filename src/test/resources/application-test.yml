@@ -8,6 +8,11 @@ spring:
       ddl-auto: validate
   liquibase:
     enabled: true
+  kafka:
+    admin:
+      auto-create: false
+    listener:
+      auto-startup: false
 
 app:
   media-base-url: http://localhost:9000

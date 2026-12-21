@@ -1,6 +1,7 @@
 package com.project.delivery.order.internal.service;
 
 import com.project.delivery.core.constant.BaseConstant;
+import com.project.delivery.core.constant.OrderStatus;
 import com.project.delivery.core.constant.ShippingFeePaymentMethod;
 import com.project.delivery.order.api.dto.request.CreateCustomerOrderRequest;
 import com.project.delivery.order.api.dto.response.OrderResponse;
@@ -34,6 +35,7 @@ public class OrderCreationTransactionalService {
     private final VoucherRedemptionService
             voucherRedemptionService;
     private final ApplicationEventPublisher eventPublisher;
+    private final OrderOutboxPublisher orderOutboxPublisher;
 
     @Transactional
     public OrderResponse create(
@@ -67,14 +69,20 @@ public class OrderCreationTransactionalService {
 
         orderRepository.flush();
 
+        Instant occurredAt = Instant.now();
+
         eventPublisher.publishEvent(
                 new OrderCreatedEvent(
                         order.getId(),
                         order.getOrderCode(),
                         order.getCustomerId(),
-                        Instant.now()
+                        occurredAt
                 )
         );
+
+        if (order.getStatus() == OrderStatus.CREATED) {
+            orderOutboxPublisher.publishOpenedForAssignment(order, occurredAt);
+        }
 
         log.info(
                 "Customer order created customerId={} orderId={} orderCode={} distanceMeters={} durationSeconds={} "
