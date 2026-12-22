@@ -52,7 +52,8 @@ public class OrderMatchingBatchService {
         try {
             MatchingResult result =
                     matchingService.process(
-                            candidate.getMatchingId()
+                            candidate.getMatchingId(),
+                            candidate.getOrderId()
                     );
 
             logResult(candidate.getMatchingId(), result);

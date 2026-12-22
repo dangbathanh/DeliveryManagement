@@ -29,5 +29,5 @@
     <include file="/db/changelog/change_logs/20261215_03_drop_order_derived_columns.xml"/>
     <include file="/db/changelog/change_logs/20261215_04_replace_cod_with_assignment_cash_entries.xml"/>
     <include file="/db/changelog/change_logs/20261216_01_pricing_configuration_per_service_type.xml"/>
-
+    <include file="/db/changelog/change_logs/20261218_01_create_outbox_events.xml"/>
 </databaseChangeLog>

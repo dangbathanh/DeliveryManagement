@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="20261218-001-create-outbox-events" author="thanh">
+        <createTable tableName="outbox_events">
+            <column name="id" type="bigint" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false" />
+            </column>
+            <column name="event_id" type="varchar(36)">
+                <constraints nullable="false" />
+            </column>
+            <column name="topic" type="varchar(100)">
+                <constraints nullable="false" />
+            </column>
+            <column name="message_key" type="varchar(100)">
+                <constraints nullable="false" />
+            </column>
+            <column name="event_type" type="varchar(100)">
+                <constraints nullable="false" />
+            </column>
+            <column name="payload" type="text">
+                <constraints nullable="false" />
+            </column>
+            <column name="created_at" type="timestamp" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false" />
+            </column>
+            <column name="created_by" type="varchar(255)" defaultValue="SYSTEM">
+                <constraints nullable="false" />
+            </column>
+            <column name="updated_at" type="timestamp" />
+            <column name="updated_by" type="varchar(255)" />
+            <column name="is_deleted" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false" />
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="outbox_events" columnNames="event_id" constraintName="uk_outbox_events_event_id" />
+        <rollback>
+            <dropTable tableName="outbox_events" />
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

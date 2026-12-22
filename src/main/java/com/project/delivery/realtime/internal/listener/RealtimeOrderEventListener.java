@@ -20,20 +20,6 @@ public class RealtimeOrderEventListener {
     @TransactionalEventListener(
             phase = TransactionPhase.AFTER_COMMIT
     )
-    public void handleOrderCreated(
-            OrderCreatedEvent event
-    ) {
-        dispatchOrderUpdate(
-                RealtimeEventType.ORDER_CREATED,
-                event.orderId(),
-                event.customerId(),
-                event.occurredAt()
-        );
-    }
-
-    @TransactionalEventListener(
-            phase = TransactionPhase.AFTER_COMMIT
-    )
     public void handlePaymentConfirmed(
             OrderPaymentConfirmedEvent event
     ) {

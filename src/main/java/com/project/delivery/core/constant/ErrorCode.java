@@ -211,9 +211,6 @@ public class ErrorCode {
     public static final String DELIVERY_ASSIGNMENT_NOT_FOUND =
             "error.assignment.current.not.found";
 
-    public static final String ORDER_MATCHING_NOT_FOUND =
-            "error.assignment.matching.not.found";
-
     public static final String ORDER_MATCHING_RETRY_NOT_ALLOWED =
             "error.assignment.matching.retry.not.allowed";
 
