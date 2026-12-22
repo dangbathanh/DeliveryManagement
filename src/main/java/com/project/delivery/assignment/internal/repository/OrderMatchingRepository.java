@@ -65,6 +65,7 @@ public interface OrderMatchingRepository
     @Query("""
             SELECT
                 matching.id AS matchingId,
+                matching.orderId AS orderId,
                 matching.nextAttemptAt AS nextAttemptAt
             FROM OrderMatching matching
             WHERE matching.status = :status

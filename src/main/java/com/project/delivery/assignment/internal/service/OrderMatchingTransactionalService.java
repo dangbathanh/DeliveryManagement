@@ -47,24 +47,13 @@ public class OrderMatchingTransactionalService {
     @Transactional
     public MatchingPreparation prepare(
             Long matchingId,
+            Long orderId,
             Instant now
     ) {
-        requireMatchingInput(matchingId, now);
-
-        OrderMatching routing = matchingRepository
-                .findById(matchingId)
-                .orElse(null);
-
-        if (routing == null) {
-            return MatchingPreparation.completed(
-                    MatchingResult.SKIPPED
-            );
-        }
+        requireMatchingInput(matchingId, orderId, now);
 
         AssignmentOrderStateSnapshot order =
-                orderService.lockForAssignmentProcessing(
-                        routing.getOrderId()
-                );
+                orderService.lockForAssignmentProcessing(orderId);
 
         OrderMatching matching = lockMatching(matchingId);
         requireMatchingRouting(matching, order.orderId());
@@ -159,10 +148,6 @@ public class OrderMatchingTransactionalService {
                         attempt.orderId()
                 );
 
-        /*
-         * Lock order bắt buộc:
-         * Order -> Shipper -> Matching.
-         */
         ShipperAssignmentEligibilitySnapshot shipper =
                 shipperEligibilityService.lockForAssignment(
                         candidate.shipperId()
@@ -227,10 +212,6 @@ public class OrderMatchingTransactionalService {
                 expiresAt
         );
 
-        /*
-         * Flush tại đây để generated unique indexes bắt race
-         * ngay trong transaction này.
-         */
         offer = offerRepository.saveAndFlush(offer);
 
         matching.scheduleNext(expiresAt);
@@ -252,22 +233,13 @@ public class OrderMatchingTransactionalService {
     @Transactional
     public MatchingResult scheduleRetry(
             Long matchingId,
+            Long orderId,
             Instant now
     ) {
-        requireMatchingInput(matchingId, now);
-
-        OrderMatching routing = matchingRepository
-                .findById(matchingId)
-                .orElse(null);
-
-        if (routing == null) {
-            return MatchingResult.SKIPPED;
-        }
+        requireMatchingInput(matchingId, orderId, now);
 
         AssignmentOrderStateSnapshot order =
-                orderService.lockForAssignmentProcessing(
-                        routing.getOrderId()
-                );
+                orderService.lockForAssignmentProcessing(orderId);
 
         OrderMatching matching = lockMatching(matchingId);
         requireMatchingRouting(matching, order.orderId());
@@ -417,10 +389,13 @@ public class OrderMatchingTransactionalService {
 
     private void requireMatchingInput(
             Long matchingId,
+            Long orderId,
             Instant now
     ) {
         if (matchingId == null
                 || matchingId <= 0
+                || orderId == null
+                || orderId <= 0
                 || now == null) {
             throw new IllegalArgumentException(
                     "Matching processing input is invalid"

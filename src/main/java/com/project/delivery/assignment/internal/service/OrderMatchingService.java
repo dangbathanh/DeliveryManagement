@@ -45,11 +45,11 @@ public class OrderMatchingService {
         }
 
         return matchingRepository.findByOrderId(orderId)
-                .map(matching -> process(matching.getId()))
+                .map(matching -> process(matching.getId(), orderId))
                 .orElse(MatchingResult.SKIPPED);
     }
 
-    public MatchingResult process(Long matchingId) {
+    public MatchingResult process(Long matchingId, Long orderId) {
         if (matchingId == null || matchingId <= 0) {
             throw new IllegalArgumentException(
                     "Matching ID must be greater than zero"
@@ -59,6 +59,7 @@ public class OrderMatchingService {
         MatchingPreparation preparation =
                 transactionalService.prepare(
                         matchingId,
+                        orderId,
                         Instant.now()
                 );
 
@@ -127,6 +128,7 @@ public class OrderMatchingService {
 
         return transactionalService.scheduleRetry(
                 matchingId,
+                orderId,
                 Instant.now()
         );
     }

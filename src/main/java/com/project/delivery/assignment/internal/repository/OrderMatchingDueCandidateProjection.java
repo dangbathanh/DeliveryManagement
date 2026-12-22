@@ -6,5 +6,7 @@ public interface OrderMatchingDueCandidateProjection {
 
     Long getMatchingId();
 
+    Long getOrderId();
+
     Instant getNextAttemptAt();
 }
