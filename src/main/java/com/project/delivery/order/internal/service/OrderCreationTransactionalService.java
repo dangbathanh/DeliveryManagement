@@ -5,7 +5,6 @@ import com.project.delivery.core.constant.OrderStatus;
 import com.project.delivery.core.constant.ShippingFeePaymentMethod;
 import com.project.delivery.order.api.dto.request.CreateCustomerOrderRequest;
 import com.project.delivery.order.api.dto.response.OrderResponse;
-import com.project.delivery.order.api.event.OrderCreatedEvent;
 import com.project.delivery.order.internal.entity.Order;
 import com.project.delivery.order.internal.mapper.OrderMapper;
 import com.project.delivery.order.internal.repository.OrderRepository;
@@ -16,7 +15,6 @@ import com.project.delivery.voucher.api.dto.response.VoucherRedemptionResult;
 import com.project.delivery.voucher.api.service.VoucherRedemptionService;
 import com.project.delivery.core.constant.ErrorCode;
 import com.project.delivery.core.exception.BusinessException;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -34,7 +32,6 @@ public class OrderCreationTransactionalService {
     private final OrderMapper orderMapper;
     private final VoucherRedemptionService
             voucherRedemptionService;
-    private final ApplicationEventPublisher eventPublisher;
     private final OrderOutboxPublisher orderOutboxPublisher;
 
     @Transactional
@@ -70,15 +67,6 @@ public class OrderCreationTransactionalService {
         orderRepository.flush();
 
         Instant occurredAt = Instant.now();
-
-        eventPublisher.publishEvent(
-                new OrderCreatedEvent(
-                        order.getId(),
-                        order.getOrderCode(),
-                        order.getCustomerId(),
-                        occurredAt
-                )
-        );
 
         if (order.getStatus() == OrderStatus.CREATED) {
             orderOutboxPublisher.publishOpenedForAssignment(order, occurredAt);

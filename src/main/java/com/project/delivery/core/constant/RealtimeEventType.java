@@ -1,7 +1,6 @@
 package com.project.delivery.core.constant;
 
 public enum RealtimeEventType {
-    ORDER_CREATED,
     ORDER_PAYMENT_CONFIRMED,
     ORDER_CANCELLED,
     ORDER_ASSIGNED,
