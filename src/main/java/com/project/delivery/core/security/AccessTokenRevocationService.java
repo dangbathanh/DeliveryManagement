@@ -1,5 +1,6 @@
 package com.project.delivery.core.security;
 
+import com.project.delivery.core.config.KeycloakProperties;
 import com.project.delivery.core.constant.AccountType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -8,7 +9,6 @@ import org.springframework.stereotype.Service;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
-import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -19,7 +19,7 @@ public class AccessTokenRevocationService {
     private static final String REVOKED = "1";
 
     private final StringRedisTemplate redisTemplate;
-    private final JwtConfig jwtConfig;
+    private final KeycloakProperties keycloakProperties;
 
     public void revokeSession(
             AccountType accountType,
@@ -46,36 +46,29 @@ public class AccessTokenRevocationService {
     ) {
         redisTemplate.opsForValue().set(
                 revokedBeforeKey(accountType, accountId),
-                String.valueOf(revokedAt.getEpochSecond()),
+                String.valueOf(
+                        revokedAt.plus(keycloakProperties.getClockSkew()).getEpochSecond()
+                ),
                 revocationTtl()
         );
     }
 
-    public boolean isRevoked(JwtClaims claims) {
-        List<String> values = redisTemplate.opsForValue().multiGet(List.of(
-                revokedSessionKey(claims.accountType(), claims.sid()),
-                revokedBeforeKey(claims.accountType(), claims.subjectId())
-        ));
-
-        if (values == null || values.size() != 2) {
-            throw new IllegalStateException(
-                    "Redis MGET returned unexpected result for access token revocation"
-            );
-        }
-
-        if (values.get(0) != null) {
-            return true;
-        }
-
-        String revokedBefore = values.get(1);
+    public boolean isRevoked(
+            AccountType accountType,
+            Long accountId,
+            Instant issuedAt
+    ) {
+        String revokedBefore = redisTemplate.opsForValue().get(
+                revokedBeforeKey(accountType, accountId)
+        );
 
         return revokedBefore != null
-                && claims.issuedAt().getEpochSecond() <= Long.parseLong(revokedBefore);
+                && issuedAt.getEpochSecond() <= Long.parseLong(revokedBefore);
     }
 
     private Duration revocationTtl() {
-        return Duration.ofMinutes(jwtConfig.getAccessTokenMinutes())
-                .plusSeconds(jwtConfig.getClockSkewSeconds());
+        return keycloakProperties.getAccessTokenLifespan()
+                .plus(keycloakProperties.getClockSkew().multipliedBy(2));
     }
 
     private static String revokedSessionKey(

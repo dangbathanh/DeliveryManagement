@@ -17,7 +17,6 @@ public class BaseConstant {
     public static final String DEFAULT_LOCALE = "vi";
 
     public static final String JWT_TYPE = "Bearer";
-    public static final String AUTHENTICATION_ENTRY_POINT_MSG_ATTR = "errorMsg";
     public static final String CORRELATION_ID_HEADER = "x-correlation-id";
 
 

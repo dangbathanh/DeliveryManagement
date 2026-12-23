@@ -154,6 +154,16 @@ app:
       - /v3/api-docs
       - /v3/api-docs/**
 
+  keycloak:
+    base-url: "${KEYCLOAK_BASE_URL:http://localhost:8082}"
+    audience: delivery-api
+    clock-skew: 30s
+    access-token-lifespan: 5m
+    realms:
+      customer: delivery-customer
+      shipper: delivery-shipper
+      admin: delivery-admin
+
   # JWT Configuration
   jwt:
     secret-key: "${JWT_SECRET_KEY}"
