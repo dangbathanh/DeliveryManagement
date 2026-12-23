@@ -46,6 +46,14 @@
         "userClientLimit": "0",
         "behavior": "Terminate oldest session"
       }
+    },
+    {
+      "alias": "delivery reset session limit",
+      "config": {
+        "userRealmLimit": "1",
+        "userClientLimit": "0",
+        "behavior": "Terminate oldest session"
+      }
     }
   ],
   "authenticationFlows": [
@@ -114,7 +122,7 @@
     },
     {
       "alias": "delivery reset credentials",
-      "description": "Password reset by email followed by the session limit",
+      "description": "Password reset by email that ends every existing session",
       "providerId": "basic-flow",
       "topLevel": true,
       "builtIn": false,
@@ -142,7 +150,7 @@
         },
         {
           "authenticator": "user-session-limits",
-          "authenticatorConfig": "delivery session limit",
+          "authenticatorConfig": "delivery reset session limit",
           "authenticatorFlow": false,
           "requirement": "REQUIRED",
           "priority": 40,
