@@ -153,6 +153,18 @@ app:
       connect-timeout: "${KEYCLOAK_CONNECT_TIMEOUT:3s}"
       read-timeout: "${KEYCLOAK_READ_TIMEOUT:5s}"
 
+  account-access:
+    identity-sync:
+      enabled: "${ACCOUNT_IDENTITY_SYNC_ENABLED:true}"
+      batch-size: "${ACCOUNT_IDENTITY_SYNC_BATCH_SIZE:50}"
+      fixed-delay: "${ACCOUNT_IDENTITY_SYNC_FIXED_DELAY:30s}"
+      initial-delay: "${ACCOUNT_IDENTITY_SYNC_INITIAL_DELAY:20s}"
+    suspension-expiry:
+      enabled: "${ACCOUNT_SUSPENSION_EXPIRY_ENABLED:true}"
+      batch-size: "${ACCOUNT_SUSPENSION_EXPIRY_BATCH_SIZE:50}"
+      fixed-delay: "${ACCOUNT_SUSPENSION_EXPIRY_FIXED_DELAY:1m}"
+      initial-delay: "${ACCOUNT_SUSPENSION_EXPIRY_INITIAL_DELAY:30s}"
+
   # Async Thread Pool Configuration
   async:
     core-pool-size: 1

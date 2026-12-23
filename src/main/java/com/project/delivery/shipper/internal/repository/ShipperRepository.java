@@ -5,12 +5,14 @@ import com.project.delivery.shipper.api.model.ShipperAccessStatus;
 import com.project.delivery.shipper.api.model.ShipperOnboardingStatus;
 import com.project.delivery.shipper.internal.entity.Shipper;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -86,4 +88,29 @@ public interface ShipperRepository extends JpaRepository<Shipper, Long> {
             @Param("shipperIds") Collection<Long> shipperIds
     );
 
+    @Query("""
+        select shipper.id
+        from Shipper shipper
+        where shipper.keycloakSyncPending = true
+          and shipper.id > :afterId
+        order by shipper.id
+        """)
+    List<Long> findKeycloakSyncPendingIds(
+            @Param("afterId") Long afterId,
+            Pageable pageable
+    );
+
+    @Query("""
+        select shipper.id
+        from Shipper shipper
+        where shipper.accessStatus = com.project.delivery.shipper.api.model.ShipperAccessStatus.SUSPENDED
+          and shipper.suspendedUntil <= :now
+          and shipper.id > :afterId
+        order by shipper.id
+        """)
+    List<Long> findExpiredSuspensionIds(
+            @Param("now") Instant now,
+            @Param("afterId") Long afterId,
+            Pageable pageable
+    );
 }

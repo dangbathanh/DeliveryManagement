@@ -14,6 +14,7 @@ import com.project.delivery.shipper.api.model.ShipperRestrictionResult;
 import com.project.delivery.shipper.api.model.SuspendShipperCommand;
 import com.project.delivery.shipper.api.service.ShipperRestrictionService;
 import com.project.delivery.shipper.internal.entity.Shipper;
+import com.project.delivery.shipper.internal.event.ShipperAccessChangedEvent;
 import com.project.delivery.shipper.internal.mapper.ShipperRestrictionMapper;
 import com.project.delivery.shipper.internal.repository.ShipperRepository;
 import com.project.delivery.shipper.internal.service.ShipperAvailabilitySessionService;
@@ -73,6 +74,7 @@ public class ShipperRestrictionServiceImpl
 
         shipperRepository.saveAndFlush(shipper);
         revokeAccessTokens(shipper.getId(), now);
+        publishAccessChanged(shipper.getId());
         publishOnlineStatusChangedIfNeeded(shipper, previousOnlineStatus);
 
         log.info(
@@ -112,6 +114,7 @@ public class ShipperRestrictionServiceImpl
 
         shipperRepository.saveAndFlush(shipper);
         revokeAccessTokens(shipper.getId(), now);
+        publishAccessChanged(shipper.getId());
         publishOnlineStatusChangedIfNeeded(shipper, previousOnlineStatus);
 
         log.info(
@@ -137,6 +140,7 @@ public class ShipperRestrictionServiceImpl
         }
 
         shipperRepository.saveAndFlush(shipper);
+        publishAccessChanged(shipper.getId());
 
         log.info(
                 "Shipper restriction restored. shipperId={}, adminId={}",
@@ -161,6 +165,10 @@ public class ShipperRestrictionServiceImpl
                 shipperId,
                 revokedAt
         );
+    }
+
+    private void publishAccessChanged(Long shipperId) {
+        eventPublisher.publishEvent(new ShipperAccessChangedEvent(shipperId));
     }
 
     private BusinessException invalidTransition(Shipper shipper) {

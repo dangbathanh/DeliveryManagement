@@ -54,7 +54,8 @@ public class CustomerAuthController {
     @PostMapping("/verify-otp")
     @Operation(
             summary = "Xác thực OTP đăng ký khách hàng",
-            description = "Xác thực OTP, đặt mật khẩu, tạo tài khoản khách hàng với trạng thái ACTIVE và xóa dữ liệu chờ xác thực trong Redis. "
+            description = "Xác thực OTP, đặt mật khẩu, tạo tài khoản khách hàng với trạng thái ACTIVE "
+                    + "và xóa dữ liệu chờ xác thực trong Redis. "
                     + "Khách hàng đăng nhập bằng email trên trang Keycloak sau khi đăng ký thành công."
     )
     @ApiResponses({
