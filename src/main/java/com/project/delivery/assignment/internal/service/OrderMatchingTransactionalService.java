@@ -27,7 +27,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
-import java.util.Objects;
 import java.util.Optional;
 
 @Slf4j
@@ -36,9 +35,7 @@ import java.util.Optional;
 public class OrderMatchingTransactionalService {
 
     private final OrderAssignmentService orderService;
-    private final ShipperAssignmentEligibilityService
-            shipperEligibilityService;
-
+    private final ShipperAssignmentEligibilityService shipperEligibilityService;
     private final OrderMatchingRepository matchingRepository;
     private final DeliveryOfferRepository offerRepository;
     private final DeliveryAssignmentRepository assignmentRepository;
@@ -46,374 +43,160 @@ public class OrderMatchingTransactionalService {
     private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
-    public Optional<MatchingAttemptContext> prepare(
-            Long matchingId,
-            Long orderId,
-            Instant now
-    ) {
-        requireMatchingInput(matchingId, orderId, now);
-
-        AssignmentOrderStateSnapshot order =
-                orderService.lockForAssignmentProcessing(orderId);
-
-        OrderMatching matching = loadMatching(matchingId);
-        requireMatchingRouting(matching, order.orderId());
-
-        if (matching.getStatus()
-                != OrderMatchingStatus.OFFERING) {
-            return Optional.empty();
-        }
-
-        Optional<DeliveryOffer> pendingOffer =
-                offerRepository.findByMatchingIdAndStatus(
-                        matchingId,
-                        DeliveryOfferStatus.PENDING
-                );
-
-        if (order.status() != OrderStatus.CREATED) {
-            handleNonCreatedOrder(
-                    order,
-                    matching,
-                    pendingOffer,
-                    now
-            );
-
-            return Optional.empty();
-        }
+    public Optional<MatchingAttemptContext> prepare(Long orderId) {
+        AssignmentOrderStateSnapshot order = orderService.lockForAssignmentProcessing(orderId);
+        OrderMatching matching = loadMatching(orderId);
+        Instant now = Instant.now();
 
         if (!matching.isDueAt(now)) {
             return Optional.empty();
         }
+
+        requireCreatedOrder(order);
+
+        Optional<DeliveryOffer> pendingOffer =
+                offerRepository.findByOrderIdAndStatus(orderId, DeliveryOfferStatus.PENDING);
 
         if (pendingOffer.isPresent()) {
             DeliveryOffer offer = pendingOffer.get();
 
             if (!offer.isExpiredAt(now)) {
                 matching.scheduleNext(offer.getExpiresAt());
-
                 return Optional.empty();
             }
 
-            boolean rejected = offer.reject(now);
-
-            if (!rejected) {
-                throw new IllegalStateException(
-                        "Expired pending Offer was not rejected"
-                );
-            }
-
-            if (!matching.isDeadlineReachedAt(now)) {
-                matching.scheduleNext(now);
-            }
+            offer.reject(now);
         }
 
         if (matching.isDeadlineReachedAt(now)) {
             exhaustAndPublish(matching, order, now);
-
             return Optional.empty();
         }
 
-        return Optional.of(
-                new MatchingAttemptContext(
-                        matching.getId(),
-                        matching.getOrderId(),
-                        order.orderCode(),
-                        order.pickupLatitude(),
-                        order.pickupLongitude(),
-                        matching.getSearchStartedAt(),
-                        matching.getSearchDeadlineAt()
-                )
-        );
+        return Optional.of(new MatchingAttemptContext(
+                matching.getId(),
+                orderId,
+                order.pickupLatitude(),
+                order.pickupLongitude(),
+                matching.getSearchStartedAt()
+        ));
     }
 
     @Transactional
-    public MatchingResult tryCreateOffer(
-            MatchingAttemptContext attempt,
-            NearbyShipperLocation candidate,
-            Instant now
-    ) {
-        requireOfferInput(attempt, candidate, now);
-
-        AssignmentOrderStateSnapshot order =
-                orderService.lockForAssignmentProcessing(
-                        attempt.orderId()
-                );
-
+    public MatchingResult tryCreateOffer(MatchingAttemptContext attempt, NearbyShipperLocation candidate) {
+        AssignmentOrderStateSnapshot order = orderService.lockForAssignmentProcessing(attempt.orderId());
         ShipperAssignmentEligibilitySnapshot shipper =
-                shipperEligibilityService.lockForAssignment(
-                        candidate.shipperId()
-                );
+                shipperEligibilityService.lockForAssignment(candidate.shipperId());
+        OrderMatching matching = loadMatching(attempt.orderId());
+        Instant now = Instant.now();
 
-        OrderMatching matching = loadMatching(attempt.matchingId());
-
-        if (!sameSearchWindow(matching, attempt)) {
-            return MatchingResult.SKIPPED;
+        if (!isStillSearching(matching, attempt, now)) {
+            return MatchingResult.STOPPED;
         }
 
-        if (order.status() != OrderStatus.CREATED
-                || matching.getStatus()
-                != OrderMatchingStatus.OFFERING) {
-            return MatchingResult.SKIPPED;
-        }
+        requireCreatedOrder(order);
 
-        if (!matching.isDueAt(now)) {
-            return MatchingResult.WAITING;
-        }
-
-        if (matching.isDeadlineReachedAt(now)) {
-            exhaustAndPublish(matching, order, now);
-            return MatchingResult.EXHAUSTED;
-        }
-
-        if (offerRepository.existsByOrderIdAndStatus(
-                order.orderId(),
-                DeliveryOfferStatus.PENDING
-        )) {
-            return MatchingResult.WAITING;
-        }
-
-        if (!shipper.eligibleForNewAssignment()
-                || isShipperBusy(candidate.shipperId())) {
+        if (!shipper.eligibleForNewAssignment() || isShipperBusy(candidate.shipperId())) {
             return MatchingResult.CANDIDATE_UNAVAILABLE;
         }
 
-        Instant expiresAt = minimum(
-                now.plus(BaseConstant.DELIVERY_OFFER_TTL)
-                        .plus(BaseConstant.DELIVERY_OFFER_GRACE_PERIOD),
-                matching.getSearchDeadlineAt()
-        );
-
-        DeliveryOffer offer = DeliveryOffer.create(
+        DeliveryOffer offer = offerRepository.saveAndFlush(DeliveryOffer.create(
                 matching.getId(),
                 order.orderId(),
                 candidate.shipperId(),
                 toPickupDistanceMeters(candidate.distanceMeters()),
                 candidate.locationUpdatedAt(),
                 now,
-                expiresAt
+                offerExpiry(matching, now)
+        ));
+
+        matching.scheduleNext(offer.getExpiresAt());
+
+        log.info(
+                "Delivery offer created offerId={} orderId={} shipperId={}",
+                offer.getId(),
+                offer.getOrderId(),
+                offer.getShipperId()
         );
 
-        offer = offerRepository.saveAndFlush(offer);
-
-        matching.scheduleNext(expiresAt);
-
-        eventPublisher.publishEvent(
-                new DeliveryOfferCreatedEvent(
-                        offer.getId(),
-                        offer.getOrderId(),
-                        order.orderCode(),
-                        offer.getShipperId(),
-                        offer.getDisplayExpiresAt(),
-                        now
-                )
-        );
+        eventPublisher.publishEvent(new DeliveryOfferCreatedEvent(
+                offer.getId(),
+                offer.getOrderId(),
+                order.orderCode(),
+                offer.getShipperId(),
+                offer.getDisplayExpiresAt(),
+                now
+        ));
 
         return MatchingResult.OFFER_CREATED;
     }
 
     @Transactional
-    public MatchingResult scheduleRetry(
-            Long matchingId,
-            Long orderId,
-            Instant now
-    ) {
-        requireMatchingInput(matchingId, orderId, now);
+    public void scheduleRetry(Long orderId) {
+        orderService.lockForAssignmentProcessing(orderId);
+        OrderMatching matching = loadMatching(orderId);
 
-        AssignmentOrderStateSnapshot order =
-                orderService.lockForAssignmentProcessing(orderId);
-
-        OrderMatching matching = loadMatching(matchingId);
-        requireMatchingRouting(matching, order.orderId());
-
-        if (order.status() != OrderStatus.CREATED
-                || matching.getStatus()
-                != OrderMatchingStatus.OFFERING) {
-            return MatchingResult.SKIPPED;
+        if (matching.getStatus() != OrderMatchingStatus.OFFERING || hasPendingOffer(orderId)) {
+            return;
         }
 
-        if (offerRepository.existsByMatchingIdAndStatus(
-                matchingId,
-                DeliveryOfferStatus.PENDING
-        )) {
-            return MatchingResult.WAITING;
-        }
+        matching.scheduleNext(Instant.now().plus(properties.getRetryDelay()));
+    }
 
-        if (matching.isDeadlineReachedAt(now)) {
-            exhaustAndPublish(matching, order, now);
-            return MatchingResult.EXHAUSTED;
-        }
+    private boolean isStillSearching(OrderMatching matching, MatchingAttemptContext attempt, Instant now) {
+        return matching.getStatus() == OrderMatchingStatus.OFFERING
+                && matching.getSearchStartedAt().equals(attempt.searchStartedAt())
+                && !matching.isDeadlineReachedAt(now)
+                && !hasPendingOffer(attempt.orderId());
+    }
 
-        Instant nextAttemptAt = minimum(
-                now.plus(properties.getRetryDelay()),
-                matching.getSearchDeadlineAt()
-        );
-
-        matching.scheduleNext(nextAttemptAt);
-        return MatchingResult.RETRY_SCHEDULED;
+    private boolean hasPendingOffer(Long orderId) {
+        return offerRepository.existsByOrderIdAndStatus(orderId, DeliveryOfferStatus.PENDING);
     }
 
     private boolean isShipperBusy(Long shipperId) {
-        return assignmentRepository.existsByShipperIdAndStatus(
-                shipperId,
-                DeliveryAssignmentStatus.ACTIVE
-        ) || offerRepository.existsByShipperIdAndStatus(
-                shipperId,
-                DeliveryOfferStatus.PENDING
-        );
+        return assignmentRepository.existsByShipperIdAndStatus(shipperId, DeliveryAssignmentStatus.ACTIVE)
+                || offerRepository.existsByShipperIdAndStatus(shipperId, DeliveryOfferStatus.PENDING);
     }
 
-    private void handleNonCreatedOrder(
-            AssignmentOrderStateSnapshot order,
-            OrderMatching matching,
-            Optional<DeliveryOffer> pendingOffer,
-            Instant now
-    ) {
-        if (order.status() != OrderStatus.CANCELLED) {
-            throw new IllegalStateException(
-                    "OFFERING Matching belongs to Order status "
-                            + order.status()
-            );
-        }
-
-        pendingOffer.ifPresent(offer -> offer.cancel(now));
-
-        if (matching.getStatus()
-                == OrderMatchingStatus.OFFERING) {
-            matching.cancel(now);
+    private void requireCreatedOrder(AssignmentOrderStateSnapshot order) {
+        if (order.status() != OrderStatus.CREATED) {
+            throw new IllegalStateException("OFFERING Matching belongs to Order status " + order.status());
         }
     }
 
-    private boolean sameSearchWindow(
-            OrderMatching matching,
-            MatchingAttemptContext attempt
-    ) {
-        return Objects.equals(
-                matching.getSearchStartedAt(),
-                attempt.searchStartedAt()
-        ) && Objects.equals(
-                matching.getSearchDeadlineAt(),
-                attempt.searchDeadlineAt()
-        );
+    private OrderMatching loadMatching(Long orderId) {
+        return matchingRepository.findByOrderId(orderId)
+                .orElseThrow(() -> new IllegalStateException("Order " + orderId + " has no Matching"));
     }
 
-    private OrderMatching loadMatching(Long matchingId) {
-        return matchingRepository
-                .findById(matchingId)
-                .orElseThrow(() -> new IllegalStateException(
-                        "OrderMatching disappeared during processing"
-                ));
-    }
+    private Instant offerExpiry(OrderMatching matching, Instant offeredAt) {
+        Instant expiresAt = offeredAt
+                .plus(BaseConstant.DELIVERY_OFFER_TTL)
+                .plus(BaseConstant.DELIVERY_OFFER_GRACE_PERIOD);
 
-    private void requireMatchingRouting(
-            OrderMatching matching,
-            Long orderId
-    ) {
-        if (!Objects.equals(matching.getOrderId(), orderId)) {
-            throw new IllegalStateException(
-                    "OrderMatching belongs to a different Order"
-            );
-        }
-    }
-
-    private Instant minimum(Instant first, Instant second) {
-        return first.isBefore(second) ? first : second;
+        return expiresAt.isBefore(matching.getSearchDeadlineAt()) ? expiresAt : matching.getSearchDeadlineAt();
     }
 
     private long toPickupDistanceMeters(double distanceMeters) {
-        if (!Double.isFinite(distanceMeters)
-                || distanceMeters < 0
-                || distanceMeters > Long.MAX_VALUE) {
-            throw new IllegalArgumentException(
-                    "Candidate pickup distance is invalid"
-            );
+        if (!Double.isFinite(distanceMeters) || distanceMeters < 0 || distanceMeters > Long.MAX_VALUE) {
+            throw new IllegalArgumentException("Candidate pickup distance is invalid");
         }
 
         return Math.round(distanceMeters);
     }
 
-    private void requireMatchingInput(
-            Long matchingId,
-            Long orderId,
-            Instant now
-    ) {
-        if (matchingId == null
-                || matchingId <= 0
-                || orderId == null
-                || orderId <= 0
-                || now == null) {
-            throw new IllegalArgumentException(
-                    "Matching processing input is invalid"
-            );
-        }
-    }
+    private void exhaustAndPublish(OrderMatching matching, AssignmentOrderStateSnapshot order, Instant exhaustedAt) {
+        matching.exhaust(exhaustedAt);
 
-    private void requireOfferInput(
-            MatchingAttemptContext attempt,
-            NearbyShipperLocation candidate,
-            Instant now
-    ) {
-        if (attempt == null
-                || candidate == null
-                || candidate.shipperId() == null
-                || candidate.shipperId() <= 0
-                || candidate.locationUpdatedAt() == null
-                || now == null) {
-            throw new IllegalArgumentException(
-                    "Offer creation input is invalid"
-            );
-        }
-    }
+        log.info("Order matching exhausted matchingId={} orderId={}", matching.getId(), matching.getOrderId());
 
-    @Transactional(readOnly = true)
-    public MatchingResult resolveOfferInsertConflict(
-            Long orderId,
-            Long shipperId
-    ) {
-        if (offerRepository.existsByOrderIdAndStatus(
-                orderId,
-                DeliveryOfferStatus.PENDING
-        )) {
-            return MatchingResult.WAITING;
-        }
-
-        if (offerRepository.existsByShipperIdAndStatus(
-                shipperId,
-                DeliveryOfferStatus.PENDING
-        )) {
-            return MatchingResult.CANDIDATE_UNAVAILABLE;
-        }
-
-        return MatchingResult.SKIPPED;
-    }
-
-    private void exhaustAndPublish(
-            OrderMatching matching,
-            AssignmentOrderStateSnapshot order,
-            Instant exhaustedAt
-    ) {
-        boolean exhausted = matching.exhaust(exhaustedAt);
-
-        if (!exhausted) {
-            throw new IllegalStateException(
-                    "Due Matching was not exhausted"
-            );
-        }
-
-        log.info(
-                "Order matching exhausted matchingId={} orderId={}",
+        eventPublisher.publishEvent(new OrderMatchingExhaustedEvent(
                 matching.getId(),
-                matching.getOrderId()
-        );
-
-        eventPublisher.publishEvent(
-                new OrderMatchingExhaustedEvent(
-                        matching.getId(),
-                        matching.getOrderId(),
-                        order.orderCode(),
-                        order.customerId(),
-                        exhaustedAt
-                )
-        );
+                matching.getOrderId(),
+                order.orderCode(),
+                order.customerId(),
+                exhaustedAt
+        ));
     }
-
 }

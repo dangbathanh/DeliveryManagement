@@ -13,7 +13,6 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
-import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -24,17 +23,18 @@ public class OrderMatchingInitializationService {
     private final AssignmentMatchingProperties properties;
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public Optional<Long> ensureMatching(Long orderId) {
+    public boolean ensureMatching(Long orderId) {
         AssignmentOrderStateSnapshot order = orderService.lockForAssignmentProcessing(orderId);
 
         if (order.status() != OrderStatus.CREATED) {
-            return Optional.empty();
+            return false;
         }
 
-        OrderMatching matching = matchingRepository.findByOrderId(orderId)
-                .orElseGet(() -> createMatching(orderId));
+        if (matchingRepository.findByOrderId(orderId).isEmpty()) {
+            createMatching(orderId);
+        }
 
-        return Optional.of(matching.getId());
+        return true;
     }
 
     @Transactional(propagation = Propagation.MANDATORY)

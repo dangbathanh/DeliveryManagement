@@ -18,57 +18,32 @@ public class OrderMatchingEventListener {
     private final OrderMatchingService matchingService;
 
     @Async
-    @TransactionalEventListener(
-            phase = TransactionPhase.AFTER_COMMIT
-    )
-    public void processRetriedMatching(
-            OrderMatchingRetriedEvent event
-    ) {
-        processAfterCommit(event.orderId());
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void processRetriedMatching(OrderMatchingRetriedEvent event) {
+        searchShipper(event.orderId());
     }
 
     @Async
-    @TransactionalEventListener(
-            phase = TransactionPhase.AFTER_COMMIT
-    )
-    public void processCancelledAssignment(
-            DeliveryAssignmentCancelledEvent event
-    ) {
-        processAfterCommit(event.orderId());
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void processCancelledAssignment(DeliveryAssignmentCancelledEvent event) {
+        searchShipper(event.orderId());
     }
 
     @Async
-    @TransactionalEventListener(
-            phase = TransactionPhase.AFTER_COMMIT
-    )
-    public void processRejectedOffer(
-            DeliveryOfferRejectedEvent event
-    ) {
-        try {
-            matchingService.process(
-                    event.matchingId(),
-                    event.orderId()
-            );
-        } catch (RuntimeException exception) {
-            log.error(
-                    "Order matching after Offer rejection failed, scheduler will retry matchingId={} orderId={}",
-                    event.matchingId(),
-                    event.orderId(),
-                    exception
-            );
-        }
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void processRejectedOffer(DeliveryOfferRejectedEvent event) {
+        searchShipper(event.orderId());
     }
 
-    private void processAfterCommit(Long orderId) {
+    private void searchShipper(Long orderId) {
         try {
-            matchingService.processByOrderId(orderId);
+            matchingService.process(orderId);
         } catch (RuntimeException exception) {
             log.error(
-                    "Order matching event processing failed orderId={}",
+                    "Order matching processing failed, scheduler will retry orderId={}",
                     orderId,
                     exception
             );
         }
     }
-
 }

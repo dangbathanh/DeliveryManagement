@@ -5,7 +5,6 @@ import com.project.delivery.assignment.internal.model.MatchingAttemptContext;
 import com.project.delivery.assignment.internal.model.MatchingResult;
 import com.project.delivery.assignment.internal.repository.DeliveryAssignmentRepository;
 import com.project.delivery.assignment.internal.repository.DeliveryOfferRepository;
-import com.project.delivery.assignment.internal.repository.OrderMatchingRepository;
 import com.project.delivery.core.constant.DeliveryAssignmentStatus;
 import com.project.delivery.location.api.model.NearbyShipperLocation;
 import com.project.delivery.location.api.service.NearbyShipperLocationQueryService;
@@ -21,12 +20,11 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -37,17 +35,13 @@ class OrderMatchingServiceTest {
     private static final Long ORDER_ID = 20L;
     private static final Instant STARTED_AT = Instant.parse("2026-12-22T00:00:00Z");
     private static final MatchingAttemptContext ATTEMPT = new MatchingAttemptContext(
-            MATCHING_ID, ORDER_ID, "ORDER-20", BigDecimal.TEN, BigDecimal.TEN,
-            STARTED_AT, STARTED_AT.plusSeconds(1_800));
+            MATCHING_ID, ORDER_ID, BigDecimal.TEN, BigDecimal.TEN, STARTED_AT);
     private static final NearbyShipperLocation FIRST = candidate(1L, 100);
     private static final NearbyShipperLocation SECOND = candidate(2L, 200);
     private static final NearbyShipperLocation THIRD = candidate(3L, 300);
 
     @Mock
     private NearbyShipperLocationQueryService locationQueryService;
-
-    @Mock
-    private OrderMatchingRepository matchingRepository;
 
     @Mock
     private DeliveryOfferRepository offerRepository;
@@ -66,11 +60,10 @@ class OrderMatchingServiceTest {
         properties.setRadiusKilometers(2);
         properties.setCandidateLimit(50);
         service = new OrderMatchingService(
-                locationQueryService, matchingRepository, offerRepository, assignmentRepository,
+                locationQueryService, offerRepository, assignmentRepository,
                 new ShipperCandidateSelector(), transactionalService, properties);
 
-        when(transactionalService.prepare(eq(MATCHING_ID), eq(ORDER_ID), any()))
-                .thenReturn(Optional.of(ATTEMPT));
+        when(transactionalService.prepare(ORDER_ID)).thenReturn(Optional.of(ATTEMPT));
         when(locationQueryService.findNearby(any(), anyDouble(), anyInt()))
                 .thenReturn(List.of(FIRST, SECOND, THIRD));
     }
@@ -83,26 +76,49 @@ class OrderMatchingServiceTest {
         when(assignmentRepository.findCancelledShipperIdsInWindow(
                 ORDER_ID, shipperIds, DeliveryAssignmentStatus.CANCELLED, STARTED_AT))
                 .thenReturn(List.of(2L));
-        when(transactionalService.tryCreateOffer(eq(ATTEMPT), eq(THIRD), any()))
+        when(transactionalService.tryCreateOffer(ATTEMPT, THIRD))
                 .thenReturn(MatchingResult.OFFER_CREATED);
 
-        assertEquals(MatchingResult.OFFER_CREATED, service.process(MATCHING_ID, ORDER_ID));
+        service.process(ORDER_ID);
 
-        verify(transactionalService, never()).tryCreateOffer(any(), eq(FIRST), any());
-        verify(transactionalService, never()).tryCreateOffer(any(), eq(SECOND), any());
+        verify(transactionalService).tryCreateOffer(ATTEMPT, THIRD);
+        verify(transactionalService, never()).tryCreateOffer(ATTEMPT, FIRST);
+        verify(transactionalService, never()).tryCreateOffer(ATTEMPT, SECOND);
     }
 
     @Test
     void process_whenBusyShipperIsStillNearby_offersToNextCandidate() {
-        when(transactionalService.tryCreateOffer(eq(ATTEMPT), eq(FIRST), any()))
+        when(transactionalService.tryCreateOffer(ATTEMPT, FIRST))
                 .thenReturn(MatchingResult.CANDIDATE_UNAVAILABLE);
-        when(transactionalService.tryCreateOffer(eq(ATTEMPT), eq(SECOND), any()))
+        when(transactionalService.tryCreateOffer(ATTEMPT, SECOND))
                 .thenReturn(MatchingResult.OFFER_CREATED);
 
-        assertEquals(MatchingResult.OFFER_CREATED, service.process(MATCHING_ID, ORDER_ID));
+        service.process(ORDER_ID);
 
-        verify(transactionalService, never()).tryCreateOffer(any(), eq(THIRD), any());
-        verify(transactionalService, never()).scheduleRetry(any(), any(), any());
+        verify(transactionalService).tryCreateOffer(ATTEMPT, SECOND);
+        verify(transactionalService, never()).tryCreateOffer(ATTEMPT, THIRD);
+        verify(transactionalService, never()).scheduleRetry(any());
+    }
+
+    @Test
+    void process_whenNoCandidateIsAvailable_schedulesRetry() {
+        when(transactionalService.tryCreateOffer(any(), any()))
+                .thenReturn(MatchingResult.CANDIDATE_UNAVAILABLE);
+
+        service.process(ORDER_ID);
+
+        verify(transactionalService, times(3)).tryCreateOffer(any(), any());
+        verify(transactionalService).scheduleRetry(ORDER_ID);
+    }
+
+    @Test
+    void process_whenSearchStopped_doesNotScheduleRetry() {
+        when(transactionalService.tryCreateOffer(ATTEMPT, FIRST)).thenReturn(MatchingResult.STOPPED);
+
+        service.process(ORDER_ID);
+
+        verify(transactionalService, never()).tryCreateOffer(ATTEMPT, SECOND);
+        verify(transactionalService, never()).scheduleRetry(any());
     }
 
     private static NearbyShipperLocation candidate(Long shipperId, double distanceMeters) {

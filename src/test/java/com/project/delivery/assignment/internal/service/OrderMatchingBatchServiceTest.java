@@ -15,6 +15,7 @@ import java.util.List;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -42,13 +43,13 @@ class OrderMatchingBatchServiceTest {
     @Test
     void lastPage_restartsScanFromBeginning_soFailedMatchingIsPickedAgain() {
         givenDue(new DueCandidate(1L, 10L, DUE_AT));
-        when(matchingService.process(1L, 10L)).thenThrow(new IllegalStateException("Redis unavailable"));
+        doThrow(new IllegalStateException("Redis unavailable")).when(matchingService).process(10L);
 
         batchService.processDueMatchings();
         batchService.processDueMatchings();
 
         verify(matchingRepository, times(2)).findDueCandidatesAfter(any(), any(), eq(Instant.EPOCH), eq(0L), any());
-        verify(matchingService, times(2)).process(1L, 10L);
+        verify(matchingService, times(2)).process(10L);
     }
 
     @Test

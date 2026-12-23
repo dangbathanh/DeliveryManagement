@@ -2,7 +2,6 @@ package com.project.delivery.assignment.internal.service;
 
 import com.project.delivery.assignment.internal.model.DeliveryOfferDecisionResult;
 import com.project.delivery.assignment.internal.repository.DeliveryOfferRepository;
-import com.project.delivery.assignment.internal.repository.DeliveryOfferRoutingProjection;
 import com.project.delivery.core.constant.ErrorCode;
 import com.project.delivery.core.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
@@ -26,16 +25,10 @@ public class DeliveryOfferDecisionService {
     ) {
         validateInput(shipperId, offerId);
 
-        DeliveryOfferRoutingProjection routing =
-                findOwnedRouting(shipperId, offerId);
+        Long orderId = findOrderId(shipperId, offerId);
 
         DeliveryOfferDecisionResult result =
-                transactionalService.accept(
-                        routing.getOfferId(),
-                        routing.getOrderId(),
-                        routing.getMatchingId(),
-                        routing.getShipperId()
-                );
+                transactionalService.accept(offerId, orderId, shipperId);
 
         if (result.type()
                 == DeliveryOfferDecisionResult.ResultType.EXPIRED) {
@@ -67,16 +60,10 @@ public class DeliveryOfferDecisionService {
     ) {
         validateInput(shipperId, offerId);
 
-        DeliveryOfferRoutingProjection routing =
-                findOwnedRouting(shipperId, offerId);
+        Long orderId = findOrderId(shipperId, offerId);
 
         DeliveryOfferDecisionResult result =
-                transactionalService.reject(
-                        routing.getOfferId(),
-                        routing.getOrderId(),
-                        routing.getMatchingId(),
-                        routing.getShipperId()
-                );
+                transactionalService.reject(offerId, orderId, shipperId);
 
         if (result.type()
                 != DeliveryOfferDecisionResult.ResultType.REJECTED) {
@@ -86,12 +73,12 @@ public class DeliveryOfferDecisionService {
         }
     }
 
-    private DeliveryOfferRoutingProjection findOwnedRouting(
+    private Long findOrderId(
             Long shipperId,
             Long offerId
     ) {
         return offerRepository
-                .findRoutingByIdAndShipperId(
+                .findOrderIdByIdAndShipperId(
                         offerId,
                         shipperId
                 )

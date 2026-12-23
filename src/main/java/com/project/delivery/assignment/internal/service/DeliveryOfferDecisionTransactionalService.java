@@ -1,7 +1,6 @@
 package com.project.delivery.assignment.internal.service;
 
 import com.project.delivery.assignment.api.event.DeliveryAssignmentCreatedEvent;
-import com.project.delivery.assignment.api.event.OrderMatchingExhaustedEvent;
 import com.project.delivery.assignment.internal.entity.DeliveryAssignment;
 import com.project.delivery.assignment.internal.entity.DeliveryOffer;
 import com.project.delivery.assignment.internal.entity.OrderMatching;
@@ -29,17 +28,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
-import java.util.Objects;
-import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
 public class DeliveryOfferDecisionTransactionalService {
 
     private final OrderAssignmentService orderService;
-    private final ShipperAssignmentEligibilityService
-            shipperEligibilityService;
-
+    private final ShipperAssignmentEligibilityService shipperEligibilityService;
     private final OrderMatchingRepository matchingRepository;
     private final DeliveryOfferRepository offerRepository;
     private final DeliveryAssignmentRepository assignmentRepository;
@@ -47,400 +42,125 @@ public class DeliveryOfferDecisionTransactionalService {
     private final AssignmentCommissionService commissionService;
 
     @Transactional
-    public DeliveryOfferDecisionResult accept(
-            Long offerId,
-            Long orderId,
-            Long matchingId,
-            Long shipperId
-    ) {
-        requireInput(offerId, orderId, matchingId, shipperId);
+    public DeliveryOfferDecisionResult accept(Long offerId, Long orderId, Long shipperId) {
+        AssignmentOrderStateSnapshot order = orderService.lockForAssignmentProcessing(orderId);
+        ShipperAssignmentEligibilitySnapshot shipper = shipperEligibilityService.lockForAssignment(shipperId);
+        OrderMatching matching = loadMatching(orderId);
+        DeliveryOffer offer = loadOwnedOffer(offerId, shipperId, matching);
 
-        /*
-         * Lock order:
-         * Order -> Shipper -> Matching -> Offer -> Assignment.
-         */
-        AssignmentOrderStateSnapshot order =
-                orderService.lockForAssignmentProcessing(orderId);
-
-        ShipperAssignmentEligibilitySnapshot shipper =
-                shipperEligibilityService.lockForAssignment(
-                        shipperId
-                );
-
-        OrderMatching matching = lockMatching(matchingId);
-
-        DeliveryOffer offer =
-                lockOwnedOffer(offerId, shipperId);
-
-        requireRouting(
-                offerId,
-                orderId,
-                matchingId,
-                shipperId,
-                matching,
-                offer
-        );
-
-        Optional<DeliveryAssignment> existingAssignment =
-                assignmentRepository.findByOfferId(
-                        offerId
-                );
-
-        if (offer.getStatus()
-                == DeliveryOfferStatus.ACCEPTED) {
-            DeliveryAssignment assignment =
-                    existingAssignment.orElseThrow(() ->
-                            new IllegalStateException(
-                                    "Accepted Offer has no Assignment"
-                            )
-                    );
-
-            requireExistingAssignment(
-                    assignment,
-                    offerId,
-                    orderId,
-                    shipperId
-            );
-
-            return DeliveryOfferDecisionResult
-                    .alreadyAccepted(assignment.getId());
+        if (offer.getStatus() == DeliveryOfferStatus.ACCEPTED) {
+            return DeliveryOfferDecisionResult.alreadyAccepted(loadAssignmentId(offerId));
         }
 
-        if (existingAssignment.isPresent()) {
-            throw new IllegalStateException(
-                    "Non-accepted Offer already has an Assignment"
-            );
-        }
-
-        requirePending(offer);
-        requirePendingState(order, matching);
+        requirePending(order, matching, offer);
 
         Instant decidedAt = Instant.now();
 
         if (offer.isExpiredAt(decidedAt)) {
-            rejectAndContinueMatching(
-                    order,
-                    offer,
-                    matching,
-                    decidedAt
-            );
-
+            rejectAndContinueMatching(offer, matching, decidedAt);
             return DeliveryOfferDecisionResult.expired();
         }
 
-        if (!shipper.eligibleForNewAssignment()) {
-            throw new BusinessException(
-                    HttpStatus.CONFLICT,
-                    ErrorCode.DELIVERY_OFFER_ACCEPT_NOT_ALLOWED
-            );
-        }
-
-        requireNoActiveAssignment(orderId, shipperId);
+        requireAvailable(shipper);
 
         orderService.assign(orderId, decidedAt);
+        matching.assign(decidedAt);
+        offer.accept(decidedAt);
 
-        boolean matchingAssigned =
-                matching.assign(decidedAt);
-
-        boolean offerAccepted =
-                offer.accept(decidedAt);
-
-        if (!matchingAssigned || !offerAccepted) {
-            throw new IllegalStateException(
-                    "Eligible Offer could not be accepted"
-            );
-        }
-
-        DeliveryAssignment assignment =
-                DeliveryAssignment.create(
-                        orderId,
-                        shipperId,
-                        offerId,
-                        decidedAt
-                );
-
-        assignment =
-                assignmentRepository.saveAndFlush(assignment);
-
-        commissionService.hold(
-                new HoldAssignmentCommissionCommand(
-                        assignment.getId(),
-                        assignment.getOrderId(),
-                        assignment.getShipperId(),
-                        order.grossShippingFee(),
-                        order.currency(),
-                        assignment.getAssignedAt()
-                )
+        DeliveryAssignment assignment = assignmentRepository.saveAndFlush(
+                DeliveryAssignment.create(orderId, shipperId, offerId, decidedAt)
         );
 
-        eventPublisher.publishEvent(
-                new DeliveryAssignmentCreatedEvent(
-                        assignment.getId(),
-                        assignment.getOfferId(),
-                        assignment.getOrderId(),
-                        order.orderCode(),
-                        assignment.getShipperId(),
-                        assignment.getAssignedAt()
-                )
-        );
+        commissionService.hold(new HoldAssignmentCommissionCommand(
+                assignment.getId(),
+                orderId,
+                shipperId,
+                order.grossShippingFee(),
+                order.currency(),
+                decidedAt
+        ));
 
-        return DeliveryOfferDecisionResult.accepted(
-                assignment.getId()
-        );
+        eventPublisher.publishEvent(new DeliveryAssignmentCreatedEvent(
+                assignment.getId(),
+                offerId,
+                orderId,
+                order.orderCode(),
+                shipperId,
+                decidedAt
+        ));
+
+        return DeliveryOfferDecisionResult.accepted(assignment.getId());
     }
 
     @Transactional
-    public DeliveryOfferDecisionResult reject(
-            Long offerId,
-            Long orderId,
-            Long matchingId,
-            Long shipperId
-    ) {
-        requireInput(offerId, orderId, matchingId, shipperId);
-
-        /*
-         * Reject không thay đổi Shipper:
-         * Order -> Matching -> Offer.
-         */
-        AssignmentOrderStateSnapshot order =
-                orderService.lockForAssignmentProcessing(orderId);
-
-        OrderMatching matching = lockMatching(matchingId);
-
-        DeliveryOffer offer =
-                lockOwnedOffer(offerId, shipperId);
-
-        requireRouting(
-                offerId,
-                orderId,
-                matchingId,
-                shipperId,
-                matching,
-                offer
-        );
+    public DeliveryOfferDecisionResult reject(Long offerId, Long orderId, Long shipperId) {
+        AssignmentOrderStateSnapshot order = orderService.lockForAssignmentProcessing(orderId);
+        OrderMatching matching = loadMatching(orderId);
+        DeliveryOffer offer = loadOwnedOffer(offerId, shipperId, matching);
 
         if (offer.getStatus() == DeliveryOfferStatus.REJECTED) {
             return DeliveryOfferDecisionResult.rejected();
         }
 
-        requirePending(offer);
-        requirePendingState(order, matching);
-
-        Instant decidedAt = Instant.now();
-
-        rejectAndContinueMatching(
-                order,
-                offer,
-                matching,
-                decidedAt
-        );
+        requirePending(order, matching, offer);
+        rejectAndContinueMatching(offer, matching, Instant.now());
 
         return DeliveryOfferDecisionResult.rejected();
     }
 
-    private void rejectAndContinueMatching(
-            AssignmentOrderStateSnapshot order,
-            DeliveryOffer offer,
-            OrderMatching matching,
-            Instant decidedAt
-    ) {
-        boolean rejected = offer.reject(decidedAt);
-
-        if (!rejected) {
-            throw new IllegalStateException(
-                    "Pending Offer was not rejected"
-            );
-        }
-
-        if (matching.isDeadlineReachedAt(decidedAt)) {
-            boolean exhausted = matching.exhaust(decidedAt);
-
-            if (!exhausted) {
-                throw new IllegalStateException(
-                        "Matching was not exhausted at deadline"
-                );
-            }
-
-            eventPublisher.publishEvent(
-                    new OrderMatchingExhaustedEvent(
-                            matching.getId(),
-                            matching.getOrderId(),
-                            order.orderCode(),
-                            order.customerId(),
-                            decidedAt
-                    )
-            );
-
-            return;
-        }
-
-        /*
-         * Manual reject và timeout đều làm Matching đến hạn ngay.
-         */
+    private void rejectAndContinueMatching(DeliveryOffer offer, OrderMatching matching, Instant decidedAt) {
+        offer.reject(decidedAt);
         matching.scheduleNext(decidedAt);
-
-        eventPublisher.publishEvent(
-                new DeliveryOfferRejectedEvent(
-                        matching.getId(),
-                        matching.getOrderId()
-                )
-        );
+        eventPublisher.publishEvent(new DeliveryOfferRejectedEvent(matching.getOrderId()));
     }
 
-    private OrderMatching lockMatching(Long matchingId) {
-        return matchingRepository
-                .findByIdForUpdate(matchingId)
-                .orElseThrow(() -> new IllegalStateException(
-                        "Offer OrderMatching does not exist"
-                ));
+    private OrderMatching loadMatching(Long orderId) {
+        return matchingRepository.findByOrderId(orderId)
+                .orElseThrow(() -> new IllegalStateException("Order " + orderId + " has no Matching"));
     }
 
-    private DeliveryOffer lockOwnedOffer(
-            Long offerId,
-            Long shipperId
-    ) {
-        return offerRepository
-                .findByIdAndShipperIdForUpdate(
-                        offerId,
-                        shipperId
-                )
+    private DeliveryOffer loadOwnedOffer(Long offerId, Long shipperId, OrderMatching matching) {
+        DeliveryOffer offer = offerRepository.findByIdAndShipperId(offerId, shipperId)
                 .orElseThrow(() -> new BusinessException(
                         HttpStatus.NOT_FOUND,
                         ErrorCode.DELIVERY_OFFER_NOT_FOUND
                 ));
+
+        if (!offer.getMatchingId().equals(matching.getId())) {
+            throw new IllegalStateException("Offer " + offerId + " belongs to another Matching");
+        }
+
+        return offer;
     }
 
-    private void requirePending(DeliveryOffer offer) {
+    private Long loadAssignmentId(Long offerId) {
+        return assignmentRepository.findByOfferId(offerId)
+                .map(DeliveryAssignment::getId)
+                .orElseThrow(() -> new IllegalStateException("Accepted Offer " + offerId + " has no Assignment"));
+    }
+
+    private void requirePending(AssignmentOrderStateSnapshot order, OrderMatching matching, DeliveryOffer offer) {
         if (!offer.isPending()) {
-            throw new BusinessException(
-                    HttpStatus.CONFLICT,
-                    ErrorCode.DELIVERY_OFFER_NOT_PENDING
-            );
-        }
-    }
-
-    private void requirePendingState(
-            AssignmentOrderStateSnapshot order,
-            OrderMatching matching
-    ) {
-        if (order.status() != OrderStatus.CREATED) {
-            throw new BusinessException(
-                    HttpStatus.CONFLICT,
-                    ErrorCode.DELIVERY_OFFER_ACCEPT_NOT_ALLOWED
-            );
+            throw new BusinessException(HttpStatus.CONFLICT, ErrorCode.DELIVERY_OFFER_NOT_PENDING);
         }
 
-        if (matching.getStatus()
-                != OrderMatchingStatus.OFFERING) {
+        if (order.status() != OrderStatus.CREATED || matching.getStatus() != OrderMatchingStatus.OFFERING) {
             throw new IllegalStateException(
-                    "Pending Offer belongs to non-OFFERING Matching"
+                    "Pending Offer has Order " + order.status() + " and Matching " + matching.getStatus()
             );
         }
     }
 
-    private void requireNoActiveAssignment(
-            Long orderId,
-            Long shipperId
-    ) {
-        if (assignmentRepository.existsByOrderIdAndStatus(
-                orderId,
-                DeliveryAssignmentStatus.ACTIVE
-        )) {
-            throw new BusinessException(
-                    HttpStatus.CONFLICT,
-                    ErrorCode.DELIVERY_OFFER_ACCEPT_NOT_ALLOWED
-            );
+    private void requireAvailable(ShipperAssignmentEligibilitySnapshot shipper) {
+        if (!shipper.eligibleForNewAssignment()) {
+            throw new BusinessException(HttpStatus.CONFLICT, ErrorCode.DELIVERY_OFFER_ACCEPT_NOT_ALLOWED);
         }
 
         if (assignmentRepository.existsByShipperIdAndStatus(
-                shipperId,
+                shipper.shipperId(),
                 DeliveryAssignmentStatus.ACTIVE
         )) {
-            throw new BusinessException(
-                    HttpStatus.CONFLICT,
-                    ErrorCode.SHIPPER_ACTIVE_ASSIGNMENT_EXISTS
-            );
-        }
-    }
-
-    private void requireExistingAssignment(
-            DeliveryAssignment assignment,
-            Long offerId,
-            Long orderId,
-            Long shipperId
-    ) {
-        boolean valid =
-                Objects.equals(
-                        assignment.getOfferId(),
-                        offerId
-                )
-                        && Objects.equals(
-                        assignment.getOrderId(),
-                        orderId
-                )
-                        && Objects.equals(
-                        assignment.getShipperId(),
-                        shipperId
-                );
-
-        if (!valid) {
-            throw new IllegalStateException(
-                    "Accepted Offer Assignment is inconsistent"
-            );
-        }
-    }
-
-    private void requireRouting(
-            Long offerId,
-            Long orderId,
-            Long matchingId,
-            Long shipperId,
-            OrderMatching matching,
-            DeliveryOffer offer
-    ) {
-        boolean valid =
-                Objects.equals(offer.getId(), offerId)
-                        && Objects.equals(
-                        offer.getOrderId(),
-                        orderId
-                )
-                        && Objects.equals(
-                        offer.getMatchingId(),
-                        matchingId
-                )
-                        && Objects.equals(
-                        offer.getShipperId(),
-                        shipperId
-                )
-                        && Objects.equals(
-                        matching.getId(),
-                        matchingId
-                )
-                        && Objects.equals(
-                        matching.getOrderId(),
-                        orderId
-                );
-
-        if (!valid) {
-            throw new IllegalStateException(
-                    "Offer routing does not match stored state"
-            );
-        }
-    }
-
-    private void requireInput(
-            Long offerId,
-            Long orderId,
-            Long matchingId,
-            Long shipperId
-    ) {
-        if (offerId == null || offerId <= 0
-                || orderId == null || orderId <= 0
-                || matchingId == null || matchingId <= 0
-                || shipperId == null || shipperId <= 0) {
-            throw new IllegalArgumentException(
-                    "Offer decision input is invalid"
-            );
+            throw new BusinessException(HttpStatus.CONFLICT, ErrorCode.SHIPPER_ACTIVE_ASSIGNMENT_EXISTS);
         }
     }
 }

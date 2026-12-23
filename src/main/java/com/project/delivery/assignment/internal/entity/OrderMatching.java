@@ -102,8 +102,8 @@ public class OrderMatching extends BaseEntity {
         return true;
     }
 
-    public boolean scheduleNext(Instant attemptAt) {
-        requireTransitionTime(attemptAt);
+    public void scheduleNext(Instant attemptAt) {
+        requireWindowTransitionTime(attemptAt);
 
         if (status != OrderMatchingStatus.OFFERING) {
             throw new IllegalStateException(
@@ -112,19 +112,7 @@ public class OrderMatching extends BaseEntity {
             );
         }
 
-        if (attemptAt.isBefore(searchStartedAt)
-                || attemptAt.isAfter(searchDeadlineAt)) {
-            throw new IllegalArgumentException(
-                    "Next attempt must be inside the search window"
-            );
-        }
-
-        if (attemptAt.equals(nextAttemptAt)) {
-            return false;
-        }
-
-        nextAttemptAt = attemptAt;
-        return true;
+        nextAttemptAt = attemptAt.isBefore(searchDeadlineAt) ? attemptAt : searchDeadlineAt;
     }
 
     public boolean assign(Instant assignedAt) {

@@ -93,16 +93,6 @@ public interface OrderMatchingRepository
     @Query("""
             SELECT matching
             FROM OrderMatching matching
-            WHERE matching.id = :matchingId
-            """)
-    Optional<OrderMatching> findByIdForUpdate(
-            @Param("matchingId") Long matchingId
-    );
-
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("""
-            SELECT matching
-            FROM OrderMatching matching
             WHERE matching.orderId = :orderId
             """)
     Optional<OrderMatching> findByOrderIdForUpdate(

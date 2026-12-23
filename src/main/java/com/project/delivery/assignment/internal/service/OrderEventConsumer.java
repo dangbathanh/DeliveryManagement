@@ -46,18 +46,18 @@ public class OrderEventConsumer {
     private void handleOpenedForAssignment(String payload) {
         Long orderId = objectMapper.readValue(payload, OrderOpenedForAssignmentEvent.class).orderId();
 
-        initializationService.ensureMatching(orderId)
-                .ifPresent(matchingId -> searchShipper(orderId, matchingId));
+        if (initializationService.ensureMatching(orderId)) {
+            searchShipper(orderId);
+        }
     }
 
-    private void searchShipper(Long orderId, Long matchingId) {
+    private void searchShipper(Long orderId) {
         try {
-            matchingService.process(matchingId, orderId);
+            matchingService.process(orderId);
         } catch (RuntimeException exception) {
             log.error(
-                    "Order matching processing failed, scheduler will retry orderId={} matchingId={}",
+                    "Order matching processing failed, scheduler will retry orderId={}",
                     orderId,
-                    matchingId,
                     exception
             );
         }

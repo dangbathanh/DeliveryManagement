@@ -1,7 +1,6 @@
 package com.project.delivery.assignment.internal.service;
 
 import com.project.delivery.assignment.internal.config.AssignmentMatchingProperties;
-import com.project.delivery.assignment.internal.model.MatchingResult;
 import com.project.delivery.assignment.internal.repository.OrderMatchingDueCandidateProjection;
 import com.project.delivery.assignment.internal.repository.OrderMatchingRepository;
 import com.project.delivery.core.constant.OrderMatchingStatus;
@@ -49,42 +48,17 @@ public class OrderMatchingBatchService {
             OrderMatchingDueCandidateProjection candidate
     ) {
         try {
-            MatchingResult result =
-                    matchingService.process(
-                            candidate.getMatchingId(),
-                            candidate.getOrderId()
-                    );
-
-            logResult(candidate.getMatchingId(), result);
+            matchingService.process(candidate.getOrderId());
         } catch (RuntimeException exception) {
             log.error(
-                    "Order matching processing failed matchingId={}",
-                    candidate.getMatchingId(),
+                    "Order matching processing failed orderId={}",
+                    candidate.getOrderId(),
                     exception
             );
         } finally {
             cursorNextAttemptAt = candidate.getNextAttemptAt();
             cursorMatchingId = candidate.getMatchingId();
         }
-    }
-
-    private void logResult(
-            Long matchingId,
-            MatchingResult result
-    ) {
-        if (result == MatchingResult.OFFER_CREATED) {
-            log.info(
-                    "Order matching Offer created matchingId={}",
-                    matchingId
-            );
-            return;
-        }
-
-        log.debug(
-                "Order matching processed matchingId={} result={}",
-                matchingId,
-                result
-        );
     }
 
     private void resetCursor() {

@@ -1,10 +1,7 @@
 package com.project.delivery.assignment.internal.model;
 
 public enum MatchingResult {
-    SKIPPED,
-    WAITING,
-    RETRY_SCHEDULED,
-    EXHAUSTED,
+    OFFER_CREATED,
     CANDIDATE_UNAVAILABLE,
-    OFFER_CREATED
+    STOPPED
 }
