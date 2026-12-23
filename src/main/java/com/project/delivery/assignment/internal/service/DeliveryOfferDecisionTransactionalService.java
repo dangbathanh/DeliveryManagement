@@ -5,7 +5,6 @@ import com.project.delivery.assignment.internal.entity.DeliveryAssignment;
 import com.project.delivery.assignment.internal.entity.DeliveryOffer;
 import com.project.delivery.assignment.internal.entity.OrderMatching;
 import com.project.delivery.assignment.internal.event.DeliveryOfferRejectedEvent;
-import com.project.delivery.assignment.internal.model.DeliveryOfferDecisionResult;
 import com.project.delivery.assignment.internal.repository.DeliveryAssignmentRepository;
 import com.project.delivery.assignment.internal.repository.DeliveryOfferRepository;
 import com.project.delivery.assignment.internal.repository.OrderMatchingRepository;
@@ -26,6 +25,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -40,14 +40,14 @@ public class DeliveryOfferDecisionTransactionalService {
     private final AssignmentCommissionService commissionService;
 
     @Transactional
-    public DeliveryOfferDecisionResult accept(Long offerId, Long orderId, Long shipperId) {
+    public Optional<Long> accept(Long offerId, Long orderId, Long shipperId) {
         AssignmentOrderStateSnapshot order = orderService.lockForAssignmentProcessing(orderId);
         ShipperAssignmentEligibilitySnapshot shipper = shipperEligibilityService.lockForAssignment(shipperId);
         OrderMatching matching = loadMatching(orderId);
         DeliveryOffer offer = loadOwnedOffer(offerId, shipperId, matching);
 
         if (offer.getStatus() == DeliveryOfferStatus.ACCEPTED) {
-            return DeliveryOfferDecisionResult.alreadyAccepted(loadAssignmentId(offerId));
+            return Optional.of(loadAssignmentId(offerId));
         }
 
         requirePending(offer);
@@ -57,7 +57,7 @@ public class DeliveryOfferDecisionTransactionalService {
 
         if (offer.isExpiredAt(decidedAt)) {
             rejectAndContinueMatching(offer, matching, decidedAt);
-            return DeliveryOfferDecisionResult.expired();
+            return Optional.empty();
         }
 
         requireAvailable(shipper);
@@ -88,24 +88,22 @@ public class DeliveryOfferDecisionTransactionalService {
                 decidedAt
         ));
 
-        return DeliveryOfferDecisionResult.accepted(assignment.getId());
+        return Optional.of(assignment.getId());
     }
 
     @Transactional
-    public DeliveryOfferDecisionResult reject(Long offerId, Long orderId, Long shipperId) {
+    public void reject(Long offerId, Long orderId, Long shipperId) {
         AssignmentOrderStateSnapshot order = orderService.lockForAssignmentProcessing(orderId);
         OrderMatching matching = loadMatching(orderId);
         DeliveryOffer offer = loadOwnedOffer(offerId, shipperId, matching);
 
         if (offer.getStatus() == DeliveryOfferStatus.REJECTED) {
-            return DeliveryOfferDecisionResult.rejected();
+            return;
         }
 
         requirePending(offer);
         AssignmentStateGuard.requireConsistent(order, matching);
         rejectAndContinueMatching(offer, matching, Instant.now());
-
-        return DeliveryOfferDecisionResult.rejected();
     }
 
     private void rejectAndContinueMatching(DeliveryOffer offer, OrderMatching matching, Instant decidedAt) {

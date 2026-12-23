@@ -61,7 +61,7 @@ class OrderMatchingServiceTest {
         properties.setCandidateLimit(50);
         service = new OrderMatchingService(
                 locationQueryService, offerRepository, assignmentRepository,
-                new ShipperCandidateSelector(), transactionalService, properties);
+                transactionalService, properties);
 
         when(transactionalService.prepare(ORDER_ID)).thenReturn(Optional.of(ATTEMPT));
         when(locationQueryService.findNearby(any(), anyDouble(), anyInt()))

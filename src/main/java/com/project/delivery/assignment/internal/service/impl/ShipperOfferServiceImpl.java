@@ -7,7 +7,7 @@ import com.project.delivery.assignment.api.service.ShipperOfferService;
 import com.project.delivery.assignment.internal.entity.DeliveryOffer;
 import com.project.delivery.assignment.internal.mapper.DeliveryOfferMapper;
 import com.project.delivery.assignment.internal.repository.DeliveryOfferRepository;
-import com.project.delivery.assignment.internal.service.DeliveryOfferDecisionService;
+import com.project.delivery.assignment.internal.service.DeliveryOfferDecisionTransactionalService;
 import com.project.delivery.core.constant.BaseConstant;
 import com.project.delivery.core.constant.DeliveryOfferStatus;
 import com.project.delivery.core.constant.ErrorCode;
@@ -37,7 +37,7 @@ public class ShipperOfferServiceImpl
 
     private final DeliveryOfferRepository offerRepository;
     private final OrderAssignmentService orderService;
-    private final DeliveryOfferDecisionService decisionService;
+    private final DeliveryOfferDecisionTransactionalService decisionService;
     private final ShipperAssignmentService assignmentService;
     private final DeliveryOfferMapper offerMapper;
 
@@ -140,10 +140,12 @@ public class ShipperOfferServiceImpl
          * decisionService không mở outer transaction.
          * Transaction accept đã commit trước khi query Assignment.
          */
-        Long assignmentId = decisionService.accept(
-                shipperId,
-                offerId
-        );
+        Long assignmentId = decisionService
+                .accept(offerId, findOrderId(shipperId, offerId), shipperId)
+                .orElseThrow(() -> new BusinessException(
+                        HttpStatus.CONFLICT,
+                        ErrorCode.DELIVERY_OFFER_EXPIRED
+                ));
 
         ShipperAssignmentResponse response =
                 assignmentService.getCurrentAssignment(
@@ -170,10 +172,18 @@ public class ShipperOfferServiceImpl
         validateShipperId(shipperId);
         validateOfferId(offerId);
 
-        decisionService.reject(
-                shipperId,
-                offerId
-        );
+        decisionService.reject(offerId, findOrderId(shipperId, offerId), shipperId);
+    }
+
+    private Long findOrderId(
+            Long shipperId,
+            Long offerId
+    ) {
+        return offerRepository.findOrderIdByIdAndShipperId(offerId, shipperId)
+                .orElseThrow(() -> new BusinessException(
+                        HttpStatus.NOT_FOUND,
+                        ErrorCode.DELIVERY_OFFER_NOT_FOUND
+                ));
     }
 
     private Map<Long, OfferOrderPreview> getOrderPreviews(

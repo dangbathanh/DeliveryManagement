@@ -24,7 +24,6 @@ public class OrderMatchingService {
     private final NearbyShipperLocationQueryService locationQueryService;
     private final DeliveryOfferRepository offerRepository;
     private final DeliveryAssignmentRepository assignmentRepository;
-    private final ShipperCandidateSelector candidateSelector;
     private final OrderMatchingTransactionalService transactionalService;
     private final AssignmentMatchingProperties properties;
 
@@ -55,7 +54,11 @@ public class OrderMatchingService {
             return List.of();
         }
 
-        return candidateSelector.selectAvailable(nearby, findPreviouslyTried(attempt, nearby));
+        Set<Long> tried = findPreviouslyTried(attempt, nearby);
+
+        return nearby.stream()
+                .filter(candidate -> !tried.contains(candidate.shipperId()))
+                .toList();
     }
 
     private Set<Long> findPreviouslyTried(MatchingAttemptContext attempt, List<NearbyShipperLocation> nearby) {
