@@ -12,9 +12,7 @@ import com.project.delivery.wallet.internal.entity.ShipperWallet;
 import com.project.delivery.wallet.internal.entity.ShipperWalletEntry;
 import com.project.delivery.wallet.internal.repository.ShipperWalletEntryRepository;
 import com.project.delivery.wallet.internal.repository.ShipperWalletRepository;
-import com.project.delivery.wallet.internal.service.shipperwallet.ProvisioningTransactionalService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -28,7 +26,6 @@ public class PostingServiceImpl
 
     private final ShipperWalletRepository walletRepository;
     private final ShipperWalletEntryRepository entryRepository;
-    private final ProvisioningTransactionalService provisioningService;
 
     @Override
     public WalletPostingResult creditAvailable(
@@ -90,7 +87,7 @@ public class PostingServiceImpl
                 command.operationKey().trim();
 
         ShipperWallet wallet =
-                lockOrProvisionWallet(command.shipperId());
+                lockWallet(command.shipperId());
 
         requireValidWallet(wallet, command);
 
@@ -140,35 +137,12 @@ public class PostingServiceImpl
         return toResult(wallet, entry, false);
     }
 
-    private ShipperWallet lockOrProvisionWallet(
-            Long shipperId
-    ) {
-        DataIntegrityViolationException provisioningFailure =
-                null;
-
-        try {
-            provisioningService.provisionIfAbsent(
-                    shipperId
-            );
-        } catch (DataIntegrityViolationException exception) {
-            provisioningFailure = exception;
-        }
-
-        ShipperWallet wallet = walletRepository
+    private ShipperWallet lockWallet(Long shipperId) {
+        return walletRepository
                 .findByShipperIdForUpdate(shipperId)
-                .orElse(null);
-
-        if (wallet != null) {
-            return wallet;
-        }
-
-        if (provisioningFailure != null) {
-            throw provisioningFailure;
-        }
-
-        throw new IllegalStateException(
-                "Provisioned Shipper wallet was not found"
-        );
+                .orElseThrow(() -> new IllegalStateException(
+                        "Shipper wallet does not exist"
+                ));
     }
 
     private WalletPostingResult replay(

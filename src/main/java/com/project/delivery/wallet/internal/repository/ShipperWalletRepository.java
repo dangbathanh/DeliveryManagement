@@ -14,8 +14,6 @@ import java.util.Optional;
 public interface ShipperWalletRepository
         extends JpaRepository<ShipperWallet, Long> {
 
-    boolean existsByShipperId(Long shipperId);
-
     Optional<ShipperWallet> findByShipperId(Long shipperId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
