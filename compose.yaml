@@ -108,8 +108,30 @@ services:
       - kafka
       - kafka-connect
 
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.4
+    command: ["start-dev", "--import-realm"]
+    ports:
+      - "127.0.0.1:${KEYCLOAK_PORT_EXTERNAL:-8082}:8080"
+    environment:
+      KC_HOSTNAME: ${KEYCLOAK_BASE_URL:-http://localhost:8082}
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?KEYCLOAK_ADMIN_PASSWORD is required}
+      DELIVERY_BACKEND_CLIENT_SECRET: ${KEYCLOAK_BACKEND_CLIENT_SECRET:?KEYCLOAK_BACKEND_CLIENT_SECRET is required}
+      DELIVERY_WEB_BASE_URL: ${KEYCLOAK_WEB_BASE_URL:-http://localhost:3000}
+      DELIVERY_POSTMAN_ENABLED: ${KEYCLOAK_POSTMAN_CLIENT_ENABLED:-false}
+      DELIVERY_SMTP_HOST: ${MAIL_HOST:-smtp.gmail.com}
+      DELIVERY_SMTP_PORT: ${MAIL_PORT:-587}
+      DELIVERY_SMTP_USERNAME: ${MAIL_USERNAME:-}
+      DELIVERY_SMTP_PASSWORD: ${MAIL_PASSWORD:-}
+      DELIVERY_SMTP_FROM: ${KEYCLOAK_MAIL_FROM:-no-reply@delivery.local}
+    volumes:
+      - keycloak_data:/opt/keycloak/data
+      - ./docker/keycloak/import:/opt/keycloak/data/import:ro
+
 volumes:
   mariadb_data:
   redis_data:
   minio_data:
   kafka_data:
+  keycloak_data:
