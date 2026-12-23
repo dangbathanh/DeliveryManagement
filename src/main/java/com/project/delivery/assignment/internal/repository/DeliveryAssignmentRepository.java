@@ -142,16 +142,6 @@ public interface DeliveryAssignmentRepository
 
     Optional<DeliveryAssignment> findByOfferId(Long offerId);
 
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("""
-            SELECT assignment
-            FROM DeliveryAssignment assignment
-            WHERE assignment.offerId = :offerId
-            """)
-    Optional<DeliveryAssignment> findByOfferIdForUpdate(
-            @Param("offerId") Long offerId
-    );
-
     @Query("""
             SELECT DISTINCT assignment.shipperId
             FROM DeliveryAssignment assignment

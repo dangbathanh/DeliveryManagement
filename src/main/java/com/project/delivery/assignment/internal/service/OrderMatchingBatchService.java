@@ -35,14 +35,13 @@ public class OrderMatchingBatchService {
                         PageRequest.of(0, properties.getBatchSize())
                 );
 
-        if (candidates.isEmpty()) {
-            resetCursor();
-            return;
-        }
-
         for (OrderMatchingDueCandidateProjection candidate
                 : candidates) {
             processCandidate(candidate);
+        }
+
+        if (candidates.size() < properties.getBatchSize()) {
+            resetCursor();
         }
     }
 

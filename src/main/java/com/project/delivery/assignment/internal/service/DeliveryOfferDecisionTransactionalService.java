@@ -82,7 +82,7 @@ public class DeliveryOfferDecisionTransactionalService {
         );
 
         Optional<DeliveryAssignment> existingAssignment =
-                assignmentRepository.findByOfferIdForUpdate(
+                assignmentRepository.findByOfferId(
                         offerId
                 );
 
