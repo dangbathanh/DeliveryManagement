@@ -14,7 +14,6 @@ import com.project.delivery.core.constant.BaseConstant;
 import com.project.delivery.core.constant.DeliveryAssignmentStatus;
 import com.project.delivery.core.constant.DeliveryOfferStatus;
 import com.project.delivery.core.constant.OrderMatchingStatus;
-import com.project.delivery.core.constant.OrderStatus;
 import com.project.delivery.location.api.model.NearbyShipperLocation;
 import com.project.delivery.order.api.dto.response.AssignmentOrderStateSnapshot;
 import com.project.delivery.order.api.service.OrderAssignmentService;
@@ -52,7 +51,7 @@ public class OrderMatchingTransactionalService {
             return Optional.empty();
         }
 
-        requireCreatedOrder(order);
+        AssignmentStateGuard.requireConsistent(order, matching);
 
         Optional<DeliveryOffer> pendingOffer =
                 offerRepository.findByOrderIdAndStatus(orderId, DeliveryOfferStatus.PENDING);
@@ -94,7 +93,7 @@ public class OrderMatchingTransactionalService {
             return MatchingResult.STOPPED;
         }
 
-        requireCreatedOrder(order);
+        AssignmentStateGuard.requireConsistent(order, matching);
 
         if (!shipper.eligibleForNewAssignment() || isShipperBusy(candidate.shipperId())) {
             return MatchingResult.CANDIDATE_UNAVAILABLE;
@@ -157,12 +156,6 @@ public class OrderMatchingTransactionalService {
     private boolean isShipperBusy(Long shipperId) {
         return assignmentRepository.existsByShipperIdAndStatus(shipperId, DeliveryAssignmentStatus.ACTIVE)
                 || offerRepository.existsByShipperIdAndStatus(shipperId, DeliveryOfferStatus.PENDING);
-    }
-
-    private void requireCreatedOrder(AssignmentOrderStateSnapshot order) {
-        if (order.status() != OrderStatus.CREATED) {
-            throw new IllegalStateException("OFFERING Matching belongs to Order status " + order.status());
-        }
     }
 
     private OrderMatching loadMatching(Long orderId) {

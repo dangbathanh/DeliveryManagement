@@ -3,9 +3,7 @@ package com.project.delivery.assignment.internal.service;
 import com.project.delivery.assignment.api.event.OrderMatchingRetriedEvent;
 import com.project.delivery.assignment.internal.config.AssignmentMatchingProperties;
 import com.project.delivery.assignment.internal.entity.OrderMatching;
-import com.project.delivery.assignment.internal.repository.DeliveryOfferRepository;
 import com.project.delivery.assignment.internal.repository.OrderMatchingRepository;
-import com.project.delivery.core.constant.DeliveryOfferStatus;
 import com.project.delivery.core.constant.ErrorCode;
 import com.project.delivery.core.constant.OrderMatchingStatus;
 import com.project.delivery.core.constant.OrderStatus;
@@ -26,7 +24,6 @@ public class CustomerMatchingRetryTransactionalService {
 
     private final OrderAssignmentService orderService;
     private final OrderMatchingRepository matchingRepository;
-    private final DeliveryOfferRepository offerRepository;
     private final AssignmentMatchingProperties properties;
     private final ApplicationEventPublisher eventPublisher;
     private final OrderMatchingInitializationService matchingInitializationService;
@@ -38,10 +35,6 @@ public class CustomerMatchingRetryTransactionalService {
     ) {
         validateInput(orderId, customerId);
 
-        /*
-         * Thứ tự khóa:
-         * Order -> Matching -> pending Offer.
-         */
         AssignmentOrderStateSnapshot order =
                 orderService.lockOwnedForMatchingRetry(
                         orderId,
@@ -56,50 +49,22 @@ public class CustomerMatchingRetryTransactionalService {
         }
 
         OrderMatching matching = matchingRepository
-                .findByOrderIdForUpdate(orderId)
+                .findByOrderId(orderId)
                 .orElseGet(() -> matchingInitializationService.startForLockedOrder(order));
 
-        /*
-         * Request gọi lặp sau khi retry đã mở lại Matching.
-         */
+        AssignmentStateGuard.requireConsistent(order, matching);
+
         if (matching.getStatus()
                 == OrderMatchingStatus.OFFERING) {
             return;
         }
 
-        if (matching.getStatus()
-                != OrderMatchingStatus.EXHAUSTED) {
-            throw new BusinessException(
-                    HttpStatus.CONFLICT,
-                    ErrorCode.ORDER_MATCHING_RETRY_NOT_ALLOWED
-            );
-        }
-
-        boolean hasPendingOffer = offerRepository
-                .findByMatchingIdAndStatusForUpdate(
-                        matching.getId(),
-                        DeliveryOfferStatus.PENDING
-                )
-                .isPresent();
-
-        if (hasPendingOffer) {
-            throw new IllegalStateException(
-                    "EXHAUSTED Matching still has a pending Offer"
-            );
-        }
-
         Instant retriedAt = Instant.now();
 
-        boolean retried = matching.retry(
+        matching.retry(
                 retriedAt,
                 retriedAt.plus(properties.getSearchWindow())
         );
-
-        if (!retried) {
-            throw new IllegalStateException(
-                    "EXHAUSTED Matching was not retried"
-            );
-        }
 
         eventPublisher.publishEvent(
                 new OrderMatchingRetriedEvent(

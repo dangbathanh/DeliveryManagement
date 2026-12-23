@@ -113,67 +113,27 @@ public class DeliveryOffer extends BaseEntity {
         return !now.isBefore(expiresAt);
     }
 
-    public boolean accept(Instant acceptedAt) {
-        requireResponseTime(acceptedAt);
-
-        if (status == DeliveryOfferStatus.ACCEPTED) {
-            return false;
-        }
-
-        requirePending("accept");
-
+    public void accept(Instant acceptedAt) {
         if (isExpiredAt(acceptedAt)) {
-            throw new IllegalStateException(
-                    "Expired Offer cannot be accepted"
-            );
+            throw new IllegalStateException("Expired Offer cannot be accepted");
         }
 
-        status = DeliveryOfferStatus.ACCEPTED;
-        respondedAt = acceptedAt;
-        return true;
+        respond(DeliveryOfferStatus.ACCEPTED, acceptedAt);
     }
 
-    public boolean reject(Instant rejectedAt) {
-        requireResponseTime(rejectedAt);
-
-        if (status == DeliveryOfferStatus.REJECTED) {
-            return false;
-        }
-
-        requirePending("reject");
-
-        /*
-         * Manual reject và timeout cùng persist REJECTED.
-         * Vì vậy reject vẫn hợp lệ khi rejectedAt >= expiresAt.
-         */
-        status = DeliveryOfferStatus.REJECTED;
-        respondedAt = rejectedAt;
-        return true;
+    public void reject(Instant rejectedAt) {
+        respond(DeliveryOfferStatus.REJECTED, rejectedAt);
     }
 
-    public boolean cancel(Instant cancelledAt) {
-        requireResponseTime(cancelledAt);
-
-        if (status == DeliveryOfferStatus.CANCELLED) {
-            return false;
-        }
-
-        if (status != DeliveryOfferStatus.PENDING) {
-            return false;
-        }
-
-        status = DeliveryOfferStatus.CANCELLED;
-        respondedAt = cancelledAt;
-        return true;
+    public void cancel(Instant cancelledAt) {
+        respond(DeliveryOfferStatus.CANCELLED, cancelledAt);
     }
 
-    private void requirePending(String transition) {
-        if (status != DeliveryOfferStatus.PENDING) {
-            throw new IllegalStateException(
-                    "Offer cannot " + transition
-                            + " from status " + status
-            );
-        }
+    private void respond(DeliveryOfferStatus next, Instant respondedAt) {
+        requireResponseTime(respondedAt);
+
+        status = status.transitionTo(next);
+        this.respondedAt = respondedAt;
     }
 
     private void requireResponseTime(Instant responseTime) {

@@ -125,11 +125,6 @@ public interface DeliveryAssignmentRepository
             @Param("to") Instant to
     );
 
-    boolean existsByOrderIdAndStatus(
-            Long orderId,
-            DeliveryAssignmentStatus status
-    );
-
     boolean existsByShipperIdAndStatus(
             Long shipperId,
             DeliveryAssignmentStatus status
@@ -188,16 +183,6 @@ public interface DeliveryAssignmentRepository
     List<DeliveryAssignment> findByOrderIdInAndStatusIn(
             Collection<Long> orderIds,
             Collection<DeliveryAssignmentStatus> statuses
-    );
-
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("""
-        SELECT assignment
-        FROM DeliveryAssignment assignment
-        WHERE assignment.id = :assignmentId
-        """)
-    Optional<DeliveryAssignment> findByIdForUpdate(
-            @Param("assignmentId") Long assignmentId
     );
 
     Optional<DeliveryAssignment> findByOrderIdAndStatus(

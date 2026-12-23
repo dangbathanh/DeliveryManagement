@@ -11,7 +11,6 @@ import com.project.delivery.commission.api.service.AssignmentCommissionService;
 import com.project.delivery.core.constant.DeliveryAssignmentCancelledBy;
 import com.project.delivery.core.constant.DeliveryAssignmentStatus;
 import com.project.delivery.core.constant.ErrorCode;
-import com.project.delivery.core.constant.OrderMatchingStatus;
 import com.project.delivery.core.constant.OrderStatus;
 import com.project.delivery.core.exception.BusinessException;
 import com.project.delivery.order.api.dto.response.AssignmentOrderStateSnapshot;
@@ -24,7 +23,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
-import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -46,176 +44,56 @@ public class ShipperAssignmentCancellationTransactionalService {
             Long shipperId,
             String reason
     ) {
-        validateInput(assignmentId, orderId, shipperId);
-
-        /*
-         * Thứ tự khóa:
-         * Order -> Shipper -> Matching -> Assignment.
-         */
-        AssignmentOrderStateSnapshot order =
-                orderService.lockForAssignmentProcessing(orderId);
-
+        AssignmentOrderStateSnapshot order = orderService.lockForAssignmentProcessing(orderId);
         shipperEligibilityService.lockForAssignment(shipperId);
 
-        OrderMatching matching = matchingRepository
-                .findByOrderIdForUpdate(orderId)
-                .orElseThrow(() -> new IllegalStateException(
-                        "Assignment OrderMatching does not exist"
-                ));
-
         DeliveryAssignment assignment = assignmentRepository
-                .findByIdAndShipperIdForUpdate(
-                        assignmentId,
-                        shipperId
-                )
+                .findByIdAndShipperIdForUpdate(assignmentId, shipperId)
                 .orElseThrow(() -> new BusinessException(
                         HttpStatus.NOT_FOUND,
                         ErrorCode.DELIVERY_ASSIGNMENT_NOT_FOUND
                 ));
 
-        requireRouting(
-                assignmentId,
-                orderId,
-                shipperId,
-                matching,
-                assignment
-        );
-
-        if (assignment.getStatus()
-                == DeliveryAssignmentStatus.CANCELLED) {
-            if (assignment.getCancelledBy()
-                    != DeliveryAssignmentCancelledBy.SHIPPER) {
-                throw new BusinessException(
-                        HttpStatus.CONFLICT,
-                        ErrorCode.DELIVERY_ASSIGNMENT_CANCEL_NOT_ALLOWED
-                );
-            }
-
+        if (assignment.getStatus() == DeliveryAssignmentStatus.CANCELLED
+                && assignment.getCancelledBy() == DeliveryAssignmentCancelledBy.SHIPPER) {
             return assignment;
         }
 
-        if (assignment.getStatus()
-                != DeliveryAssignmentStatus.ACTIVE) {
+        if (assignment.getStatus() != DeliveryAssignmentStatus.ACTIVE || order.status() != OrderStatus.ASSIGNED) {
             throw new BusinessException(
                     HttpStatus.CONFLICT,
                     ErrorCode.DELIVERY_ASSIGNMENT_CANCEL_NOT_ALLOWED
             );
         }
 
-        /*
-         * Chỉ Assignment chưa pickup mới được hủy và phân lại.
-         * Sau pickup, Order đã chuyển PICKED_UP và Assignment
-         * có pickedUpAt nên trả lỗi nghiệp vụ 409.
-         */
-        if (order.status() != OrderStatus.ASSIGNED
-                || assignment.getPickedUpAt() != null) {
-            throw new BusinessException(
-                    HttpStatus.CONFLICT,
-                    ErrorCode.DELIVERY_ASSIGNMENT_CANCEL_NOT_ALLOWED
-            );
-        }
+        OrderMatching matching = matchingRepository.findByOrderIdForUpdate(orderId)
+                .orElseThrow(() -> new IllegalStateException("Order " + orderId + " has no Matching"));
 
-        if (matching.getStatus()
-                != OrderMatchingStatus.ASSIGNED) {
-            throw new IllegalStateException(
-                    "Active Assignment has inconsistent Matching"
-            );
-        }
+        AssignmentStateGuard.requireConsistent(order, matching, assignment);
 
         Instant cancelledAt = Instant.now();
 
-        boolean cancelled = assignment.cancelByShipper(
-                cancelledAt,
-                reason
-        );
-
-        if (!cancelled) {
-            throw new IllegalStateException(
-                    "Active Assignment was not cancelled"
-            );
-        }
-
+        assignment.cancelByShipper(cancelledAt, reason);
         orderService.releaseForReassignment(orderId);
+        matching.reassign(cancelledAt, cancelledAt.plus(properties.getSearchWindow()));
 
-        boolean reassigned = matching.reassign(
-                cancelledAt,
-                cancelledAt.plus(properties.getSearchWindow())
-        );
+        commissionService.release(new SettleAssignmentCommissionCommand(
+                assignmentId,
+                orderId,
+                shipperId,
+                cancelledAt
+        ));
 
-        if (!reassigned) {
-            throw new IllegalStateException(
-                    "Assigned Matching was not reopened"
-            );
-        }
-
-        commissionService.release(
-                new SettleAssignmentCommissionCommand(
-                        assignment.getId(),
-                        assignment.getOrderId(),
-                        assignment.getShipperId(),
-                        cancelledAt
-                )
-        );
-
-        eventPublisher.publishEvent(
-                new DeliveryAssignmentCancelledEvent(
-                        assignment.getId(),
-                        assignment.getOrderId(),
-                        order.orderCode(),
-                        assignment.getShipperId(),
-                        order.customerId(),
-                        assignment.getCancelledBy(),
-                        cancelledAt
-                )
-        );
+        eventPublisher.publishEvent(new DeliveryAssignmentCancelledEvent(
+                assignmentId,
+                orderId,
+                order.orderCode(),
+                shipperId,
+                order.customerId(),
+                assignment.getCancelledBy(),
+                cancelledAt
+        ));
 
         return assignment;
-    }
-
-    private void requireRouting(
-            Long assignmentId,
-            Long orderId,
-            Long shipperId,
-            OrderMatching matching,
-            DeliveryAssignment assignment
-    ) {
-        boolean valid =
-                Objects.equals(
-                        assignment.getId(),
-                        assignmentId
-                )
-                        && Objects.equals(
-                        assignment.getOrderId(),
-                        orderId
-                )
-                        && Objects.equals(
-                        assignment.getShipperId(),
-                        shipperId
-                )
-                        && Objects.equals(
-                        matching.getOrderId(),
-                        orderId
-                );
-
-        if (!valid) {
-            throw new IllegalStateException(
-                    "Assignment routing does not match stored state"
-            );
-        }
-    }
-
-    private void validateInput(
-            Long assignmentId,
-            Long orderId,
-            Long shipperId
-    ) {
-        if (assignmentId == null || assignmentId <= 0
-                || orderId == null || orderId <= 0
-                || shipperId == null || shipperId <= 0) {
-            throw new BusinessException(
-                    HttpStatus.BAD_REQUEST,
-                    ErrorCode.VALIDATE_ERROR
-            );
-        }
     }
 }

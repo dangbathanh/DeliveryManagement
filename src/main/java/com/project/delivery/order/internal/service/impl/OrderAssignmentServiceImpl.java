@@ -64,24 +64,7 @@ public class OrderAssignmentServiceImpl
 
         Order order = findOrderForUpdate(orderId);
 
-        if (order.getStatus() == OrderStatus.ASSIGNED) {
-            return;
-        }
-
-        if (order.getStatus() != OrderStatus.CREATED) {
-            throw new BusinessException(
-                    HttpStatus.CONFLICT,
-                    ErrorCode.ORDER_ASSIGNMENT_NOT_ALLOWED
-            );
-        }
-
-        boolean assigned = order.assign();
-
-        if (!assigned) {
-            throw new IllegalStateException(
-                    "Eligible Order was not assigned"
-            );
-        }
+        order.assign();
 
         eventPublisher.publishEvent(
                 new OrderAssignedEvent(
@@ -179,26 +162,7 @@ public class OrderAssignmentServiceImpl
     public void releaseForReassignment(Long orderId) {
         validateOrderId(orderId);
 
-        Order order = findOrderForUpdate(orderId);
-
-        if (order.getStatus() == OrderStatus.CREATED) {
-            return;
-        }
-
-        if (order.getStatus() != OrderStatus.ASSIGNED) {
-            throw new BusinessException(
-                    HttpStatus.CONFLICT,
-                    ErrorCode.ORDER_ASSIGNMENT_NOT_ALLOWED
-            );
-        }
-
-        boolean released = order.releaseForReassignment();
-
-        if (!released) {
-            throw new IllegalStateException(
-                    "ASSIGNED Order was not released for reassignment"
-            );
-        }
+        findOrderForUpdate(orderId).releaseForReassignment();
     }
 
     @Override
@@ -228,11 +192,7 @@ public class OrderAssignmentServiceImpl
             );
         }
 
-        if (!order.markPickedUp(pickedUpAt)) {
-            throw new IllegalStateException(
-                    "ASSIGNED Order was not marked as picked up"
-            );
-        }
+        order.markPickedUp(pickedUpAt);
 
         eventPublisher.publishEvent(
                 new OrderPickedUpEvent(
@@ -275,11 +235,7 @@ public class OrderAssignmentServiceImpl
             );
         }
 
-        if (!order.startDelivery(deliveryStartedAt)) {
-            throw new IllegalStateException(
-                    "PICKED_UP Order was not moved to IN_DELIVERY"
-            );
-        }
+        order.startDelivery(deliveryStartedAt);
 
         eventPublisher.publishEvent(
                 new OrderDeliveryStartedEvent(
@@ -319,11 +275,7 @@ public class OrderAssignmentServiceImpl
             );
         }
 
-        if (!order.markDelivered(deliveredAt)) {
-            throw new IllegalStateException(
-                    "IN_DELIVERY Order was not marked as delivered"
-            );
-        }
+        order.markDelivered(deliveredAt);
 
         eventPublisher.publishEvent(
                 new OrderDeliveredEvent(

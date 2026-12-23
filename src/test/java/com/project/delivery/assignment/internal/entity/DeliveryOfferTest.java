@@ -1,5 +1,6 @@
 package com.project.delivery.assignment.internal.entity;
 
+import com.project.delivery.core.constant.DeliveryOfferStatus;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -17,7 +18,10 @@ class DeliveryOfferTest {
         DeliveryOffer offer = offerExpiringAfter(23);
 
         assertEquals(OFFERED_AT.plusSeconds(20), offer.getDisplayExpiresAt());
-        assertTrue(offer.accept(OFFERED_AT.plusSeconds(22)));
+
+        offer.accept(OFFERED_AT.plusSeconds(22));
+
+        assertEquals(DeliveryOfferStatus.ACCEPTED, offer.getStatus());
     }
 
     @Test

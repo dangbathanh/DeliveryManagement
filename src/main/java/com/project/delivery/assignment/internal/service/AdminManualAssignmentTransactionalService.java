@@ -3,7 +3,6 @@ package com.project.delivery.assignment.internal.service;
 import com.project.delivery.assignment.api.event.DeliveryAssignmentCancelledEvent;
 import com.project.delivery.assignment.api.event.DeliveryAssignmentCreatedEvent;
 import com.project.delivery.assignment.internal.entity.DeliveryAssignment;
-import com.project.delivery.assignment.internal.entity.DeliveryOffer;
 import com.project.delivery.assignment.internal.entity.OrderMatching;
 import com.project.delivery.assignment.internal.model.AdminManualAssignmentResult;
 import com.project.delivery.assignment.internal.repository.DeliveryAssignmentRepository;
@@ -12,7 +11,10 @@ import com.project.delivery.assignment.internal.repository.OrderMatchingReposito
 import com.project.delivery.commission.api.dto.request.HoldAssignmentCommissionCommand;
 import com.project.delivery.commission.api.dto.request.SettleAssignmentCommissionCommand;
 import com.project.delivery.commission.api.service.AssignmentCommissionService;
-import com.project.delivery.core.constant.*;
+import com.project.delivery.core.constant.DeliveryAssignmentStatus;
+import com.project.delivery.core.constant.DeliveryOfferStatus;
+import com.project.delivery.core.constant.ErrorCode;
+import com.project.delivery.core.constant.OrderStatus;
 import com.project.delivery.core.exception.BusinessException;
 import com.project.delivery.order.api.dto.response.AssignmentOrderStateSnapshot;
 import com.project.delivery.order.api.service.OrderAssignmentService;
@@ -29,7 +31,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.stream.Stream;
 
 @Service
@@ -55,221 +56,67 @@ public class AdminManualAssignmentTransactionalService {
     ) {
         validateInput(orderId, targetShipperId);
 
-        /*
-         * Lock Order trước để chặn mọi command khác của cùng Order.
-         */
-        AssignmentOrderStateSnapshot order =
-                orderService.lockForAssignmentProcessing(orderId);
+        AssignmentOrderStateSnapshot order = orderService.lockForAssignmentProcessing(orderId);
 
-        if (order.status() != OrderStatus.CREATED
-                && order.status() != OrderStatus.ASSIGNED) {
-            throw new BusinessException(
-                    HttpStatus.CONFLICT,
-                    ErrorCode.MANUAL_ASSIGNMENT_NOT_ALLOWED
-            );
+        if (order.status() != OrderStatus.CREATED && order.status() != OrderStatus.ASSIGNED) {
+            throw new BusinessException(HttpStatus.CONFLICT, ErrorCode.MANUAL_ASSIGNMENT_NOT_ALLOWED);
         }
 
-        DeliveryAssignment routing = null;
+        DeliveryAssignment previous = assignmentRepository
+                .findByOrderIdAndStatus(orderId, DeliveryAssignmentStatus.ACTIVE)
+                .orElse(null);
 
-        if (order.status() == OrderStatus.ASSIGNED) {
-            routing = assignmentRepository
-                    .findByOrderIdAndStatus(
-                            orderId,
-                            DeliveryAssignmentStatus.ACTIVE
-                    )
-                    .orElseThrow(() ->
-                            new IllegalStateException(
-                                    "ASSIGNED Order has no active Assignment"
-                            )
-                    );
-
-            if (routing.getPickedUpAt() != null) {
-                throw new BusinessException(
-                        HttpStatus.CONFLICT,
-                        ErrorCode.MANUAL_ASSIGNMENT_NOT_ALLOWED
-                );
-            }
-        } else if (assignmentRepository.existsByOrderIdAndStatus(
-                orderId,
-                DeliveryAssignmentStatus.ACTIVE
-        )) {
-            throw new IllegalStateException(
-                    "CREATED Order has an active Assignment"
-            );
-        }
-
-        Long previousShipperId =
-                routing == null ? null : routing.getShipperId();
-
-        /*
-         * Lock các Shipper theo ID tăng dần để tránh deadlock
-         * khi hai Admin đồng thời đổi chéo Shipper.
-         */
-        ShipperAssignmentEligibilitySnapshot target =
-                lockShippersInOrder(
-                        previousShipperId,
-                        targetShipperId
-                );
-
-        OrderMatching matching = matchingRepository
-                .findByOrderIdForUpdate(orderId)
-                .orElseGet(() -> matchingInitializationService.startForLockedOrder(order));
-
-        DeliveryAssignment previous =
-                routing == null
-                        ? null
-                        : assignmentRepository
-                        .findByIdForUpdate(routing.getId())
-                        .orElseThrow(() ->
-                                new IllegalStateException(
-                                        "Active Assignment disappeared"
-                                )
-                        );
-
-        requireConsistentState(
-                order,
-                matching,
-                previous
+        ShipperAssignmentEligibilitySnapshot target = lockShippersInOrder(
+                previous == null ? null : previous.getShipperId(),
+                targetShipperId
         );
 
-        /*
-         * Idempotent theo desired state: đã đúng Shipper thì no-op.
-         */
-        if (previous != null
-                && previous.getShipperId()
-                .equals(targetShipperId)) {
-            return new AdminManualAssignmentResult(
-                    previous,
-                    false
-            );
+        OrderMatching matching = matchingRepository.findByOrderId(orderId)
+                .orElseGet(() -> matchingInitializationService.startForLockedOrder(order));
+
+        AssignmentStateGuard.requireConsistent(order, matching, previous);
+
+        if (previous != null && previous.getShipperId().equals(targetShipperId)) {
+            return new AdminManualAssignmentResult(previous, false);
         }
 
-        /*
-         * Manual dispatch không yêu cầu ONLINE,
-         * nhưng Shipper vẫn phải ACTIVE.
-         */
         if (target.accessStatus() != ShipperAccessStatus.ACTIVE
-                || target.onboardingStatus()
-                != ShipperOnboardingStatus.APPROVED) {
-            throw new BusinessException(
-                    HttpStatus.CONFLICT,
-                    ErrorCode.MANUAL_ASSIGNMENT_SHIPPER_UNAVAILABLE
-            );
+                || target.onboardingStatus() != ShipperOnboardingStatus.APPROVED) {
+            throw new BusinessException(HttpStatus.CONFLICT, ErrorCode.MANUAL_ASSIGNMENT_SHIPPER_UNAVAILABLE);
         }
 
         Instant assignedAt = Instant.now();
 
-        Optional<DeliveryOffer> pendingOffer =
-                offerRepository
-                        .findByMatchingIdAndStatusForUpdate(
-                                matching.getId(),
-                                DeliveryOfferStatus.PENDING
-                        );
+        offerRepository.findByOrderIdAndStatus(orderId, DeliveryOfferStatus.PENDING)
+                .ifPresent(offer -> offer.cancel(assignedAt));
 
-        if (order.status() == OrderStatus.ASSIGNED
-                && pendingOffer.isPresent()) {
-            throw new IllegalStateException(
-                    "ASSIGNED Matching still has a pending Offer"
-            );
-        }
-
-        pendingOffer.ifPresent(offer -> {
-            if (!offer.getOrderId().equals(orderId)) {
-                throw new IllegalStateException(
-                        "Pending Offer belongs to another Order"
-                );
-            }
-
-            if (!offer.cancel(assignedAt)) {
-                throw new IllegalStateException(
-                        "Pending Offer could not be cancelled"
-                );
-            }
-        });
-
-        /*
-         * Sau khi Offer của Order hiện tại đã bị cancel,
-         * một pending Offer còn lại phải thuộc Order khác.
-         * Target Shipper đang được lock nên không thể phát sinh
-         * pending Offer mới trong lúc kiểm tra.
-         */
-        if (offerRepository.existsByShipperIdAndStatus(
-                targetShipperId,
-                DeliveryOfferStatus.PENDING
-        )) {
-            throw new BusinessException(
-                    HttpStatus.CONFLICT,
-                    ErrorCode.MANUAL_ASSIGNMENT_SHIPPER_UNAVAILABLE
-            );
-        }
-
-        if (assignmentRepository.existsByShipperIdAndStatus(
-                targetShipperId,
-                DeliveryAssignmentStatus.ACTIVE
-        )) {
-            throw new BusinessException(
-                    HttpStatus.CONFLICT,
-                    ErrorCode.MANUAL_ASSIGNMENT_SHIPPER_UNAVAILABLE
-            );
-        }
+        requireNotBusy(targetShipperId);
 
         if (previous != null) {
             requireReassignmentReason(reason);
-
-            if (!previous.cancelByAdmin(
-                    assignedAt,
-                    reason
-            )) {
-                throw new IllegalStateException(
-                        "Previous Assignment was not cancelled"
-                );
-            }
-
+            previous.cancelByAdmin(assignedAt, reason);
             orderService.releaseForReassignment(orderId);
-
-            /*
-             * Giải phóng generated active_order_id và
-             * active_shipper_id trước khi insert Assignment mới.
-             */
             assignmentRepository.flush();
         }
 
         orderService.assign(orderId, assignedAt);
+        matching.assignManually(assignedAt);
 
-        if (!matching.assignManually(assignedAt)) {
-            throw new IllegalStateException(
-                    "Matching was not manually assigned"
-            );
+        DeliveryAssignment assignment = assignmentRepository.saveAndFlush(
+                DeliveryAssignment.createManually(orderId, targetShipperId, assignedAt)
+        );
+
+        applyCommission(order, previous, assignment, assignedAt);
+        publishEvents(order, previous, assignment, assignedAt);
+
+        return new AdminManualAssignmentResult(assignment, true);
+    }
+
+    private void requireNotBusy(Long shipperId) {
+        if (offerRepository.existsByShipperIdAndStatus(shipperId, DeliveryOfferStatus.PENDING)
+                || assignmentRepository.existsByShipperIdAndStatus(shipperId, DeliveryAssignmentStatus.ACTIVE)) {
+            throw new BusinessException(HttpStatus.CONFLICT, ErrorCode.MANUAL_ASSIGNMENT_SHIPPER_UNAVAILABLE);
         }
-
-        DeliveryAssignment assignment =
-                DeliveryAssignment.createManually(
-                        orderId,
-                        targetShipperId,
-                        assignedAt
-                );
-
-        assignment =
-                assignmentRepository.saveAndFlush(assignment);
-
-        applyCommission(
-                order,
-                previous,
-                assignment,
-                assignedAt
-        );
-
-        publishEvents(
-                order,
-                previous,
-                assignment,
-                assignedAt
-        );
-
-        return new AdminManualAssignmentResult(
-                assignment,
-                true
-        );
     }
 
     private ShipperAssignmentEligibilitySnapshot
@@ -303,50 +150,6 @@ public class AdminManualAssignmentTransactionalService {
         }
 
         return target;
-    }
-
-    private void requireConsistentState(
-            AssignmentOrderStateSnapshot order,
-            OrderMatching matching,
-            DeliveryAssignment previous
-    ) {
-        if (!matching.getOrderId().equals(order.orderId())) {
-            throw new IllegalStateException(
-                    "Matching belongs to another Order"
-            );
-        }
-
-        if (order.status() == OrderStatus.CREATED) {
-            boolean matchingAllowed =
-                    matching.getStatus()
-                            == OrderMatchingStatus.OFFERING
-                            || matching.getStatus()
-                            == OrderMatchingStatus.EXHAUSTED;
-
-            if (previous != null || !matchingAllowed) {
-                throw new IllegalStateException(
-                        "CREATED Order has inconsistent Assignment state"
-                );
-            }
-
-            return;
-        }
-
-        boolean consistent =
-                previous != null
-                        && previous.getStatus()
-                        == DeliveryAssignmentStatus.ACTIVE
-                        && previous.getPickedUpAt() == null
-                        && previous.getOrderId()
-                        .equals(order.orderId())
-                        && matching.getStatus()
-                        == OrderMatchingStatus.ASSIGNED;
-
-        if (!consistent) {
-            throw new IllegalStateException(
-                    "ASSIGNED Order has inconsistent Assignment state"
-            );
-        }
     }
 
     private void requireReassignmentReason(String reason) {

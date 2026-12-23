@@ -14,8 +14,6 @@ import com.project.delivery.commission.api.service.AssignmentCommissionService;
 import com.project.delivery.core.constant.DeliveryAssignmentStatus;
 import com.project.delivery.core.constant.DeliveryOfferStatus;
 import com.project.delivery.core.constant.ErrorCode;
-import com.project.delivery.core.constant.OrderMatchingStatus;
-import com.project.delivery.core.constant.OrderStatus;
 import com.project.delivery.core.exception.BusinessException;
 import com.project.delivery.order.api.dto.response.AssignmentOrderStateSnapshot;
 import com.project.delivery.order.api.service.OrderAssignmentService;
@@ -52,7 +50,8 @@ public class DeliveryOfferDecisionTransactionalService {
             return DeliveryOfferDecisionResult.alreadyAccepted(loadAssignmentId(offerId));
         }
 
-        requirePending(order, matching, offer);
+        requirePending(offer);
+        AssignmentStateGuard.requireConsistent(order, matching);
 
         Instant decidedAt = Instant.now();
 
@@ -102,7 +101,8 @@ public class DeliveryOfferDecisionTransactionalService {
             return DeliveryOfferDecisionResult.rejected();
         }
 
-        requirePending(order, matching, offer);
+        requirePending(offer);
+        AssignmentStateGuard.requireConsistent(order, matching);
         rejectAndContinueMatching(offer, matching, Instant.now());
 
         return DeliveryOfferDecisionResult.rejected();
@@ -139,15 +139,9 @@ public class DeliveryOfferDecisionTransactionalService {
                 .orElseThrow(() -> new IllegalStateException("Accepted Offer " + offerId + " has no Assignment"));
     }
 
-    private void requirePending(AssignmentOrderStateSnapshot order, OrderMatching matching, DeliveryOffer offer) {
+    private void requirePending(DeliveryOffer offer) {
         if (!offer.isPending()) {
             throw new BusinessException(HttpStatus.CONFLICT, ErrorCode.DELIVERY_OFFER_NOT_PENDING);
-        }
-
-        if (order.status() != OrderStatus.CREATED || matching.getStatus() != OrderMatchingStatus.OFFERING) {
-            throw new IllegalStateException(
-                    "Pending Offer has Order " + order.status() + " and Matching " + matching.getStatus()
-            );
         }
     }
 
