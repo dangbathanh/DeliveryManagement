@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.*;
  *
  * Kiểm tra:
  * - Tạo registration data với input hợp lệ.
- * - Phone number, username và password hash không được null,
+ * - Phone number và username không được null,
  *   rỗng hoặc chỉ chứa khoảng trắng.
  */
 
@@ -20,7 +20,6 @@ class CustomerRegistrationDataTest {
 
     private static final String PHONE_NUMBER = "0912345678";
     private static final String USERNAME = "customer-name";
-    private static final String PASSWORD_HASH = "encoded-password";
 
     @Test
     void constructor_whenInputValid_createsRegistrationData() {
@@ -28,8 +27,7 @@ class CustomerRegistrationDataTest {
         CustomerRegistrationData data =
                 new CustomerRegistrationData(
                         PHONE_NUMBER,
-                        USERNAME,
-                        PASSWORD_HASH
+                        USERNAME
                 );
 
         // Assert
@@ -41,10 +39,6 @@ class CustomerRegistrationDataTest {
                 () -> assertEquals(
                         USERNAME,
                         data.username()
-                ),
-                () -> assertEquals(
-                        PASSWORD_HASH,
-                        data.passwordHash()
                 )
         );
     }
@@ -59,8 +53,7 @@ class CustomerRegistrationDataTest {
                 IllegalArgumentException.class,
                 () -> new CustomerRegistrationData(
                         invalidPhoneNumber,
-                        USERNAME,
-                        PASSWORD_HASH
+                        USERNAME
                 )
         );
     }
@@ -75,24 +68,7 @@ class CustomerRegistrationDataTest {
                 IllegalArgumentException.class,
                 () -> new CustomerRegistrationData(
                         PHONE_NUMBER,
-                        invalidUsername,
-                        PASSWORD_HASH
-                )
-        );
-    }
-
-    @ParameterizedTest
-    @NullAndEmptySource
-    @ValueSource(strings = {" ", "   ", "\t"})
-    void constructor_whenPasswordHashHasNoText_throwsException(
-            String invalidPasswordHash
-    ) {
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> new CustomerRegistrationData(
-                        PHONE_NUMBER,
-                        USERNAME,
-                        invalidPasswordHash
+                        invalidUsername
                 )
         );
     }

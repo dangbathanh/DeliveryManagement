@@ -136,8 +136,7 @@ class PendingRegistrationWriteResultTest {
                 AccountType.SHIPPER,
                 "shipper@example.com",
                 new ShipperRegistrationData(
-                        "0912345678",
-                        "encoded-password"
+                        "0912345678"
                 ),
                 "encoded-otp",
                 NOW

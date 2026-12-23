@@ -20,13 +20,16 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.AuditorAware;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.repository.config.EnableJpaAuditing;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.mariadb.MariaDBContainer;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -43,7 +46,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class ShipperRegistrationAccountTransactionalServiceIntegrationTest {
     private static final String EMAIL = "shipper@example.com";
     private static final String PHONE = "0901234567";
-    private static final String PASSWORD_HASH = "encoded-password";
+    private static final String KEYCLOAK_USER_ID = "0b7c1e0e-6a0f-4c55-9d55-8a3f5c1f0a11";
 
     @Container
     @ServiceConnection
@@ -62,14 +65,14 @@ class ShipperRegistrationAccountTransactionalServiceIntegrationTest {
 
     @Test
     void createAccount_whenIdentifiersAreAvailable_persistsInitialShipperState() {
-        CreatedShipperAccount result = service.createAccount(pending(EMAIL, PHONE));
+        CreatedShipperAccount result = service.createAccount(pending(EMAIL, PHONE), KEYCLOAK_USER_ID);
         entityManager.clear();
 
         Shipper stored = repository.findById(result.shipperId()).orElseThrow();
         assertAll(
                 () -> assertEquals(EMAIL, stored.getEmail()),
                 () -> assertEquals(PHONE, stored.getPhoneNumber()),
-                () -> assertEquals(PASSWORD_HASH, stored.getPassword()),
+                () -> assertEquals(KEYCLOAK_USER_ID, stored.getKeycloakUserId()),
                 () -> assertEquals(ShipperAccessStatus.ACTIVE, result.accessStatus()),
                 () -> assertEquals(ShipperAccessStatus.ACTIVE, stored.getAccessStatus()),
                 () -> assertEquals(ShipperOnboardingStatus.PENDING_PROFILE, stored.getOnboardingStatus()),
@@ -83,7 +86,7 @@ class ShipperRegistrationAccountTransactionalServiceIntegrationTest {
 
         BusinessException exception = assertThrows(
                 BusinessException.class,
-                () -> service.createAccount(pending(EMAIL, PHONE))
+                () -> service.createAccount(pending(EMAIL, PHONE), KEYCLOAK_USER_ID)
         );
 
         assertEquals(
@@ -98,7 +101,7 @@ class ShipperRegistrationAccountTransactionalServiceIntegrationTest {
 
         BusinessException exception = assertThrows(
                 BusinessException.class,
-                () -> service.createAccount(pending(EMAIL, PHONE))
+                () -> service.createAccount(pending(EMAIL, PHONE), KEYCLOAK_USER_ID)
         );
 
         assertEquals(
@@ -114,7 +117,7 @@ class ShipperRegistrationAccountTransactionalServiceIntegrationTest {
 
         assertThrows(
                 DataIntegrityViolationException.class,
-                () -> service.createAccount(pending(EMAIL, PHONE))
+                () -> service.createAccount(pending(EMAIL, PHONE), KEYCLOAK_USER_ID)
         );
     }
 
@@ -125,7 +128,7 @@ class ShipperRegistrationAccountTransactionalServiceIntegrationTest {
 
         assertThrows(
                 DataIntegrityViolationException.class,
-                () -> service.createAccount(pending(EMAIL, PHONE))
+                () -> service.createAccount(pending(EMAIL, PHONE), KEYCLOAK_USER_ID)
         );
     }
 
@@ -145,6 +148,66 @@ class ShipperRegistrationAccountTransactionalServiceIntegrationTest {
         );
     }
 
+    @Test
+    void database_whenKeycloakUserIdIsDuplicated_rejectsInsert() {
+        Shipper first = Shipper.builder()
+                .email(EMAIL)
+                .phoneNumber(PHONE)
+                .keycloakUserId(KEYCLOAK_USER_ID)
+                .build();
+        Shipper duplicate = Shipper.builder()
+                .email("another@example.com")
+                .phoneNumber("0911111111")
+                .keycloakUserId(KEYCLOAK_USER_ID)
+                .build();
+
+        assertDatabaseRejectsDuplicate(first, duplicate);
+    }
+
+    @Test
+    void findKeycloakSyncPendingIds_returnsOnlyPendingShippersAfterCursor() {
+        Shipper first = repository.saveAndFlush(shipper("first@example.com", "0911111111"));
+        Shipper synchronizedShipper = shipper("second@example.com", "0922222222");
+        synchronizedShipper.completeKeycloakSync(true);
+        repository.saveAndFlush(synchronizedShipper);
+        Shipper third = repository.saveAndFlush(shipper("third@example.com", "0933333333"));
+
+        assertAll(
+                () -> assertEquals(
+                        List.of(first.getId(), third.getId()),
+                        repository.findKeycloakSyncPendingIds(0L, PageRequest.ofSize(10))
+                ),
+                () -> assertEquals(
+                        List.of(third.getId()),
+                        repository.findKeycloakSyncPendingIds(first.getId(), PageRequest.ofSize(10))
+                )
+        );
+    }
+
+    @Test
+    void findExpiredSuspensionIds_returnsOnlyExpiredSuspensions() {
+        Instant now = Instant.parse("2027-01-10T00:00:00Z");
+        Shipper expired = approvedShipper("expired@example.com", "0911111111");
+        assertTrue(expired.suspend(now.minusSeconds(60), "reason", null, now.minusSeconds(3600)));
+        Shipper suspended = approvedShipper("suspended@example.com", "0922222222");
+        assertTrue(suspended.suspend(now.plusSeconds(60), "reason", null, now.minusSeconds(3600)));
+        repository.saveAllAndFlush(List.of(expired, suspended));
+
+        assertEquals(
+                List.of(expired.getId()),
+                repository.findExpiredSuspensionIds(now, 0L, PageRequest.ofSize(10))
+        );
+    }
+
+    private Shipper approvedShipper(String email, String phone) {
+        return Shipper.builder()
+                .email(email)
+                .phoneNumber(phone)
+                .keycloakUserId(UUID.randomUUID().toString())
+                .onboardingStatus(ShipperOnboardingStatus.APPROVED)
+                .build();
+    }
+
     private void assertDatabaseRejectsDuplicate(Shipper first, Shipper duplicate) {
         repository.saveAndFlush(first);
         entityManager.clear();
@@ -158,7 +221,7 @@ class ShipperRegistrationAccountTransactionalServiceIntegrationTest {
         return ShipperPendingRegistration.start(
                 AccountType.SHIPPER,
                 email,
-                new ShipperRegistrationData(phone, PASSWORD_HASH),
+                new ShipperRegistrationData(phone),
                 "encoded-otp",
                 Instant.now()
         );
@@ -175,7 +238,7 @@ class ShipperRegistrationAccountTransactionalServiceIntegrationTest {
         return Shipper.builder()
                 .email(email)
                 .phoneNumber(phone)
-                .password(PASSWORD_HASH)
+                .keycloakUserId(UUID.randomUUID().toString())
                 .build();
     }
 

@@ -31,8 +31,7 @@ class ShipperPendingRegistrationTest {
 
     private static final ShipperRegistrationData REGISTRATION_DATA =
             new ShipperRegistrationData(
-                        "0912345678",
-                        "encoded-password"
+                        "0912345678"
                 );
 
     @Test
@@ -197,8 +196,7 @@ class ShipperPendingRegistrationTest {
 
         ShipperRegistrationData latestData =
                 new ShipperRegistrationData(
-                        "0987654321",
-                        "new-encoded-password"
+                        "0987654321"
                 );
 
         // Act
@@ -234,8 +232,7 @@ class ShipperPendingRegistrationTest {
 
         ShipperRegistrationData latestData =
                 new ShipperRegistrationData(
-                        "0987654321",
-                        "new-encoded-password"
+                        "0987654321"
                 );
 
         // Act + Assert
