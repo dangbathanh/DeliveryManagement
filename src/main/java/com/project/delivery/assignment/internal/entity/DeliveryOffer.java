@@ -1,5 +1,6 @@
 package com.project.delivery.assignment.internal.entity;
 
+import com.project.delivery.core.constant.BaseConstant;
 import com.project.delivery.core.constant.DeliveryOfferStatus;
 import com.project.delivery.core.entity.BaseEntity;
 import jakarta.persistence.Column;
@@ -96,6 +97,15 @@ public class DeliveryOffer extends BaseEntity {
 
     public boolean isPending() {
         return status == DeliveryOfferStatus.PENDING;
+    }
+
+    public Instant getDisplayExpiresAt() {
+        Instant displayExpiresAt =
+                offeredAt.plus(BaseConstant.DELIVERY_OFFER_TTL);
+
+        return displayExpiresAt.isBefore(expiresAt)
+                ? displayExpiresAt
+                : expiresAt;
     }
 
     public boolean isExpiredAt(Instant now) {

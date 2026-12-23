@@ -2,6 +2,7 @@ package com.project.delivery.assignment.internal.service;
 
 import com.project.delivery.assignment.api.event.DeliveryAssignmentCancelledEvent;
 import com.project.delivery.assignment.api.event.OrderMatchingRetriedEvent;
+import com.project.delivery.assignment.internal.event.DeliveryOfferRejectedEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;
@@ -34,6 +35,28 @@ public class OrderMatchingEventListener {
             DeliveryAssignmentCancelledEvent event
     ) {
         processAfterCommit(event.orderId());
+    }
+
+    @Async
+    @TransactionalEventListener(
+            phase = TransactionPhase.AFTER_COMMIT
+    )
+    public void processRejectedOffer(
+            DeliveryOfferRejectedEvent event
+    ) {
+        try {
+            matchingService.process(
+                    event.matchingId(),
+                    event.orderId()
+            );
+        } catch (RuntimeException exception) {
+            log.error(
+                    "Order matching after Offer rejection failed, scheduler will retry matchingId={} orderId={}",
+                    event.matchingId(),
+                    event.orderId(),
+                    exception
+            );
+        }
     }
 
     private void processAfterCommit(Long orderId) {

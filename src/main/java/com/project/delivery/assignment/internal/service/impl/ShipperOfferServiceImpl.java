@@ -66,7 +66,9 @@ public class ShipperOfferServiceImpl
                         .findByShipperIdAndStatusAndExpiresAtAfter(
                                 shipperId,
                                 DeliveryOfferStatus.PENDING,
-                                Instant.now(),
+                                Instant.now().plus(
+                                        BaseConstant.DELIVERY_OFFER_GRACE_PERIOD
+                                ),
                                 pageRequest
                         );
 

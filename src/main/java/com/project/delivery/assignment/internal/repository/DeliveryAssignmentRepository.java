@@ -135,13 +135,6 @@ public interface DeliveryAssignmentRepository
             DeliveryAssignmentStatus status
     );
 
-    boolean existsByOrderIdAndShipperIdAndStatusAndEndedAtGreaterThanEqual(
-            Long orderId,
-            Long shipperId,
-            DeliveryAssignmentStatus status,
-            Instant searchStartedAt
-    );
-
     Optional<DeliveryAssignment> findByShipperIdAndStatus(
             Long shipperId,
             DeliveryAssignmentStatus status
@@ -157,17 +150,6 @@ public interface DeliveryAssignmentRepository
             """)
     Optional<DeliveryAssignment> findByOfferIdForUpdate(
             @Param("offerId") Long offerId
-    );
-
-    @Query("""
-            SELECT DISTINCT assignment.shipperId
-            FROM DeliveryAssignment assignment
-            WHERE assignment.shipperId IN :shipperIds
-              AND assignment.status = :status
-            """)
-    List<Long> findShipperIdsByStatus(
-            @Param("shipperIds") Collection<Long> shipperIds,
-            @Param("status") DeliveryAssignmentStatus status
     );
 
     @Query("""

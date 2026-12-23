@@ -81,14 +81,6 @@ public class OrderMatchingBatchService {
             return;
         }
 
-        if (result == MatchingResult.EXHAUSTED) {
-            log.info(
-                    "Order matching exhausted matchingId={}",
-                    matchingId
-            );
-            return;
-        }
-
         log.debug(
                 "Order matching processed matchingId={} result={}",
                 matchingId,

@@ -2,13 +2,11 @@ package com.project.delivery.assignment.internal.service;
 
 import com.project.delivery.assignment.internal.config.AssignmentMatchingProperties;
 import com.project.delivery.assignment.internal.model.MatchingAttemptContext;
-import com.project.delivery.assignment.internal.model.MatchingPreparation;
 import com.project.delivery.assignment.internal.model.MatchingResult;
 import com.project.delivery.assignment.internal.repository.DeliveryAssignmentRepository;
 import com.project.delivery.assignment.internal.repository.DeliveryOfferRepository;
 import com.project.delivery.assignment.internal.repository.OrderMatchingRepository;
 import com.project.delivery.core.constant.DeliveryAssignmentStatus;
-import com.project.delivery.core.constant.DeliveryOfferStatus;
 import com.project.delivery.location.api.model.NearbyShipperLocation;
 import com.project.delivery.location.api.service.NearbyShipperLocationQueryService;
 import com.project.delivery.routing.api.model.RoutePoint;
@@ -19,6 +17,7 @@ import org.springframework.stereotype.Service;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -56,19 +55,18 @@ public class OrderMatchingService {
             );
         }
 
-        MatchingPreparation preparation =
+        Optional<MatchingAttemptContext> prepared =
                 transactionalService.prepare(
                         matchingId,
                         orderId,
                         Instant.now()
                 );
 
-        if (!preparation.isReady()) {
-            return preparation.result();
+        if (prepared.isEmpty()) {
+            return MatchingResult.SKIPPED;
         }
 
-        MatchingAttemptContext attempt =
-                preparation.attempt();
+        MatchingAttemptContext attempt = prepared.get();
 
         RoutePoint pickup = new RoutePoint(
                 attempt.pickupLatitude(),
@@ -83,7 +81,7 @@ public class OrderMatchingService {
                 );
 
         List<NearbyShipperLocation> candidates =
-                excludeUnavailableCandidates(
+                excludePreviouslyTried(
                         attempt,
                         nearbyCandidates
                 );
@@ -92,31 +90,20 @@ public class OrderMatchingService {
             MatchingResult result;
 
             try {
-                Instant offeredAt = Instant.now();
-
                 result = transactionalService.tryCreateOffer(
                         attempt,
                         candidate,
-                        offeredAt
+                        Instant.now()
                 );
             } catch (DataIntegrityViolationException exception) {
-                MatchingResult conflictResult =
-                        transactionalService.resolveOfferInsertConflict(
-                                attempt.matchingId(),
-                                attempt.orderId(),
-                                candidate.shipperId()
-                        );
+                result = transactionalService.resolveOfferInsertConflict(
+                        attempt.orderId(),
+                        candidate.shipperId()
+                );
 
-                if (conflictResult
-                        == MatchingResult.CANDIDATE_UNAVAILABLE) {
-                    continue;
+                if (result == MatchingResult.SKIPPED) {
+                    throw exception;
                 }
-
-                if (conflictResult == MatchingResult.WAITING) {
-                    return conflictResult;
-                }
-
-                throw exception;
             }
 
             if (result == MatchingResult.CANDIDATE_UNAVAILABLE) {
@@ -134,7 +121,7 @@ public class OrderMatchingService {
     }
 
     private List<NearbyShipperLocation>
-    excludeUnavailableCandidates(
+    excludePreviouslyTried(
             MatchingAttemptContext attempt,
             List<NearbyShipperLocation> candidates
     ) {
@@ -147,20 +134,6 @@ public class OrderMatchingService {
                 .collect(Collectors.toUnmodifiableSet());
 
         Set<Long> excluded = new HashSet<>();
-
-        excluded.addAll(
-                assignmentRepository.findShipperIdsByStatus(
-                        shipperIds,
-                        DeliveryAssignmentStatus.ACTIVE
-                )
-        );
-
-        excluded.addAll(
-                offerRepository.findShipperIdsByStatus(
-                        shipperIds,
-                        DeliveryOfferStatus.PENDING
-                )
-        );
 
         excluded.addAll(
                 offerRepository.findOfferedShipperIdsInWindow(

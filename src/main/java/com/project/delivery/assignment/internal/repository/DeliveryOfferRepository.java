@@ -53,23 +53,6 @@ public interface DeliveryOfferRepository
             DeliveryOfferStatus status
     );
 
-    boolean existsByMatchingIdAndShipperIdAndOfferedAtGreaterThanEqual(
-            Long matchingId,
-            Long shipperId,
-            Instant searchStartedAt
-    );
-
-    @Query("""
-            SELECT DISTINCT offer.shipperId
-            FROM DeliveryOffer offer
-            WHERE offer.shipperId IN :shipperIds
-              AND offer.status = :status
-            """)
-    List<Long> findShipperIdsByStatus(
-            @Param("shipperIds") Collection<Long> shipperIds,
-            @Param("status") DeliveryOfferStatus status
-    );
-
     @Query("""
             SELECT DISTINCT offer.shipperId
             FROM DeliveryOffer offer

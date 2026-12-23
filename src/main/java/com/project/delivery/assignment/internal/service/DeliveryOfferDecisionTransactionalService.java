@@ -5,6 +5,7 @@ import com.project.delivery.assignment.api.event.OrderMatchingExhaustedEvent;
 import com.project.delivery.assignment.internal.entity.DeliveryAssignment;
 import com.project.delivery.assignment.internal.entity.DeliveryOffer;
 import com.project.delivery.assignment.internal.entity.OrderMatching;
+import com.project.delivery.assignment.internal.event.DeliveryOfferRejectedEvent;
 import com.project.delivery.assignment.internal.model.DeliveryOfferDecisionResult;
 import com.project.delivery.assignment.internal.repository.DeliveryAssignmentRepository;
 import com.project.delivery.assignment.internal.repository.DeliveryOfferRepository;
@@ -277,6 +278,13 @@ public class DeliveryOfferDecisionTransactionalService {
          * Manual reject và timeout đều làm Matching đến hạn ngay.
          */
         matching.scheduleNext(decidedAt);
+
+        eventPublisher.publishEvent(
+                new DeliveryOfferRejectedEvent(
+                        matching.getId(),
+                        matching.getOrderId()
+                )
+        );
     }
 
     private OrderMatching lockMatching(Long matchingId) {

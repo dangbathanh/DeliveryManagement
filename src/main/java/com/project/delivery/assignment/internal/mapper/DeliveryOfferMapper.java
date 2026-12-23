@@ -17,6 +17,10 @@ public interface DeliveryOfferMapper {
             target = "orderId",
             source = "preview.orderId"
     )
+    @Mapping(
+            target = "expiresAt",
+            source = "offer.displayExpiresAt"
+    )
     ShipperOfferResponse toResponse(
             DeliveryOffer offer,
             OfferOrderPreview preview
