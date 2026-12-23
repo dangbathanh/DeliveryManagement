@@ -116,14 +116,4 @@ public class Customer extends BaseEntity {
         this.dateOfBirth = dateOfBirth;
     }
 
-    public void changePassword(String encodedPassword) {
-        if (encodedPassword == null || encodedPassword.isBlank()) {
-            throw new IllegalArgumentException(
-                    "Encoded customer password must not be blank"
-            );
-        }
-
-        this.password = encodedPassword;
-    }
-
 }

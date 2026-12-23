@@ -1,9 +1,9 @@
 package com.project.delivery.customer.internal.service.impl;
 
-import com.project.delivery.auth.api.service.RefreshSessionService;
 import com.project.delivery.core.constant.AccountType;
 import com.project.delivery.core.constant.ErrorCode;
 import com.project.delivery.core.exception.BusinessException;
+import com.project.delivery.core.security.AccessTokenRevocationService;
 import com.project.delivery.customer.api.model.BanCustomerCommand;
 import com.project.delivery.customer.api.model.CustomerRestrictionResult;
 import com.project.delivery.customer.api.model.RestoreCustomerCommand;
@@ -27,7 +27,7 @@ public class CustomerRestrictionServiceImpl implements CustomerRestrictionServic
 
     private final CustomerRepository customerRepository;
     private final CustomerRestrictionMapper customerRestrictionMapper;
-    private final RefreshSessionService refreshSessionService;
+    private final AccessTokenRevocationService accessTokenRevocationService;
 
     @Override
     @Transactional
@@ -54,7 +54,7 @@ public class CustomerRestrictionServiceImpl implements CustomerRestrictionServic
         }
 
         customerRepository.saveAndFlush(customer);
-        revokeCustomerSessions(customer.getId());
+        revokeAccessTokens(customer.getId(), now);
 
         log.info(
                 "Customer suspended. customerId={}, adminId={}, suspendedUntil={}",
@@ -83,7 +83,7 @@ public class CustomerRestrictionServiceImpl implements CustomerRestrictionServic
         }
 
         customerRepository.saveAndFlush(customer);
-        revokeCustomerSessions(customer.getId());
+        revokeAccessTokens(customer.getId(), now);
 
         log.info(
                 "Customer banned. customerId={}, adminId={}",
@@ -126,10 +126,11 @@ public class CustomerRestrictionServiceImpl implements CustomerRestrictionServic
                 ));
     }
 
-    private void revokeCustomerSessions(Long customerId) {
-        refreshSessionService.revokeAllSessions(
+    private void revokeAccessTokens(Long customerId, Instant revokedAt) {
+        accessTokenRevocationService.revokeIssuedBefore(
                 AccountType.CUSTOMER,
-                customerId
+                customerId,
+                revokedAt
         );
     }
 

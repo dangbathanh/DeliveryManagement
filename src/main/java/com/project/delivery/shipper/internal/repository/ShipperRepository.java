@@ -32,8 +32,6 @@ public interface ShipperRepository extends JpaRepository<Shipper, Long> {
             @Param("onboardingStatus") ShipperOnboardingStatus onboardingStatus
     );
 
-    Optional<Shipper> findByPhoneNumber(String phoneNumber);
-
     Optional<Shipper> findByEmail(String email);
 
     boolean existsByPhoneNumber(String phoneNumber);

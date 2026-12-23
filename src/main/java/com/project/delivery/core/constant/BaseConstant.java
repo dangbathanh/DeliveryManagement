@@ -53,15 +53,7 @@ public class BaseConstant {
     public static final int REGISTER_MAX_ATTEMPT = 5;
     public static final int REGISTER_MAX_RESEND = 5;
 
-    public static final Duration PASSWORD_RESET_OTP_TTL = Duration.ofMinutes(5);
-    public static final Duration PASSWORD_RESET_RESEND_COOLDOWN = Duration.ofMinutes(1);
-    public static final Duration PASSWORD_RESET_SESSION_TTL = Duration.ofMinutes(15);
-    public static final Duration PASSWORD_RESET_TOKEN_TTL = Duration.ofMinutes(10);
-    public static final int PASSWORD_RESET_MAX_ATTEMPT = 5;
-    public static final int PASSWORD_RESET_MAX_RESEND = 5;
-
     public static final int OTP_BOUND = 1_000_000;
-    public static final int PASSWORD_RESET_TOKEN_BYTE_LENGTH = 32;
 
     public static final int ACCOUNT_RESTRICTION_REASON_MAX_LENGTH = 500;
 

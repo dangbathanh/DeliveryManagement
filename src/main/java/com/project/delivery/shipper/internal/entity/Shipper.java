@@ -268,14 +268,4 @@ public class Shipper extends BaseEntity {
         ratingCount = Math.addExact(ratingCount, 1);
     }
 
-    public void changePassword(String encodedPassword) {
-        if (encodedPassword == null || encodedPassword.isBlank()) {
-            throw new IllegalArgumentException(
-                    "Encoded shipper password must not be blank"
-            );
-        }
-
-        this.password = encodedPassword;
-    }
-
 }

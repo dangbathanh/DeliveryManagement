@@ -6,19 +6,14 @@ import com.project.delivery.core.security.JwtAuthenticationEntryPoint;
 import com.project.delivery.core.security.KeycloakAuthenticationManager;
 import jakarta.servlet.DispatcherType;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.ProviderManager;
-import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.ObjectPostProcessor;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
@@ -40,30 +35,6 @@ public class SecurityConfig {
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
-    }
-
-    @Bean("customerAuthManager")
-    public AuthenticationManager customerAuthManager(PasswordEncoder passwordEncoder,
-                                                     @Qualifier("customerUserDetailsService") UserDetailsService customerService) {
-        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(customerService);
-        provider.setPasswordEncoder(passwordEncoder);
-        return new ProviderManager(provider);
-    }
-
-    @Bean("shipperAuthManager")
-    public AuthenticationManager shipperAuthManager(PasswordEncoder passwordEncoder,
-                                                    @Qualifier("shipperUserDetailsService") UserDetailsService shipperService) {
-        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(shipperService);
-        provider.setPasswordEncoder(passwordEncoder);
-        return new ProviderManager(provider);
-    }
-
-    @Bean("adminAuthManager")
-    public AuthenticationManager adminAuthManager(PasswordEncoder passwordEncoder,
-                                                  @Qualifier("adminAccountUserDetailsService") UserDetailsService adminService) {
-        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(adminService);
-        provider.setPasswordEncoder(passwordEncoder);
-        return new ProviderManager(provider);
     }
 
     @Bean

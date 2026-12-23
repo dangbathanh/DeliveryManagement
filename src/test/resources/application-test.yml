@@ -18,8 +18,6 @@ app:
   media-base-url: http://localhost:9000
   mail:
     from: no-reply@test.local
-  jwt:
-    secret-key: "012345678901234567890123456789012345678901234567"
 
 minio:
   endpoint: http://localhost:9000

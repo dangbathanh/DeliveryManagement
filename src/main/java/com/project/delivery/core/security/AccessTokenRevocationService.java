@@ -8,36 +8,14 @@ import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Collection;
 import java.util.Locale;
-import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 public class AccessTokenRevocationService {
 
-    private static final String REVOKED = "1";
-
     private final StringRedisTemplate redisTemplate;
     private final KeycloakProperties keycloakProperties;
-
-    public void revokeSession(
-            AccountType accountType,
-            UUID sid
-    ) {
-        redisTemplate.opsForValue().set(
-                revokedSessionKey(accountType, sid),
-                REVOKED,
-                revocationTtl()
-        );
-    }
-
-    public void revokeSessions(
-            AccountType accountType,
-            Collection<UUID> sids
-    ) {
-        sids.forEach(sid -> revokeSession(accountType, sid));
-    }
 
     public void revokeIssuedBefore(
             AccountType accountType,
@@ -69,13 +47,6 @@ public class AccessTokenRevocationService {
     private Duration revocationTtl() {
         return keycloakProperties.getAccessTokenLifespan()
                 .plus(keycloakProperties.getClockSkew().multipliedBy(2));
-    }
-
-    private static String revokedSessionKey(
-            AccountType accountType,
-            UUID sid
-    ) {
-        return segment(accountType) + ":revoked-session:" + sid;
     }
 
     private static String revokedBeforeKey(

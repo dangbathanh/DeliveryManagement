@@ -120,26 +120,10 @@ app:
       - /customer/auth/register
       - /customer/auth/verify-otp
       - /customer/auth/resend-otp
-      - /customer/auth/login
-      - /customer/auth/refresh-token
-      - /customer/auth/forgot-password
-      - /customer/auth/verify-reset-otp
-      - /customer/auth/reset-password
-      - /customer/auth/logout
 
       - /shipper/auth/register
       - /shipper/auth/verify-otp
       - /shipper/auth/resend-otp
-      - /shipper/auth/login
-      - /shipper/auth/refresh-token
-      - /shipper/auth/forgot-password
-      - /shipper/auth/verify-reset-otp
-      - /shipper/auth/reset-password
-      - /shipper/auth/logout
-
-      - /admin/auth/login
-      - /admin/auth/refresh-token
-      - /admin/auth/logout
 
       - /payments/payos/return
       - /payments/payos/cancel
@@ -163,26 +147,6 @@ app:
       customer: delivery-customer
       shipper: delivery-shipper
       admin: delivery-admin
-
-  # JWT Configuration
-  jwt:
-    secret-key: "${JWT_SECRET_KEY}"
-    issuer: "${JWT_ISSUER:delivery-api}"
-    audience: "${JWT_AUDIENCE:delivery-api}"
-    access-token-expiration-minutes: 15
-    refresh-token-expiration-days: 7
-    clock-skew-seconds: 30
-
-  auth:
-    session:
-      absolute-timeout:
-        customer: 0s
-        shipper: 0s
-        admin: 0s
-      max-sessions:
-        customer: 3
-        shipper: 1
-        admin: 1
 
   # Async Thread Pool Configuration
   async:
