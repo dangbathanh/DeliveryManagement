@@ -44,8 +44,9 @@ public class ShipperAuthController {
     @PostMapping("/verify-otp")
     @Operation(
             summary = "Xác thực OTP đăng ký shipper",
-            description = "Xác thực OTP, tạo tài khoản shipper với access ACTIVE và onboarding PENDING_PROFILE, "
-                    + "sau đó xóa dữ liệu chờ xác thực trong Redis. Shipper cần đăng nhập sau khi đăng ký thành công."
+            description = "Xác thực OTP, đặt mật khẩu, tạo tài khoản shipper với access ACTIVE và onboarding PENDING_PROFILE, "
+                    + "sau đó xóa dữ liệu chờ xác thực trong Redis. "
+                    + "Shipper đăng nhập bằng số điện thoại trên trang Keycloak sau khi đăng ký thành công."
     )
     public ResponseEntity<ApiResponse<Void>> verifyOtp(@Valid @RequestBody VerifyOtpRequest request) {
         shipperRegistrationService.verifyOtp(request);

@@ -12,17 +12,15 @@ import java.util.Optional;
 
 @Repository
 public interface CustomerRepository extends JpaRepository<Customer, Long> {
-    Optional<Customer> findByUsername(String username);
-
     Optional<Customer> findByEmail(String email);
-
-    Optional<Customer> findByPhoneNumber(String phoneNumber);
 
     boolean existsByUsername(String username);
 
     boolean existsByEmail(String email);
 
     boolean existsByPhoneNumber(String phoneNumber);
+
+    boolean existsByKeycloakUserId(String keycloakUserId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select customer from Customer customer where customer.id = :id")

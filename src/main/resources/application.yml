@@ -147,6 +147,11 @@ app:
       customer: delivery-customer
       shipper: delivery-shipper
       admin: delivery-admin
+    backend-client:
+      client-id: delivery-backend
+      client-secret: "${KEYCLOAK_BACKEND_CLIENT_SECRET}"
+      connect-timeout: "${KEYCLOAK_CONNECT_TIMEOUT:3s}"
+      read-timeout: "${KEYCLOAK_READ_TIMEOUT:5s}"
 
   # Async Thread Pool Configuration
   async:

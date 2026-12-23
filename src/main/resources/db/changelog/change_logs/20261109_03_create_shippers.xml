@@ -19,7 +19,10 @@
             <column name="email" type="varchar(255)">
                 <constraints unique="true"/>
             </column>
-            <column name="password" type="varchar(255)">
+            <column name="keycloak_user_id" type="varchar(36)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uk_shippers_keycloak_user_id"/>
+            </column>
+            <column name="keycloak_sync_pending" type="boolean" defaultValueBoolean="true">
                 <constraints nullable="false"/>
             </column>
 
@@ -84,6 +87,16 @@
 
         <createIndex tableName="shippers" indexName="idx_shippers_restricted_by_admin_id">
             <column name="restricted_by_admin_id"/>
+        </createIndex>
+
+        <createIndex tableName="shippers" indexName="idx_shippers_keycloak_sync_pending">
+            <column name="keycloak_sync_pending"/>
+            <column name="id"/>
+        </createIndex>
+
+        <createIndex tableName="shippers" indexName="idx_shippers_suspension_expiry">
+            <column name="access_status"/>
+            <column name="suspended_until"/>
         </createIndex>
 
         <addForeignKeyConstraint

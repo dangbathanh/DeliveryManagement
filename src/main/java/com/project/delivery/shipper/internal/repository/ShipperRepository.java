@@ -38,6 +38,8 @@ public interface ShipperRepository extends JpaRepository<Shipper, Long> {
 
     boolean existsByEmail(String email);
 
+    boolean existsByKeycloakUserId(String keycloakUserId);
+
     boolean existsByLicensePlate(String licensePlate);
 
     boolean existsByDriverLicenseNumber(String driverLicenseNumber);
