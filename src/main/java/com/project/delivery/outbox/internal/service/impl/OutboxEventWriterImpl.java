@@ -1,5 +1,6 @@
 package com.project.delivery.outbox.internal.service.impl;
 
+import com.project.delivery.core.logging.CorrelationId;
 import com.project.delivery.outbox.api.service.OutboxEventWriter;
 import com.project.delivery.outbox.internal.entity.OutboxEvent;
 import com.project.delivery.outbox.internal.repository.OutboxEventRepository;
@@ -26,6 +27,8 @@ public class OutboxEventWriterImpl implements OutboxEventWriter {
         // Đổi event thành JSON
         String json = objectMapper.writeValueAsString(payload);
         // Lưu một dòng outbox trong transaction của nơi gọi
-        outboxEventRepository.save(OutboxEvent.create(topic, messageKey, eventType, json));
+        outboxEventRepository.save(
+                OutboxEvent.create(topic, messageKey, eventType, json, CorrelationId.current())
+        );
     }
 }

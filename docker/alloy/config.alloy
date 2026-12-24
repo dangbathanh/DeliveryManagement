@@ -1,0 +1,60 @@
+loki.source.file "application" {
+  targets = [
+    {
+      __path__ = "/var/log/delivery/application-*.log",
+      app      = "delivery-management",
+    },
+  ]
+  forward_to = [loki.process.application.receiver]
+
+  file_match {
+    enabled           = true
+    ignore_older_than = "24h"
+  }
+
+  file_watch {
+    min_poll_frequency = "1s"
+    max_poll_frequency = "5s"
+  }
+}
+
+loki.process "application" {
+  forward_to = [loki.write.local.receiver]
+
+  stage.json {
+    expressions = {
+      timestamp     = `"@timestamp"`,
+      level         = "log.level",
+      env           = "service.environment",
+      correlationId = "",
+    }
+  }
+
+  stage.timestamp {
+    source = "timestamp"
+    format = "RFC3339Nano"
+  }
+
+  stage.labels {
+    values = {
+      level = "",
+      env   = "",
+    }
+  }
+
+  stage.structured_metadata {
+    values = {
+      correlationId = "",
+    }
+  }
+
+  stage.label_drop {
+    values = ["filename"]
+  }
+}
+
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

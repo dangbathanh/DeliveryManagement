@@ -31,4 +31,5 @@
     <include file="/db/changelog/change_logs/20261216_01_pricing_configuration_per_service_type.xml"/>
     <include file="/db/changelog/change_logs/20261218_01_create_outbox_events.xml"/>
     <include file="/db/changelog/change_logs/20261223_01_backfill_shipper_wallets.xml"/>
+    <include file="/db/changelog/change_logs/20261223_02_add_outbox_correlation_id.xml"/>
 </databaseChangeLog>

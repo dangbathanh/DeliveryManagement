@@ -66,6 +66,11 @@ spring:
     listener:
       ack-mode: record
 
+  task:
+    scheduling:
+      pool:
+        size: 5
+
 messaging:
   kafka:
     partitions: "${KAFKA_TOPIC_PARTITIONS:3}"
@@ -180,6 +185,12 @@ logging:
     path: "${LOG_PATH:logs}"
   level:
     application: "${APP_LOG_LEVEL:INFO}"
+  structured:
+    ecs:
+      service:
+        environment: "${APP_ENV:local}"
+    json:
+      customizer: com.project.delivery.core.logging.SensitiveLogValueCustomizer
 
 payment:
   payos:

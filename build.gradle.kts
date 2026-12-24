@@ -96,6 +96,8 @@ abstract class MockitoAgentProvider : CommandLineArgumentProvider {
 
 tasks.withType<Test>().configureEach {
 	useJUnitPlatform()
+	environment("LOG_PATH", "build/test-logs")
+	environment("APP_ENV", "test")
 
 	jvmArgumentProviders.add(
 		objects.newInstance<MockitoAgentProvider>().apply {
