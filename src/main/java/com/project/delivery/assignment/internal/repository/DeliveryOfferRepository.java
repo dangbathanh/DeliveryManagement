@@ -33,13 +33,8 @@ public interface DeliveryOfferRepository
             Long shipperId
     );
 
-    Optional<DeliveryOffer> findByMatchingIdAndStatus(
-            Long matchingId,
-            DeliveryOfferStatus status
-    );
-
-    boolean existsByMatchingIdAndStatus(
-            Long matchingId,
+    Optional<DeliveryOffer> findByOrderIdAndStatus(
+            Long orderId,
             DeliveryOfferStatus status
     );
 
@@ -51,23 +46,6 @@ public interface DeliveryOfferRepository
     boolean existsByShipperIdAndStatus(
             Long shipperId,
             DeliveryOfferStatus status
-    );
-
-    boolean existsByMatchingIdAndShipperIdAndOfferedAtGreaterThanEqual(
-            Long matchingId,
-            Long shipperId,
-            Instant searchStartedAt
-    );
-
-    @Query("""
-            SELECT DISTINCT offer.shipperId
-            FROM DeliveryOffer offer
-            WHERE offer.shipperId IN :shipperIds
-              AND offer.status = :status
-            """)
-    List<Long> findShipperIdsByStatus(
-            @Param("shipperIds") Collection<Long> shipperIds,
-            @Param("status") DeliveryOfferStatus status
     );
 
     @Query("""
@@ -84,41 +62,14 @@ public interface DeliveryOfferRepository
     );
 
     @Query("""
-            SELECT
-                offer.id AS offerId,
-                offer.orderId AS orderId,
-                offer.matchingId AS matchingId,
-                offer.shipperId AS shipperId
+            SELECT offer.orderId
             FROM DeliveryOffer offer
             WHERE offer.id = :offerId
               AND offer.shipperId = :shipperId
             """)
-    Optional<DeliveryOfferRoutingProjection>
-    findRoutingByIdAndShipperId(
+    Optional<Long> findOrderIdByIdAndShipperId(
             @Param("offerId") Long offerId,
             @Param("shipperId") Long shipperId
-    );
-
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("""
-            SELECT offer
-            FROM DeliveryOffer offer
-            WHERE offer.id = :offerId
-              AND offer.shipperId = :shipperId
-            """)
-    Optional<DeliveryOffer> findByIdAndShipperIdForUpdate(
-            @Param("offerId") Long offerId,
-            @Param("shipperId") Long shipperId
-    );
-
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("""
-            SELECT offer
-            FROM DeliveryOffer offer
-            WHERE offer.id = :offerId
-            """)
-    Optional<DeliveryOffer> findByIdForUpdate(
-            @Param("offerId") Long offerId
     );
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

@@ -70,9 +70,12 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
             String idempotencyKey,
             CreateCustomerOrderRequest request
     ) {
+        // Kiểm tra key chống tạo trùng
         String normalizedKey = normalizeIdempotencyKey(idempotencyKey);
+        // Băm nội dung request, để biết lần gửi lại có giống lần đầu không
         String requestHash = requestFingerprint.hash(request);
 
+        // Tìm đơn đã tạo với key này; cùng key nhưng khác nội dung thì báo lỗi
         Optional<OrderResponse> replay = findReplay(
                 customerId,
                 normalizedKey,
@@ -83,8 +86,10 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
             return replay.get();
         }
 
+        // Kiểm tra: trả phí ship online thì người trả phải là người gửi
         validateShippingFeeSelection(request);
 
+        // [routing, pricing] Tính quãng đường rồi tính phí ship, chưa trừ voucher
         PreparedPricing pricing = preparePricing(
                 request.serviceType(),
                 toLocation(request.from()),
@@ -94,6 +99,7 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
         );
 
         try {
+            // Sinh mã đơn và lưu đơn trong transaction; trùng mã thì sinh lại
             return createWithUniqueOrderCode(
                     customerId,
                     normalizedKey,
@@ -109,6 +115,7 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
                 throw exception;
             }
 
+            // Request song song cùng key đã tạo đơn trước: trả về đơn đó
             return findReplay(customerId, normalizedKey, requestHash)
                     .orElseThrow(() -> exception);
         }
@@ -129,6 +136,7 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
                         );
                     }
 
+                    // Trả lại đơn cũ, kèm trạng thái tìm Shipper hiện tại
                     return orderMapper.toResponse(
                             order,
                             matchingViewResolver.resolveOneForCustomer(order)
@@ -159,9 +167,11 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
             PreparedPricing pricing
     ) {
         for (int attempt = 1; ; attempt++) {
+            // Sinh mã đơn: ngày tạo + phần ngẫu nhiên + ký tự kiểm tra
             String orderCode = orderCodeGenerator.generate();
 
             try {
+                // Transaction: lưu đơn, dùng voucher, ghi event tìm Shipper
                 return transactionalService.create(
                         orderCode,
                         customerId,
@@ -172,6 +182,7 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
                         pricing.quote()
                 );
             } catch (DataIntegrityViolationException exception) {
+                // Chỉ thử lại khi lỗi là trùng mã đơn và còn lượt
                 if (attempt >= BaseConstant.ORDER_CODE_MAX_ATTEMPTS
                         || !ConstraintViolationUtils.isViolationOf(
                         exception,
@@ -254,6 +265,7 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
             GoodsType goodsType,
             GoodsWeightTier goodsWeightTier
     ) {
+        // [routing] Tính quãng đường và thời gian giữa điểm lấy và điểm giao
         RouteCalculationResult route = routeCalculationService.calculate(
                 new RouteCalculationRequest(
                         new RoutePoint(
@@ -268,6 +280,7 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
                 )
         );
 
+        // [pricing] Tính phí ship theo dịch vụ, quãng đường, loại hàng và cân nặng
         ShippingQuote quote = shippingPricingService.calculate(
                 new ShippingPricingRequest(
                         serviceType,

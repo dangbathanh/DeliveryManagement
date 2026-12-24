@@ -125,21 +125,9 @@ public interface DeliveryAssignmentRepository
             @Param("to") Instant to
     );
 
-    boolean existsByOrderIdAndStatus(
-            Long orderId,
-            DeliveryAssignmentStatus status
-    );
-
     boolean existsByShipperIdAndStatus(
             Long shipperId,
             DeliveryAssignmentStatus status
-    );
-
-    boolean existsByOrderIdAndShipperIdAndStatusAndEndedAtGreaterThanEqual(
-            Long orderId,
-            Long shipperId,
-            DeliveryAssignmentStatus status,
-            Instant searchStartedAt
     );
 
     Optional<DeliveryAssignment> findByShipperIdAndStatus(
@@ -148,27 +136,6 @@ public interface DeliveryAssignmentRepository
     );
 
     Optional<DeliveryAssignment> findByOfferId(Long offerId);
-
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("""
-            SELECT assignment
-            FROM DeliveryAssignment assignment
-            WHERE assignment.offerId = :offerId
-            """)
-    Optional<DeliveryAssignment> findByOfferIdForUpdate(
-            @Param("offerId") Long offerId
-    );
-
-    @Query("""
-            SELECT DISTINCT assignment.shipperId
-            FROM DeliveryAssignment assignment
-            WHERE assignment.shipperId IN :shipperIds
-              AND assignment.status = :status
-            """)
-    List<Long> findShipperIdsByStatus(
-            @Param("shipperIds") Collection<Long> shipperIds,
-            @Param("status") DeliveryAssignmentStatus status
-    );
 
     @Query("""
             SELECT DISTINCT assignment.shipperId
@@ -216,16 +183,6 @@ public interface DeliveryAssignmentRepository
     List<DeliveryAssignment> findByOrderIdInAndStatusIn(
             Collection<Long> orderIds,
             Collection<DeliveryAssignmentStatus> statuses
-    );
-
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("""
-        SELECT assignment
-        FROM DeliveryAssignment assignment
-        WHERE assignment.id = :assignmentId
-        """)
-    Optional<DeliveryAssignment> findByIdForUpdate(
-            @Param("assignmentId") Long assignmentId
     );
 
     Optional<DeliveryAssignment> findByOrderIdAndStatus(

@@ -54,162 +54,67 @@ public class OrderMatching extends BaseEntity {
             Instant deadlineAt
     ) {
         requireId(orderId, "Order ID");
-        requireSearchWindow(startedAt, deadlineAt);
 
         OrderMatching matching = new OrderMatching();
         matching.orderId = orderId;
+        matching.status = OrderMatchingStatus.OFFERING;
         matching.openWindow(startedAt, deadlineAt);
         return matching;
     }
 
-    public boolean retry(
-            Instant startedAt,
-            Instant deadlineAt
-    ) {
-        requireSearchWindow(startedAt, deadlineAt);
-
-        if (status == OrderMatchingStatus.OFFERING) {
-            return false;
-        }
-
-        if (status != OrderMatchingStatus.EXHAUSTED) {
-            throw new IllegalStateException(
-                    "Matching cannot retry from status " + status
-            );
-        }
-
+    public void retry(Instant startedAt, Instant deadlineAt) {
+        requireStatus(OrderMatchingStatus.EXHAUSTED);
+        status = status.transitionTo(OrderMatchingStatus.OFFERING);
         openWindow(startedAt, deadlineAt);
-        return true;
     }
 
-    public boolean reassign(
-            Instant startedAt,
-            Instant deadlineAt
-    ) {
-        requireSearchWindow(startedAt, deadlineAt);
-
-        if (status == OrderMatchingStatus.OFFERING) {
-            return false;
-        }
-
-        if (status != OrderMatchingStatus.ASSIGNED) {
-            throw new IllegalStateException(
-                    "Matching cannot reassign from status " + status
-            );
-        }
-
+    public void reassign(Instant startedAt, Instant deadlineAt) {
+        requireStatus(OrderMatchingStatus.ASSIGNED);
+        status = status.transitionTo(OrderMatchingStatus.OFFERING);
         openWindow(startedAt, deadlineAt);
-        return true;
     }
 
-    public boolean scheduleNext(Instant attemptAt) {
-        requireTransitionTime(attemptAt);
+    public void scheduleNext(Instant attemptAt) {
+        requireStatus(OrderMatchingStatus.OFFERING);
+        requireWindowTransitionTime(attemptAt);
 
-        if (status != OrderMatchingStatus.OFFERING) {
-            throw new IllegalStateException(
-                    "Matching cannot schedule an attempt from status "
-                            + status
-            );
-        }
-
-        if (attemptAt.isBefore(searchStartedAt)
-                || attemptAt.isAfter(searchDeadlineAt)) {
-            throw new IllegalArgumentException(
-                    "Next attempt must be inside the search window"
-            );
-        }
-
-        if (attemptAt.equals(nextAttemptAt)) {
-            return false;
-        }
-
-        nextAttemptAt = attemptAt;
-        return true;
+        nextAttemptAt = attemptAt.isBefore(searchDeadlineAt) ? attemptAt : searchDeadlineAt;
     }
 
-    public boolean assign(Instant assignedAt) {
+    public void assign(Instant assignedAt) {
+        requireStatus(OrderMatchingStatus.OFFERING);
         requireWindowTransitionTime(assignedAt);
 
-        if (status == OrderMatchingStatus.ASSIGNED) {
-            return false;
-        }
-
-        if (status != OrderMatchingStatus.OFFERING) {
-            throw new IllegalStateException(
-                    "Matching cannot be assigned from status " + status
-            );
-        }
-
-        status = OrderMatchingStatus.ASSIGNED;
+        status = status.transitionTo(OrderMatchingStatus.ASSIGNED);
         this.assignedAt = assignedAt;
         nextAttemptAt = null;
-        return true;
     }
 
-    public boolean assignManually(Instant assignedAt) {
+    public void assignManually(Instant assignedAt) {
         requireTransitionTime(assignedAt);
 
-        boolean allowed =
-                status == OrderMatchingStatus.OFFERING
-                        || status == OrderMatchingStatus.EXHAUSTED
-                        || status == OrderMatchingStatus.ASSIGNED;
-
-        if (!allowed) {
-            throw new IllegalStateException(
-                    "Matching cannot be manually assigned from status "
-                            + status
-            );
-        }
-
-        status = OrderMatchingStatus.ASSIGNED;
+        status = status.transitionTo(OrderMatchingStatus.ASSIGNED);
         this.assignedAt = assignedAt;
         nextAttemptAt = null;
         exhaustedAt = null;
-        cancelledAt = null;
-        return true;
     }
 
-    public boolean exhaust(Instant exhaustedAt) {
-        requireTransitionTime(exhaustedAt);
-
-        if (status == OrderMatchingStatus.EXHAUSTED) {
-            return false;
+    public void exhaust(Instant exhaustedAt) {
+        if (!isDeadlineReachedAt(exhaustedAt)) {
+            throw new IllegalArgumentException("Matching cannot be exhausted before its deadline");
         }
 
-        if (status != OrderMatchingStatus.OFFERING) {
-            throw new IllegalStateException(
-                    "Matching cannot be exhausted from status " + status
-            );
-        }
-
-        if (exhaustedAt.isBefore(searchDeadlineAt)) {
-            throw new IllegalArgumentException(
-                    "Matching cannot be exhausted before its deadline"
-            );
-        }
-
-        status = OrderMatchingStatus.EXHAUSTED;
+        status = status.transitionTo(OrderMatchingStatus.EXHAUSTED);
         this.exhaustedAt = exhaustedAt;
         nextAttemptAt = null;
-        return true;
     }
 
-    public boolean cancel(Instant cancelledAt) {
+    public void cancel(Instant cancelledAt) {
         requireWindowTransitionTime(cancelledAt);
 
-        if (status == OrderMatchingStatus.CANCELLED) {
-            return false;
-        }
-
-        if (status != OrderMatchingStatus.OFFERING
-                && status != OrderMatchingStatus.EXHAUSTED) {
-            return false;
-        }
-
-        status = OrderMatchingStatus.CANCELLED;
+        status = status.transitionTo(OrderMatchingStatus.CANCELLED);
         this.cancelledAt = cancelledAt;
         nextAttemptAt = null;
-        return true;
     }
 
     public boolean isDueAt(Instant now) {
@@ -225,17 +130,21 @@ public class OrderMatching extends BaseEntity {
         return !now.isBefore(searchDeadlineAt);
     }
 
-    private void openWindow(
-            Instant startedAt,
-            Instant deadlineAt
-    ) {
-        status = OrderMatchingStatus.OFFERING;
+    private void openWindow(Instant startedAt, Instant deadlineAt) {
+        requireSearchWindow(startedAt, deadlineAt);
+
         searchStartedAt = startedAt;
         searchDeadlineAt = deadlineAt;
         nextAttemptAt = startedAt;
         exhaustedAt = null;
         assignedAt = null;
         cancelledAt = null;
+    }
+
+    private void requireStatus(OrderMatchingStatus expected) {
+        if (status != expected) {
+            throw new IllegalStateException("Matching must be " + expected + " but is " + status);
+        }
     }
 
     private void requireWindowTransitionTime(Instant transitionTime) {

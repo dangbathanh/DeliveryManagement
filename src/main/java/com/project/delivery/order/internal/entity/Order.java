@@ -189,26 +189,15 @@ public class Order extends BaseEntity {
     Instant returnedAt;
 
 
-    public boolean markPickedUp(Instant pickedUpAt) {
-        if (status == OrderStatus.PICKED_UP) {
-            return false;
-        }
-
-        if (status != OrderStatus.ASSIGNED) {
-            throw new IllegalStateException(
-                    "Order cannot be picked up from status " + status
-            );
-        }
-
+    public void markPickedUp(Instant pickedUpAt) {
         if (pickedUpAt == null) {
             throw new IllegalArgumentException(
                     "Order pickup time is required"
             );
         }
 
-        status = OrderStatus.PICKED_UP;
+        status = status.transitionTo(OrderStatus.PICKED_UP);
         this.pickedUpAt = pickedUpAt;
-        return true;
     }
 
     public long calculateExpectedAdvanceAmount() {
@@ -306,36 +295,13 @@ public class Order extends BaseEntity {
         this.payableShippingFee = payableShippingFee;
     }
 
-    public boolean assign() {
-        if (status == OrderStatus.ASSIGNED) {
-            return false;
-        }
-
-        if (status != OrderStatus.CREATED) {
-            throw new IllegalStateException(
-                    "Order cannot be assigned from status "
-                            + status
-            );
-        }
-
-        status = OrderStatus.ASSIGNED;
-        return true;
+    public void assign() {
+        status = status.transitionTo(OrderStatus.ASSIGNED);
     }
 
-    public boolean releaseForReassignment() {
-        if (status == OrderStatus.CREATED) {
-            return false;
-        }
-
-        if (status != OrderStatus.ASSIGNED) {
-            throw new IllegalStateException(
-                    "Order cannot be released for reassignment from status "
-                            + status
-            );
-        }
-
-        status = OrderStatus.CREATED;
-        return true;
+    public void releaseForReassignment() {
+        requireStatus(OrderStatus.ASSIGNED);
+        status = status.transitionTo(OrderStatus.CREATED);
     }
 
     public boolean cancel(
@@ -343,8 +309,7 @@ public class Order extends BaseEntity {
             String reason,
             Instant cancelledAt
     ) {
-        if (status != OrderStatus.CREATED
-                && status != OrderStatus.PENDING_PAYMENT) {
+        if (!status.canTransitionTo(OrderStatus.CANCELLED)) {
             return false;
         }
 
@@ -354,7 +319,7 @@ public class Order extends BaseEntity {
             );
         }
 
-        status = OrderStatus.CANCELLED;
+        status = status.transitionTo(OrderStatus.CANCELLED);
         this.cancelledBy = cancelledBy;
         cancellationReason = normalizeCancellationReason(reason);
         this.cancelledAt = cancelledAt;
@@ -396,20 +361,13 @@ public class Order extends BaseEntity {
             return;
         }
 
-        if (status != OrderStatus.CREATED) {
-            throw new IllegalStateException(
-                    "Order cannot require online payment from status "
-                            + status
-            );
-        }
-
         if (getCreatedAt() == null) {
             throw new IllegalStateException(
                     "Order must be persisted before opening payment window"
             );
         }
 
-        status = OrderStatus.PENDING_PAYMENT;
+        status = status.transitionTo(OrderStatus.PENDING_PAYMENT);
         paymentDueAt = getCreatedAt()
                 .plus(BaseConstant.ONLINE_PAYMENT_WINDOW);
     }
@@ -425,14 +383,8 @@ public class Order extends BaseEntity {
             return false;
         }
 
-        if (status != OrderStatus.PENDING_PAYMENT) {
-            throw new IllegalStateException(
-                    "Order cannot confirm online payment from status "
-                            + status
-            );
-        }
-
-        status = OrderStatus.CREATED;
+        requireStatus(OrderStatus.PENDING_PAYMENT);
+        status = status.transitionTo(OrderStatus.CREATED);
         return true;
     }
 
@@ -458,27 +410,14 @@ public class Order extends BaseEntity {
             return false;
         }
 
-        status = OrderStatus.CANCELLED;
+        status = status.transitionTo(OrderStatus.CANCELLED);
         cancelledBy = OrderCancelledBy.SYSTEM;
         cancellationReason = "Online payment window expired";
         cancelledAt = expiredAt;
         return true;
     }
 
-    public boolean startDelivery(Instant deliveryStartedAt) {
-        if (status == OrderStatus.IN_DELIVERY
-                || status == OrderStatus.DELIVERED
-                || status == OrderStatus.RETURNING
-                || status == OrderStatus.RETURNED) {
-            return false;
-        }
-
-        if (status != OrderStatus.PICKED_UP) {
-            throw new IllegalStateException(
-                    "Order cannot start delivery from status " + status
-            );
-        }
-
+    public void startDelivery(Instant deliveryStartedAt) {
         if (deliveryStartedAt == null) {
             throw new IllegalArgumentException(
                     "Order delivery start time is required"
@@ -497,22 +436,11 @@ public class Order extends BaseEntity {
             );
         }
 
-        status = OrderStatus.IN_DELIVERY;
+        status = status.transitionTo(OrderStatus.IN_DELIVERY);
         this.deliveryStartedAt = deliveryStartedAt;
-        return true;
     }
 
-    public boolean markDelivered(Instant deliveredAt) {
-        if (status == OrderStatus.DELIVERED) {
-            return false;
-        }
-
-        if (status != OrderStatus.IN_DELIVERY) {
-            throw new IllegalStateException(
-                    "Order cannot be delivered from status " + status
-            );
-        }
-
+    public void markDelivered(Instant deliveredAt) {
         if (deliveredAt == null) {
             throw new IllegalArgumentException(
                     "Order delivery completion time is required"
@@ -531,9 +459,8 @@ public class Order extends BaseEntity {
             );
         }
 
-        status = OrderStatus.DELIVERED;
+        status = status.transitionTo(OrderStatus.DELIVERED);
         this.deliveredAt = deliveredAt;
-        return true;
     }
 
     public boolean startReturn(
@@ -550,11 +477,6 @@ public class Order extends BaseEntity {
         if (status == OrderStatus.RETURNING || status == OrderStatus.RETURNED) {
             requireSameDeliveryFailure(reason, normalizedNote);
             return false;
-        }
-
-        if (status != OrderStatus.IN_DELIVERY) {
-            throw new IllegalStateException(
-                    "Order cannot start return from status " + status);
         }
 
         requireReturnPricing();
@@ -575,18 +497,13 @@ public class Order extends BaseEntity {
         deliveryFailureReason = reason;
         deliveryFailureNote = normalizedNote;
         returnStartedAt = startedAt;
-        status = OrderStatus.RETURNING;
+        status = status.transitionTo(OrderStatus.RETURNING);
         return true;
     }
 
     public boolean markReturned(Instant completedAt) {
         if (status == OrderStatus.RETURNED) {
             return false;
-        }
-
-        if (status != OrderStatus.RETURNING) {
-            throw new IllegalStateException(
-                    "Order cannot complete return from status " + status);
         }
 
         if (returnStartedAt == null || deliveryFailureReason == null) {
@@ -603,8 +520,14 @@ public class Order extends BaseEntity {
         }
 
         returnedAt = completedAt;
-        status = OrderStatus.RETURNED;
+        status = status.transitionTo(OrderStatus.RETURNED);
         return true;
+    }
+
+    private void requireStatus(OrderStatus expected) {
+        if (status != expected) {
+            throw new IllegalStateException("Order must be " + expected + " but is " + status);
+        }
     }
 
     private void requireReturnPricing() {

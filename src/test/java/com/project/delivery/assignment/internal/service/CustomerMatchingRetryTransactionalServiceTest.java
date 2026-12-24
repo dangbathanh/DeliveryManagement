@@ -2,7 +2,6 @@ package com.project.delivery.assignment.internal.service;
 
 import com.project.delivery.assignment.internal.config.AssignmentMatchingProperties;
 import com.project.delivery.assignment.internal.entity.OrderMatching;
-import com.project.delivery.assignment.internal.repository.DeliveryOfferRepository;
 import com.project.delivery.assignment.internal.repository.OrderMatchingRepository;
 import com.project.delivery.core.constant.OrderMatchingStatus;
 import com.project.delivery.core.constant.OrderStatus;
@@ -35,13 +34,12 @@ class CustomerMatchingRetryTransactionalServiceTest {
         when(order.status()).thenReturn(OrderStatus.CREATED);
         when(order.orderId()).thenReturn(5L);
         when(orderService.lockOwnedForMatchingRetry(5L, 7L)).thenReturn(order);
-        when(matchingRepository.findByOrderIdForUpdate(5L)).thenReturn(Optional.empty());
+        when(matchingRepository.findByOrderId(5L)).thenReturn(Optional.empty());
         when(matchingRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         new CustomerMatchingRetryTransactionalService(
                 orderService,
                 matchingRepository,
-                mock(DeliveryOfferRepository.class),
                 properties,
                 eventPublisher,
                 new OrderMatchingInitializationService(orderService, matchingRepository, properties)

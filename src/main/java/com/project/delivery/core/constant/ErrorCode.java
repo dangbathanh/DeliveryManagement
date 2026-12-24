@@ -155,9 +155,6 @@ public class ErrorCode {
     public static final String ORDER_GOODS_COLLECTION_AMOUNT_OUT_OF_RANGE =
             "error.order.goods.collection.amount.out.of.range";
 
-    public static final String ORDER_ASSIGNMENT_NOT_ALLOWED =
-            "error.order.assignment.not.allowed";
-
     public static final String ORDER_SHIPPING_FEE_PAYMENT_SELECTION_INVALID =
             "error.order.shipping.fee.payment.selection.invalid";
 

@@ -2,6 +2,7 @@ package com.project.delivery.assignment.internal.service;
 
 import com.project.delivery.assignment.api.event.DeliveryAssignmentCancelledEvent;
 import com.project.delivery.assignment.api.event.OrderMatchingRetriedEvent;
+import com.project.delivery.assignment.internal.event.DeliveryOfferRejectedEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;
@@ -17,35 +18,32 @@ public class OrderMatchingEventListener {
     private final OrderMatchingService matchingService;
 
     @Async
-    @TransactionalEventListener(
-            phase = TransactionPhase.AFTER_COMMIT
-    )
-    public void processRetriedMatching(
-            OrderMatchingRetriedEvent event
-    ) {
-        processAfterCommit(event.orderId());
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void processRetriedMatching(OrderMatchingRetriedEvent event) {
+        searchShipper(event.orderId());
     }
 
     @Async
-    @TransactionalEventListener(
-            phase = TransactionPhase.AFTER_COMMIT
-    )
-    public void processCancelledAssignment(
-            DeliveryAssignmentCancelledEvent event
-    ) {
-        processAfterCommit(event.orderId());
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void processCancelledAssignment(DeliveryAssignmentCancelledEvent event) {
+        searchShipper(event.orderId());
     }
 
-    private void processAfterCommit(Long orderId) {
+    @Async
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void processRejectedOffer(DeliveryOfferRejectedEvent event) {
+        searchShipper(event.orderId());
+    }
+
+    private void searchShipper(Long orderId) {
         try {
-            matchingService.processByOrderId(orderId);
+            matchingService.process(orderId);
         } catch (RuntimeException exception) {
             log.error(
-                    "Order matching event processing failed orderId={}",
+                    "Order matching processing failed, scheduler will retry orderId={}",
                     orderId,
                     exception
             );
         }
     }
-
 }

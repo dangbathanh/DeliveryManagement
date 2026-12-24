@@ -152,6 +152,9 @@ public class BaseConstant {
     public static final Duration DELIVERY_OFFER_TTL =
             Duration.ofSeconds(20);
 
+    public static final Duration DELIVERY_OFFER_GRACE_PERIOD =
+            Duration.ofSeconds(3);
+
     public static final int ASSIGNMENT_CANCELLATION_REASON_MAX_LENGTH =
             500;
 

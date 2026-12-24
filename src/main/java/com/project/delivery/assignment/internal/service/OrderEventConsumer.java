@@ -26,6 +26,7 @@ public class OrderEventConsumer {
 
     @KafkaListener(topics = KafkaTopics.ORDER_EVENTS, groupId = GROUP_ID)
     public void consume(ConsumerRecord<String, String> record) {
+        // Đọc loại event từ header Kafka
         String eventType = readEventType(record);
 
         if (eventType == null) {
@@ -39,25 +40,29 @@ public class OrderEventConsumer {
         }
 
         if (OrderOpenedForAssignmentEvent.EVENT_TYPE.equals(eventType)) {
+            // Đơn vừa sẵn sàng: tạo Matching rồi tìm Shipper
             handleOpenedForAssignment(record.value());
         }
     }
 
     private void handleOpenedForAssignment(String payload) {
+        // Lấy orderId từ JSON của event
         Long orderId = objectMapper.readValue(payload, OrderOpenedForAssignmentEvent.class).orderId();
 
-        initializationService.ensureMatching(orderId)
-                .ifPresent(matchingId -> searchShipper(orderId, matchingId));
+        // Tạo Matching nếu chưa có; đơn không còn CREATED thì dừng
+        if (initializationService.ensureMatching(orderId)) {
+            searchShipper(orderId);
+        }
     }
 
-    private void searchShipper(Long orderId, Long matchingId) {
+    private void searchShipper(Long orderId) {
         try {
-            matchingService.process(matchingId, orderId);
+            // Tìm Shipper gần nhất và gửi Offer; lỗi thì scheduler tìm lại
+            matchingService.process(orderId);
         } catch (RuntimeException exception) {
             log.error(
-                    "Order matching processing failed, scheduler will retry orderId={} matchingId={}",
+                    "Order matching processing failed, scheduler will retry orderId={}",
                     orderId,
-                    matchingId,
                     exception
             );
         }
