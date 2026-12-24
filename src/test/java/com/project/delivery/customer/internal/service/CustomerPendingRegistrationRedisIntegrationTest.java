@@ -440,8 +440,7 @@ class CustomerPendingRegistrationRedisIntegrationTest {
     ) {
         return new CustomerRegistrationData(
                 phoneNumber,
-                username,
-                "encoded-password"
+                username
         );
     }
 

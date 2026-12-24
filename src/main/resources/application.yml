@@ -120,26 +120,10 @@ app:
       - /customer/auth/register
       - /customer/auth/verify-otp
       - /customer/auth/resend-otp
-      - /customer/auth/login
-      - /customer/auth/refresh-token
-      - /customer/auth/forgot-password
-      - /customer/auth/verify-reset-otp
-      - /customer/auth/reset-password
-      - /customer/auth/logout
 
       - /shipper/auth/register
       - /shipper/auth/verify-otp
       - /shipper/auth/resend-otp
-      - /shipper/auth/login
-      - /shipper/auth/refresh-token
-      - /shipper/auth/forgot-password
-      - /shipper/auth/verify-reset-otp
-      - /shipper/auth/reset-password
-      - /shipper/auth/logout
-
-      - /admin/auth/login
-      - /admin/auth/refresh-token
-      - /admin/auth/logout
 
       - /payments/payos/return
       - /payments/payos/cancel
@@ -154,25 +138,32 @@ app:
       - /v3/api-docs
       - /v3/api-docs/**
 
-  # JWT Configuration
-  jwt:
-    secret-key: "${JWT_SECRET_KEY}"
-    issuer: "${JWT_ISSUER:delivery-api}"
-    audience: "${JWT_AUDIENCE:delivery-api}"
-    access-token-expiration-minutes: 15
-    refresh-token-expiration-days: 7
-    clock-skew-seconds: 30
+  keycloak:
+    base-url: "${KEYCLOAK_BASE_URL:http://localhost:8082}"
+    audience: delivery-api
+    clock-skew: 30s
+    access-token-lifespan: 5m
+    realms:
+      customer: delivery-customer
+      shipper: delivery-shipper
+      admin: delivery-admin
+    backend-client:
+      client-id: delivery-backend
+      client-secret: "${KEYCLOAK_BACKEND_CLIENT_SECRET}"
+      connect-timeout: "${KEYCLOAK_CONNECT_TIMEOUT:3s}"
+      read-timeout: "${KEYCLOAK_READ_TIMEOUT:5s}"
 
-  auth:
-    session:
-      absolute-timeout:
-        customer: 0s
-        shipper: 0s
-        admin: 0s
-      max-sessions:
-        customer: 3
-        shipper: 1
-        admin: 1
+  account-access:
+    identity-sync:
+      enabled: "${ACCOUNT_IDENTITY_SYNC_ENABLED:true}"
+      batch-size: "${ACCOUNT_IDENTITY_SYNC_BATCH_SIZE:50}"
+      fixed-delay: "${ACCOUNT_IDENTITY_SYNC_FIXED_DELAY:30s}"
+      initial-delay: "${ACCOUNT_IDENTITY_SYNC_INITIAL_DELAY:20s}"
+    suspension-expiry:
+      enabled: "${ACCOUNT_SUSPENSION_EXPIRY_ENABLED:true}"
+      batch-size: "${ACCOUNT_SUSPENSION_EXPIRY_BATCH_SIZE:50}"
+      fixed-delay: "${ACCOUNT_SUSPENSION_EXPIRY_FIXED_DELAY:1m}"
+      initial-delay: "${ACCOUNT_SUSPENSION_EXPIRY_INITIAL_DELAY:30s}"
 
   # Async Thread Pool Configuration
   async:

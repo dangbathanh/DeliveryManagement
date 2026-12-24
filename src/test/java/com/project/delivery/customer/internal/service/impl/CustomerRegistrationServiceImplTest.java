@@ -11,6 +11,7 @@ import com.project.delivery.customer.internal.model.CustomerPendingRegistration;
 import com.project.delivery.customer.internal.model.CustomerRegistrationData;
 import com.project.delivery.customer.internal.model.PendingRegistrationWriteResult;
 import com.project.delivery.customer.internal.model.RegistrationOtpRotationResult;
+import com.project.delivery.customer.internal.service.CustomerAccountProvisioningService;
 import com.project.delivery.customer.internal.service.CustomerPendingRegistrationService;
 import com.project.delivery.customer.internal.service.CustomerRegistrationAccountTransactionalService;
 import com.project.delivery.customer.internal.service.CustomerRegistrationOtpEmailService;
@@ -21,7 +22,6 @@ import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.Instant;
 import java.util.Locale;
@@ -49,7 +49,7 @@ import static org.mockito.Mockito.when;
  * - Không release claim sau khi account đã commit.
  * - Resend OTP và không rollback OTP mới khi gửi email thất bại.
  *
- * Các dependency DB, Redis, password encoder, email và mapper đều được mock.
+ * Các dependency DB, Redis, Keycloak, email và mapper đều được mock.
  */
 
 @ExtendWith(MockitoExtension.class)
@@ -64,8 +64,6 @@ class CustomerRegistrationServiceImplTest {
 
     private static final String RAW_PASSWORD =
             "raw-password";
-    private static final String ENCODED_PASSWORD =
-            "encoded-password";
 
     private static final String RAW_OTP =
             "123456";
@@ -82,7 +80,7 @@ class CustomerRegistrationServiceImplTest {
     private CustomerPendingRegistrationService pendingService;
 
     @Mock
-    private PasswordEncoder passwordEncoder;
+    private CustomerAccountProvisioningService provisioningService;
 
     @Mock
     private CustomerRegistrationOtpEmailService emailService;
@@ -108,9 +106,6 @@ class CustomerRegistrationServiceImplTest {
         CustomerRegistrationOtpResponse expectedResponse =
                 registrationResponse();
 
-        when(passwordEncoder.encode(RAW_PASSWORD))
-                .thenReturn(ENCODED_PASSWORD);
-
         when(pendingService.createOrUpdate(
                 eq(NORMALIZED_EMAIL),
                 any(CustomerRegistrationData.class)
@@ -129,8 +124,6 @@ class CustomerRegistrationServiceImplTest {
                 NORMALIZED_PHONE_NUMBER,
                 NORMALIZED_USERNAME
         );
-
-        verify(passwordEncoder).encode(RAW_PASSWORD);
 
         ArgumentCaptor<CustomerRegistrationData> dataCaptor =
                 ArgumentCaptor.forClass(
@@ -153,10 +146,6 @@ class CustomerRegistrationServiceImplTest {
                 () -> assertEquals(
                         NORMALIZED_USERNAME,
                         capturedData.username()
-                ),
-                () -> assertEquals(
-                        ENCODED_PASSWORD,
-                        capturedData.passwordHash()
                 ),
                 () -> assertSame(
                         expectedResponse,
@@ -184,9 +173,6 @@ class CustomerRegistrationServiceImplTest {
 
         CustomerRegistrationOtpResponse expectedResponse =
                 registrationResponse();
-
-        when(passwordEncoder.encode(RAW_PASSWORD))
-                .thenReturn(ENCODED_PASSWORD);
 
         when(pendingService.createOrUpdate(
                 eq(NORMALIZED_EMAIL),
@@ -239,7 +225,7 @@ class CustomerRegistrationServiceImplTest {
         assertSame(accountExistsFailure, thrown);
 
         verifyNoInteractions(
-                passwordEncoder,
+                provisioningService,
                 pendingService,
                 emailService,
                 mapper
@@ -260,9 +246,6 @@ class CustomerRegistrationServiceImplTest {
 
         RuntimeException emailFailure =
                 new RuntimeException("Email failed");
-
-        when(passwordEncoder.encode(RAW_PASSWORD))
-                .thenReturn(ENCODED_PASSWORD);
 
         when(pendingService.createOrUpdate(
                 eq(NORMALIZED_EMAIL),
@@ -307,9 +290,6 @@ class CustomerRegistrationServiceImplTest {
 
         RuntimeException cleanupFailure =
                 new RuntimeException("Cleanup failed");
-
-        when(passwordEncoder.encode(RAW_PASSWORD))
-                .thenReturn(ENCODED_PASSWORD);
 
         when(pendingService.createOrUpdate(
                 eq(NORMALIZED_EMAIL),
@@ -370,7 +350,7 @@ class CustomerRegistrationServiceImplTest {
                 RAW_OTP
         )).thenReturn(claimed);
 
-        when(accountService.createAccount(claimed))
+        when(provisioningService.provision(claimed, RAW_PASSWORD))
                 .thenReturn(createdAccount);
 
         // Act
@@ -379,7 +359,7 @@ class CustomerRegistrationServiceImplTest {
         // Assert
         InOrder callOrder = inOrder(
                 pendingService,
-                accountService
+                provisioningService
         );
 
         callOrder.verify(pendingService)
@@ -388,8 +368,8 @@ class CustomerRegistrationServiceImplTest {
                         RAW_OTP
                 );
 
-        callOrder.verify(accountService)
-                .createAccount(claimed);
+        callOrder.verify(provisioningService)
+                .provision(claimed, RAW_PASSWORD);
 
         callOrder.verify(pendingService)
                 .consume(claimed);
@@ -415,7 +395,7 @@ class CustomerRegistrationServiceImplTest {
                 RAW_OTP
         )).thenReturn(claimed);
 
-        when(accountService.createAccount(claimed))
+        when(provisioningService.provision(claimed, RAW_PASSWORD))
                 .thenThrow(accountCreationFailure);
 
         // Act
@@ -454,7 +434,7 @@ class CustomerRegistrationServiceImplTest {
                 RAW_OTP
         )).thenReturn(claimed);
 
-        when(accountService.createAccount(claimed))
+        when(provisioningService.provision(claimed, RAW_PASSWORD))
                 .thenThrow(accountCreationFailure);
 
         doThrow(releaseFailure)
@@ -507,7 +487,7 @@ class CustomerRegistrationServiceImplTest {
                 RAW_OTP
         )).thenReturn(claimed);
 
-        when(accountService.createAccount(claimed))
+        when(provisioningService.provision(claimed, RAW_PASSWORD))
                 .thenReturn(createdAccount);
 
         doThrow(consumeFailure)
@@ -633,15 +613,15 @@ class CustomerRegistrationServiceImplTest {
         return new CustomerRegisterRequest(
                 " Customer@Example.com ",
                 " 0901234567 ",
-                " customer-name ",
-                RAW_PASSWORD
+                " customer-name "
         );
     }
 
     private CustomerVerifyRegistrationOtpRequest verifyOtpRequest() {
         return new CustomerVerifyRegistrationOtpRequest(
                 " CUSTOMER@EXAMPLE.COM ",
-                RAW_OTP
+                RAW_OTP,
+                RAW_PASSWORD
         );
     }
 
@@ -656,8 +636,7 @@ class CustomerRegistrationServiceImplTest {
                 NORMALIZED_EMAIL,
                 new CustomerRegistrationData(
                         NORMALIZED_PHONE_NUMBER,
-                        NORMALIZED_USERNAME,
-                        ENCODED_PASSWORD
+                        NORMALIZED_USERNAME
                 ),
                 ENCODED_OTP,
                 Instant.parse("2030-01-01T00:00:00Z")

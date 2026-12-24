@@ -20,7 +20,8 @@ public class ShipperRegistrationAccountTransactionalService {
 
     @Transactional
     public CreatedShipperAccount createAccount(
-            ShipperPendingRegistration pending
+            ShipperPendingRegistration pending,
+            String keycloakUserId
     ) {
         requireShipperRegistration(pending);
 
@@ -34,7 +35,7 @@ public class ShipperRegistrationAccountTransactionalService {
         Shipper shipper = Shipper.builder()
                 .email(pending.normalizedEmail())
                 .phoneNumber(registrationData.phoneNumber())
-                .password(registrationData.passwordHash())
+                .keycloakUserId(keycloakUserId)
                 .build();
 
         shipper = shipperRepository.saveAndFlush(shipper);
@@ -60,6 +61,10 @@ public class ShipperRegistrationAccountTransactionalService {
                     ShipperRegistrationErrorCode.SHIPPER_PHONE_EXISTS
             );
         }
+    }
+
+    public boolean existsByKeycloakUserId(String keycloakUserId) {
+        return shipperRepository.existsByKeycloakUserId(keycloakUserId);
     }
 
     private void requireShipperRegistration(

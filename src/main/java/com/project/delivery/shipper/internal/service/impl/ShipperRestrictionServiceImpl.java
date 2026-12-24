@@ -1,12 +1,12 @@
 package com.project.delivery.shipper.internal.service.impl;
 
-import com.project.delivery.auth.api.service.RefreshSessionService;
 import com.project.delivery.core.constant.AccountType;
 import com.project.delivery.core.constant.ErrorCode;
 import com.project.delivery.shipper.internal.constant.ShipperErrorCode;
 import com.project.delivery.shipper.internal.model.ShipperAvailabilitySessionEndReason;
 import com.project.delivery.shipper.api.model.ShipperOnlineStatus;
 import com.project.delivery.core.exception.BusinessException;
+import com.project.delivery.core.security.AccessTokenRevocationService;
 import com.project.delivery.shipper.api.event.ShipperOnlineStatusChangedEvent;
 import com.project.delivery.shipper.api.model.BanShipperCommand;
 import com.project.delivery.shipper.api.model.RestoreShipperCommand;
@@ -14,6 +14,7 @@ import com.project.delivery.shipper.api.model.ShipperRestrictionResult;
 import com.project.delivery.shipper.api.model.SuspendShipperCommand;
 import com.project.delivery.shipper.api.service.ShipperRestrictionService;
 import com.project.delivery.shipper.internal.entity.Shipper;
+import com.project.delivery.shipper.internal.event.ShipperAccessChangedEvent;
 import com.project.delivery.shipper.internal.mapper.ShipperRestrictionMapper;
 import com.project.delivery.shipper.internal.repository.ShipperRepository;
 import com.project.delivery.shipper.internal.service.ShipperAvailabilitySessionService;
@@ -34,7 +35,7 @@ public class ShipperRestrictionServiceImpl
 
     private final ShipperRepository shipperRepository;
     private final ShipperRestrictionMapper shipperRestrictionMapper;
-    private final RefreshSessionService refreshSessionService;
+    private final AccessTokenRevocationService accessTokenRevocationService;
     private final ApplicationEventPublisher eventPublisher;
     private final ShipperAvailabilitySessionService availabilitySessionService;
 
@@ -72,7 +73,8 @@ public class ShipperRestrictionServiceImpl
         );
 
         shipperRepository.saveAndFlush(shipper);
-        revokeShipperSessions(shipper.getId());
+        revokeAccessTokens(shipper.getId(), now);
+        publishAccessChanged(shipper.getId());
         publishOnlineStatusChangedIfNeeded(shipper, previousOnlineStatus);
 
         log.info(
@@ -111,7 +113,8 @@ public class ShipperRestrictionServiceImpl
         );
 
         shipperRepository.saveAndFlush(shipper);
-        revokeShipperSessions(shipper.getId());
+        revokeAccessTokens(shipper.getId(), now);
+        publishAccessChanged(shipper.getId());
         publishOnlineStatusChangedIfNeeded(shipper, previousOnlineStatus);
 
         log.info(
@@ -137,6 +140,7 @@ public class ShipperRestrictionServiceImpl
         }
 
         shipperRepository.saveAndFlush(shipper);
+        publishAccessChanged(shipper.getId());
 
         log.info(
                 "Shipper restriction restored. shipperId={}, adminId={}",
@@ -155,11 +159,16 @@ public class ShipperRestrictionServiceImpl
                 ));
     }
 
-    private void revokeShipperSessions(Long shipperId) {
-        refreshSessionService.revokeAllSessions(
+    private void revokeAccessTokens(Long shipperId, Instant revokedAt) {
+        accessTokenRevocationService.revokeIssuedBefore(
                 AccountType.SHIPPER,
-                shipperId
+                shipperId,
+                revokedAt
         );
+    }
+
+    private void publishAccessChanged(Long shipperId) {
+        eventPublisher.publishEvent(new ShipperAccessChangedEvent(shipperId));
     }
 
     private BusinessException invalidTransition(Shipper shipper) {

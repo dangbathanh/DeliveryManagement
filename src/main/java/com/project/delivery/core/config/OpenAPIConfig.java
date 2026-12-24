@@ -47,8 +47,7 @@ public class OpenAPIConfig {
                 .group("auth")
                 .pathsToMatch(
                         "/customer/auth/**",
-                        "/shipper/auth/**",
-                        "/admin/auth/**"
+                        "/shipper/auth/**"
                 )
                 .build();
     }

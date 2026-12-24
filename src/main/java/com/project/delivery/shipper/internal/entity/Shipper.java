@@ -34,8 +34,14 @@ public class Shipper extends BaseEntity {
     @Column(unique = true)
     String email;
 
-    @Column(nullable = false)
-    String password;
+    @Setter(AccessLevel.NONE)
+    @Column(name = "keycloak_user_id", nullable = false, unique = true, updatable = false, length = 36)
+    String keycloakUserId;
+
+    @Setter(AccessLevel.NONE)
+    @Column(name = "keycloak_sync_pending", nullable = false)
+    @Builder.Default
+    boolean keycloakSyncPending = true;
 
     @Column(name = "full_name")
     String fullName;
@@ -130,6 +136,7 @@ public class Shipper extends BaseEntity {
         suspendedUntil = until;
         restrictedByAdminId = adminId;
         restrictionReason = reason;
+        keycloakSyncPending = true;
         return true;
     }
 
@@ -146,6 +153,7 @@ public class Shipper extends BaseEntity {
         suspendedUntil = null;
         restrictedByAdminId = adminId;
         restrictionReason = reason;
+        keycloakSyncPending = true;
         return true;
     }
 
@@ -172,12 +180,21 @@ public class Shipper extends BaseEntity {
         return true;
     }
 
+    public boolean isLoginAllowed() {
+        return accessStatus == ShipperAccessStatus.ACTIVE;
+    }
+
+    public void completeKeycloakSync(boolean appliedLoginAllowed) {
+        keycloakSyncPending = isLoginAllowed() != appliedLoginAllowed;
+    }
+
     private void clearRestriction() {
         accessStatus = ShipperAccessStatus.ACTIVE;
         restrictedAt = null;
         suspendedUntil = null;
         restrictedByAdminId = null;
         restrictionReason = null;
+        keycloakSyncPending = true;
     }
 
     public boolean submitOnboarding() {
@@ -267,15 +284,4 @@ public class Shipper extends BaseEntity {
 
         ratingCount = Math.addExact(ratingCount, 1);
     }
-
-    public void changePassword(String encodedPassword) {
-        if (encodedPassword == null || encodedPassword.isBlank()) {
-            throw new IllegalArgumentException(
-                    "Encoded shipper password must not be blank"
-            );
-        }
-
-        this.password = encodedPassword;
-    }
-
 }

@@ -135,8 +135,7 @@ class PendingRegistrationWriteResultTest {
                 "customer@example.com",
                 new CustomerRegistrationData(
                         "0912345678",
-                        "customer-name",
-                        "encoded-password"
+                        "customer-name"
                 ),
                 "encoded-otp",
                 NOW

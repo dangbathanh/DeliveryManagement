@@ -166,6 +166,19 @@ public class GlobalExceptionHandler {
         );
     }
 
+    @ExceptionHandler(IdentityProviderException.class)
+    public ResponseEntity<ApiResponse<Object>> handleIdentityProviderException(
+            IdentityProviderException exception
+    ) {
+        log.error("Identity provider request failed", exception);
+
+        return ResponseUtils.error(
+                SERVICE_UNAVAILABLE,
+                ErrorCode.SERVICE_UNAVAILABLE,
+                messageCommon.getMessage(ErrorCode.SERVICE_UNAVAILABLE)
+        );
+    }
+
     @ExceptionHandler({
             RedisConnectionFailureException.class,
             QueryTimeoutException.class

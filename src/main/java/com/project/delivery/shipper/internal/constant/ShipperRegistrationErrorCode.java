@@ -29,6 +29,9 @@ public final class ShipperRegistrationErrorCode {
     public static final String SHIPPER_PHONE_EXISTS =
             "error.shipper.phone.exists";
 
+    public static final String ACCOUNT_DATA_REJECTED =
+            "error.register.account.data.rejected";
+
     private ShipperRegistrationErrorCode() {
     }
 }

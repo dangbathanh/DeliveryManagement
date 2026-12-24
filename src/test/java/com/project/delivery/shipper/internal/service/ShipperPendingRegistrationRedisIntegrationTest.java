@@ -431,8 +431,7 @@ class ShipperPendingRegistrationRedisIntegrationTest {
             String phoneNumber
     ) {
         return new ShipperRegistrationData(
-                        phoneNumber,
-                        "encoded-password"
+                        phoneNumber
                 );
     }
 
