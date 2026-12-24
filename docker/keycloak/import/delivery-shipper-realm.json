@@ -286,7 +286,8 @@
       "webOrigins": [],
       "defaultClientScopes": [
         "basic",
-        "roles"
+        "roles",
+        "kc-admin-api"
       ],
       "optionalClientScopes": []
     }
