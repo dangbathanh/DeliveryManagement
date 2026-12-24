@@ -84,7 +84,7 @@ public class KeycloakIdentityAccountService implements IdentityAccountService {
                 keycloakAdminClient.logoutUser(accountType, identityUserId);
             }
         } catch (HttpClientErrorException.NotFound exception) {
-            throw new IdentityAccountNotFoundException(exception);
+            throw new IdentityAccountNotFoundException();
         } catch (HttpClientErrorException exception) {
             throw unexpectedRejection(exception);
         }
@@ -107,11 +107,10 @@ public class KeycloakIdentityAccountService implements IdentityAccountService {
             return keycloakAdminClient.createUser(command.accountType(), representation);
         } catch (HttpClientErrorException.BadRequest exception) {
             log.warn(
-                    "Keycloak rejected the account data. accountType={}, response={}",
-                    command.accountType(),
-                    exception.getResponseBodyAsString()
+                    "Keycloak rejected the account data. accountType={}",
+                    command.accountType()
             );
-            throw new IdentityAccountRejectedException(exception);
+            throw new IdentityAccountRejectedException();
         }
     }
 
@@ -165,7 +164,7 @@ public class KeycloakIdentityAccountService implements IdentityAccountService {
     }
 
     private IdentityProviderException unexpectedRejection(HttpClientErrorException exception) {
-        return new IdentityProviderException(
+        return IdentityProviderException.fromResponse(
                 "Keycloak rejected an account operation",
                 exception,
                 false

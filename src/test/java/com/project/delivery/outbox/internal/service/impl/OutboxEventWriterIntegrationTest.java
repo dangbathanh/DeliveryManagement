@@ -1,9 +1,11 @@
 package com.project.delivery.outbox.internal.service.impl;
 
 import com.project.delivery.core.constant.KafkaTopics;
+import com.project.delivery.core.logging.CorrelationId;
 import com.project.delivery.outbox.api.service.OutboxEventWriter;
 import com.project.delivery.outbox.internal.entity.OutboxEvent;
 import com.project.delivery.outbox.internal.repository.OutboxEventRepository;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,6 +34,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @Testcontainers
@@ -61,6 +64,11 @@ class OutboxEventWriterIntegrationTest {
     @BeforeEach
     void cleanUp() {
         repository.deleteAllInBatch();
+    }
+
+    @AfterEach
+    void clearCorrelationId() {
+        CorrelationId.clear();
     }
 
     @Test
@@ -98,6 +106,26 @@ class OutboxEventWriterIntegrationTest {
         assertEquals(EVENT_TYPE, event.getEventType());
         assertEquals("{\"orderId\":7}", event.getPayload());
         assertNotEquals(events.get(0).getEventId(), events.get(1).getEventId());
+    }
+
+    @Test
+    void append_storesCorrelationIdOfCurrentThread() {
+        CorrelationId.set("request-123");
+
+        transactionTemplate.executeWithoutResult(status ->
+                writer.append(KafkaTopics.ORDER_EVENTS, "7", EVENT_TYPE, Map.of("orderId", 7))
+        );
+
+        assertEquals("request-123", repository.findAll().getFirst().getCorrelationId());
+    }
+
+    @Test
+    void append_withoutCorrelationId_storesNull() {
+        transactionTemplate.executeWithoutResult(status ->
+                writer.append(KafkaTopics.ORDER_EVENTS, "7", EVENT_TYPE, Map.of("orderId", 7))
+        );
+
+        assertNull(repository.findAll().getFirst().getCorrelationId());
     }
 
     @TestConfiguration(proxyBeanMethods = false)

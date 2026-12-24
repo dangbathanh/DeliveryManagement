@@ -33,13 +33,23 @@ public class OutboxEvent extends BaseEntity {
     @Column(nullable = false, updatable = false, columnDefinition = "text")
     String payload;
 
-    public static OutboxEvent create(String topic, String messageKey, String eventType, String payload) {
+    @Column(name = "correlation_id", updatable = false, length = 128)
+    String correlationId;
+
+    public static OutboxEvent create(
+            String topic,
+            String messageKey,
+            String eventType,
+            String payload,
+            String correlationId
+    ) {
         OutboxEvent event = new OutboxEvent();
         event.eventId = UUID.randomUUID().toString();
         event.topic = requireText(topic, "topic");
         event.messageKey = requireText(messageKey, "messageKey");
         event.eventType = requireText(eventType, "eventType");
         event.payload = requireText(payload, "payload");
+        event.correlationId = correlationId;
         return event;
     }
 

@@ -185,7 +185,7 @@ class CustomerAccountProvisioningServiceTest {
     @Test
     void provision_whenKeycloakRejectsData_returnsBusinessError() {
         when(identityAccountService.createDisabledAccount(COMMAND))
-                .thenThrow(new IdentityAccountRejectedException(null));
+                .thenThrow(new IdentityAccountRejectedException());
 
         assertErrorCode(CustomerRegistrationErrorCode.ACCOUNT_DATA_REJECTED);
     }

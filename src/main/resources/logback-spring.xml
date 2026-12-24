@@ -21,10 +21,6 @@
             name="CONSOLE_PATTERN"
             value="%clr(%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX}){faint} %clr(%-5level) %clr([%thread]){faint} %clr([correlationId=%X{correlationId:-}]){yellow} %clr(%logger{40}){cyan} : %msg%n${LOG_EXCEPTION_CONVERSION_WORD:-%wEx}"/>
 
-    <property
-            name="FILE_PATTERN"
-            value="%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} level=%-5level thread=%thread correlationId=%X{correlationId:-} logger=%logger{40} message=&quot;%msg&quot;%n${LOG_EXCEPTION_CONVERSION_WORD:-%wEx}"/>
-
     <appender name="CONSOLE"
               class="ch.qos.logback.core.ConsoleAppender">
         <encoder>
@@ -36,16 +32,14 @@
     <appender name="APPLICATION_FILE"
               class="ch.qos.logback.core.rolling.RollingFileAppender">
 
-        <file>${LOG_PATH}/application.log</file>
-
-        <encoder>
+        <encoder class="org.springframework.boot.logging.logback.StructuredLogEncoder">
+            <format>ecs</format>
             <charset>UTF-8</charset>
-            <pattern>${FILE_PATTERN}</pattern>
         </encoder>
 
         <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
             <fileNamePattern>
-                ${LOG_PATH}/archived/application-%d{yyyy-MM-dd}.%i.log.gz
+                ${LOG_PATH}/application-%d{yyyy-MM-dd}.%i.log
             </fileNamePattern>
             <maxFileSize>50MB</maxFileSize>
             <maxHistory>30</maxHistory>
@@ -62,9 +56,9 @@
             <level>ERROR</level>
         </filter>
 
-        <encoder>
+        <encoder class="org.springframework.boot.logging.logback.StructuredLogEncoder">
+            <format>ecs</format>
             <charset>UTF-8</charset>
-            <pattern>${FILE_PATTERN}</pattern>
         </encoder>
 
         <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
@@ -81,6 +75,14 @@
     <logger
             name="com.project.delivery"
             level="${APPLICATION_LOG_LEVEL}"/>
+
+    <logger
+            name="org.hibernate.orm.jdbc.error"
+            level="OFF"/>
+
+    <logger
+            name="org.mariadb.jdbc.message.server.ErrorPacket"
+            level="OFF"/>
 
     <!-- Framework chỉ ghi WARN và ERROR -->
     <root level="WARN">

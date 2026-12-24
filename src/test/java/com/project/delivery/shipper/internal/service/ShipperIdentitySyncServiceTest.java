@@ -90,7 +90,7 @@ class ShipperIdentitySyncServiceTest {
     @Test
     void synchronize_whenKeycloakUserIsMissing_stopsRetrying() {
         ShipperIdentitySyncState state = pending(true);
-        doThrow(new IdentityAccountNotFoundException(null))
+        doThrow(new IdentityAccountNotFoundException())
                 .when(identityAccountService)
                 .synchronizeAccess(AccountType.SHIPPER, KEYCLOAK_USER_ID, SHIPPER_ID, true);
 

@@ -24,6 +24,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
@@ -169,6 +170,28 @@ class KeycloakAdminClientTest {
         expectLogout("token-1").andRespond(withStatus(HttpStatus.FORBIDDEN));
 
         assertFalse(logoutFailure().isUnavailable());
+    }
+
+    @Test
+    void execute_whenRequestFails_keepsStatusWithoutResponseBody() {
+        expectToken("token-1");
+        expectLogout("token-1").andRespond(withStatus(HttpStatus.FORBIDDEN).body("phone 0901234567"));
+
+        IdentityProviderException failure = logoutFailure();
+
+        assertEquals("Keycloak admin request failed status=403", failure.getMessage());
+        assertNull(failure.getCause());
+    }
+
+    @Test
+    void execute_whenTokenRequestIsRejected_keepsStatusWithoutResponseBody() {
+        server.expect(requestTo(TOKEN_URL)).andRespond(withStatus(HttpStatus.BAD_REQUEST).body("invalid client"));
+
+        IdentityProviderException failure = logoutFailure();
+
+        assertEquals("Keycloak service account token request failed status=400", failure.getMessage());
+        assertNull(failure.getCause());
+        assertTrue(failure.isUnavailable());
     }
 
     private IdentityProviderException logoutFailure() {

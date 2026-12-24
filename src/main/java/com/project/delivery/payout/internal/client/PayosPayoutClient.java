@@ -98,10 +98,10 @@ public class PayosPayoutClient {
         } catch (PayoutProviderException exception) {
             throw exception;
         } catch (RestClientResponseException exception) {
-            throw lookupFailure(
+            throw new PayoutProviderException(
                     "payOS payout lookup failed with status="
                             + exception.getStatusCode().value(),
-                    exception
+                    true
             );
         } catch (ResourceAccessException exception) {
             throw lookupFailure(
@@ -152,10 +152,10 @@ public class PayosPayoutClient {
         } catch (PayoutProviderException exception) {
             throw exception;
         } catch (RestClientResponseException exception) {
-            throw lookupFailure(
+            throw new PayoutProviderException(
                     "payOS payout search failed with status="
                             + exception.getStatusCode().value(),
-                    exception
+                    true
             );
         } catch (ResourceAccessException exception) {
             throw lookupFailure(

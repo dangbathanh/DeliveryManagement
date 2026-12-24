@@ -11,6 +11,7 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -70,6 +71,12 @@ public class KeycloakServiceAccountTokenProvider {
                     .body(form)
                     .retrieve()
                     .body(KeycloakTokenResponse.class);
+        } catch (RestClientResponseException exception) {
+            throw IdentityProviderException.fromResponse(
+                    "Keycloak service account token request failed",
+                    exception,
+                    true
+            );
         } catch (RestClientException exception) {
             throw new IdentityProviderException(
                     "Keycloak service account token request failed",

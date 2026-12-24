@@ -97,8 +97,7 @@ public class GlobalExceptionHandler {
 
         log.warn(
                 "Malformed JSON request causeType={}",
-                cause.getClass().getName(),
-                exception
+                cause.getClass().getName()
         );
 
         return ResponseUtils.error(
