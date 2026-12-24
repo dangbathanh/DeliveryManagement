@@ -127,39 +127,34 @@ public class DeliveryAssignment extends BaseEntity {
         return true;
     }
 
-    public boolean cancelByShipper(
+    public void cancelByShipper(
             Instant cancelledAt,
             String reason
     ) {
-        return cancel(
+        cancel(
                 DeliveryAssignmentCancelledBy.SHIPPER,
                 cancelledAt,
                 reason
         );
     }
 
-    public boolean cancelByAdmin(
+    public void cancelByAdmin(
             Instant cancelledAt,
             String reason
     ) {
-        return cancel(
+        cancel(
                 DeliveryAssignmentCancelledBy.ADMIN,
                 cancelledAt,
                 reason
         );
     }
 
-    private boolean cancel(
+    private void cancel(
             DeliveryAssignmentCancelledBy cancelledBy,
             Instant cancelledAt,
             String reason
     ) {
-        if (status == DeliveryAssignmentStatus.CANCELLED) {
-            return false;
-        }
-
-        if (status != DeliveryAssignmentStatus.ACTIVE
-                || pickedUpAt != null) {
+        if (pickedUpAt != null) {
             throw new IllegalStateException(
                     "Assignment cannot be cancelled after pickup"
             );
@@ -177,11 +172,10 @@ public class DeliveryAssignment extends BaseEntity {
             );
         }
 
-        status = DeliveryAssignmentStatus.CANCELLED;
+        status = status.transitionTo(DeliveryAssignmentStatus.CANCELLED);
         endedAt = cancelledAt;
         this.cancelledBy = cancelledBy;
         cancellationReason = normalizeCancellationReason(reason);
-        return true;
     }
 
     private static String normalizeCancellationReason(String reason) {
@@ -256,12 +250,6 @@ public class DeliveryAssignment extends BaseEntity {
             return false;
         }
 
-        if (status != DeliveryAssignmentStatus.ACTIVE) {
-            throw new IllegalStateException(
-                    "Only an active Assignment can be completed"
-            );
-        }
-
         if (pickedUpAt == null || deliveryStartedAt == null) {
             throw new IllegalStateException(
                     "Assignment cannot be completed before delivery starts"
@@ -280,7 +268,7 @@ public class DeliveryAssignment extends BaseEntity {
             );
         }
 
-        status = DeliveryAssignmentStatus.COMPLETED;
+        status = status.transitionTo(DeliveryAssignmentStatus.COMPLETED);
         endedAt = completedAt;
         return true;
     }
@@ -325,7 +313,7 @@ public class DeliveryAssignment extends BaseEntity {
                     "Assignment return completion cannot precede return start");
         }
 
-        status = DeliveryAssignmentStatus.COMPLETED;
+        status = status.transitionTo(DeliveryAssignmentStatus.COMPLETED);
         endedAt = completedAt;
         return true;
     }

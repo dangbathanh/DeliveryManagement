@@ -13,7 +13,6 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
-import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -24,17 +23,21 @@ public class OrderMatchingInitializationService {
     private final AssignmentMatchingProperties properties;
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public Optional<Long> ensureMatching(Long orderId) {
+    public boolean ensureMatching(Long orderId) {
+        // [order] Khóa đơn trong DB và lấy trạng thái mới nhất
         AssignmentOrderStateSnapshot order = orderService.lockForAssignmentProcessing(orderId);
 
+        // Đơn đã hủy hoặc đã có Shipper thì bỏ qua
         if (order.status() != OrderStatus.CREATED) {
-            return Optional.empty();
+            return false;
         }
 
-        OrderMatching matching = matchingRepository.findByOrderId(orderId)
-                .orElseGet(() -> createMatching(orderId));
+        // Event gửi lại thì dùng Matching cũ, không tạo thêm
+        if (matchingRepository.findByOrderId(orderId).isEmpty()) {
+            createMatching(orderId);
+        }
 
-        return Optional.of(matching.getId());
+        return true;
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -49,6 +52,7 @@ public class OrderMatchingInitializationService {
     private OrderMatching createMatching(Long orderId) {
         Instant startedAt = Instant.now();
 
+        // Lưu Matching OFFERING kèm hạn chót tìm Shipper
         return matchingRepository.saveAndFlush(
                 OrderMatching.start(orderId, startedAt, startedAt.plus(properties.getSearchWindow()))
         );

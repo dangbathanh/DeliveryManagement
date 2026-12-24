@@ -44,6 +44,7 @@ public class OrderCreationTransactionalService {
             RouteCalculationResult route,
             ShippingQuote quote
     ) {
+        // Dựng đơn từ request, quãng đường và phí ship
         Order order = orderMapper.toEntity(
                 orderCode,
                 customerId,
@@ -54,21 +55,26 @@ public class OrderCreationTransactionalService {
                 quote
         );
 
+        // Lưu đơn để có ID cho các bước sau
         order = orderRepository.save(order);
 
+        // Có mã voucher thì trừ vào phí ship
         applyVoucherIfRequested(
                 order,
                 request,
                 quote
         );
 
+        // Trả phí online thì chuyển đơn sang chờ thanh toán
         prepareOnlineShippingFeePayment(order);
 
+        // Đẩy mọi thay đổi của đơn xuống DB trước khi ghi event
         orderRepository.flush();
 
         Instant occurredAt = Instant.now();
 
         if (order.getStatus() == OrderStatus.CREATED) {
+            // Đơn đã sẵn sàng: ghi event tìm Shipper cùng transaction với đơn
             orderOutboxPublisher.publishOpenedForAssignment(order, occurredAt);
         }
 
@@ -99,6 +105,7 @@ public class OrderCreationTransactionalService {
             return;
         }
 
+        // [voucher] Khóa voucher, kiểm tra điều kiện, ghi một lượt dùng, tính tiền giảm
         VoucherRedemptionResult redemption =
                 voucherRedemptionService.redeem(
                         new RedeemVoucherRequest(
@@ -109,6 +116,7 @@ public class OrderCreationTransactionalService {
                         )
                 );
 
+        // Lưu mã voucher, tiền giảm và phí còn phải trả vào đơn
         order.applyVoucherDiscount(
                 redemption.voucherCode(),
                 redemption.discountAmount(),
@@ -124,10 +132,12 @@ public class OrderCreationTransactionalService {
 
         long shippingFeeAmount = order.getPayableShippingFee();
 
+        // Voucher giảm hết phí thì không cần thanh toán
         if (shippingFeeAmount == 0) {
             return;
         }
 
+        // Kiểm tra số tiền nằm trong giới hạn thanh toán online
         if (shippingFeeAmount
                 < BaseConstant.ONLINE_PAYMENT_MIN_AMOUNT_VND
                 || shippingFeeAmount
@@ -140,6 +150,7 @@ public class OrderCreationTransactionalService {
             );
         }
 
+        // Chuyển đơn sang PENDING_PAYMENT và đặt hạn thanh toán
         order.requireOnlineShippingFeePayment();
     }
 

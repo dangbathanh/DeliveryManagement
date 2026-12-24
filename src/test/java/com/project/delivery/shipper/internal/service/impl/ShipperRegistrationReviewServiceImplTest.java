@@ -11,6 +11,7 @@ import com.project.delivery.shipper.internal.entity.Shipper;
 import com.project.delivery.shipper.internal.entity.ShipperRegistration;
 import com.project.delivery.shipper.internal.mapper.ShipperRegistrationMapper;
 import com.project.delivery.shipper.internal.repository.ShipperRegistrationRepository;
+import com.project.delivery.wallet.api.service.ShipperWalletProvisioningService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -32,6 +33,7 @@ class ShipperRegistrationReviewServiceImplTest {
     @Mock private ShipperRegistrationRepository registrations;
     @Mock private ShipperRegistrationMapper mapper;
     @Mock private ObjectStorageService storage;
+    @Mock private ShipperWalletProvisioningService wallets;
     @InjectMocks private ShipperRegistrationReviewServiceImpl service;
 
     @Test
@@ -46,6 +48,7 @@ class ShipperRegistrationReviewServiceImplTest {
         assertSame(registration, shipper.getApprovedFromRegistration());
         assertEquals(registration.getFullName(), shipper.getFullName());
         assertEquals(registration.getIdentityImageFrontUrl(), shipper.getIdentityImageFrontUrl());
+        verify(wallets).provision(shipper.getId());
     }
 
     @Test
@@ -57,6 +60,7 @@ class ShipperRegistrationReviewServiceImplTest {
         assertEquals(ShipperRegistrationStatus.REJECTED, registration.getStatus());
         assertEquals(REASON, registration.getRejectionReason());
         assertEquals(ShipperOnboardingStatus.PENDING_PROFILE, registration.getShipper().getOnboardingStatus());
+        verifyNoInteractions(wallets);
     }
 
     @Test
@@ -67,7 +71,7 @@ class ShipperRegistrationReviewServiceImplTest {
 
         assertEquals(ShipperErrorCode.REGISTRATION_STATUS_INVALID, error.getCode());
         assertEquals(ShipperRegistrationStatus.REJECTED, registration.getStatus());
-        verifyNoInteractions(mapper, storage);
+        verifyNoInteractions(mapper, storage, wallets);
     }
 
     private ShipperRegistration registrationWith(ShipperRegistrationStatus status) {

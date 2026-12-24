@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="20261223-001-backfill-shipper-wallets" author="thanh">
+        <sql>
+            INSERT INTO shipper_wallets (shipper_id, currency)
+            SELECT shipper.id, 'VND'
+            FROM shippers shipper
+            LEFT JOIN shipper_wallets wallet ON wallet.shipper_id = shipper.id
+            WHERE shipper.onboarding_status = 'APPROVED'
+              AND wallet.id IS NULL
+        </sql>
+        <rollback />
+    </changeSet>
+</databaseChangeLog>

@@ -1,5 +1,6 @@
-package com.project.delivery.wallet.internal.service.shipperwallet;
+package com.project.delivery.wallet.internal.service.shipperwallet.impl;
 
+import com.project.delivery.wallet.api.service.ShipperWalletProvisioningService;
 import com.project.delivery.wallet.internal.entity.ShipperWallet;
 import com.project.delivery.wallet.internal.repository.ShipperWalletRepository;
 import lombok.RequiredArgsConstructor;
@@ -9,18 +10,14 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
-public class ProvisioningTransactionalService {
+public class ProvisioningServiceImpl
+        implements ShipperWalletProvisioningService {
 
     private final ShipperWalletRepository walletRepository;
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void provisionIfAbsent(Long shipperId) {
-        if (walletRepository.existsByShipperId(shipperId)) {
-            return;
-        }
-
-        walletRepository.saveAndFlush(
-                ShipperWallet.create(shipperId)
-        );
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void provision(Long shipperId) {
+        walletRepository.save(ShipperWallet.create(shipperId));
     }
 }

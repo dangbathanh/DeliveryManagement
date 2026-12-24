@@ -2,7 +2,6 @@ package com.project.delivery.assignment.internal.service;
 
 import com.project.delivery.assignment.internal.config.AssignmentMatchingProperties;
 import com.project.delivery.assignment.internal.entity.OrderMatching;
-import com.project.delivery.assignment.internal.model.MatchingResult;
 import com.project.delivery.assignment.internal.repository.OrderMatchingRepository;
 import com.project.delivery.core.config.KafkaErrorHandlingConfig;
 import com.project.delivery.core.config.KafkaTopicConfig;
@@ -54,6 +53,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.times;
@@ -122,9 +122,9 @@ class OrderEventConsumerIntegrationTest {
         sendOpened(orderId);
         sendOpened(orderId);
 
-        verify(matchingService, timeout(WAIT_MILLIS).times(2)).process(anyLong(), anyLong());
+        verify(matchingService, timeout(WAIT_MILLIS).times(2)).process(anyLong());
         OrderMatching matching = matchingRepository.findByOrderId(orderId).orElseThrow();
-        verify(matchingService, times(2)).process(matching.getId(), orderId);
+        verify(matchingService, times(2)).process(orderId);
         assertEquals(OrderMatchingStatus.OFFERING, matching.getStatus());
         assertNotNull(matching.getNextAttemptAt());
         assertEquals(1, matchingRepository.findByOrderIdIn(List.of(orderId)).size());
@@ -141,8 +141,8 @@ class OrderEventConsumerIntegrationTest {
         sendOpened(orderId);
         send(String.valueOf(orderId), OrderOpenedForAssignmentEvent.EVENT_TYPE, payload(nextOrderId));
 
-        verify(matchingService, timeout(WAIT_MILLIS)).process(anyLong(), anyLong());
-        verify(matchingService).process(matchingIdOf(nextOrderId), nextOrderId);
+        verify(matchingService, timeout(WAIT_MILLIS)).process(anyLong());
+        verify(matchingService).process(nextOrderId);
         assertTrue(matchingRepository.findByOrderId(orderId).isEmpty());
     }
 
@@ -155,8 +155,8 @@ class OrderEventConsumerIntegrationTest {
 
         sendOpened(orderId);
 
-        verify(matchingService, timeout(WAIT_MILLIS)).process(anyLong(), anyLong());
-        verify(matchingService).process(matchingIdOf(orderId), orderId);
+        verify(matchingService, timeout(WAIT_MILLIS)).process(anyLong());
+        verify(matchingService).process(orderId);
     }
 
     @Test
@@ -164,16 +164,16 @@ class OrderEventConsumerIntegrationTest {
         long nextOrderId = ORDER_IDS.incrementAndGet();
         AssignmentOrderStateSnapshot order = orderIn(OrderStatus.CREATED);
         when(orderService.lockForAssignmentProcessing(anyLong())).thenReturn(order);
-        when(matchingService.process(anyLong(), anyLong()))
-                .thenThrow(new IllegalStateException("redis down"))
-                .thenReturn(MatchingResult.WAITING);
+        doThrow(new IllegalStateException("redis down")).doNothing()
+                .when(matchingService).process(anyLong());
 
         send(String.valueOf(orderId), OrderOpenedForAssignmentEvent.EVENT_TYPE, payload(orderId));
         send(String.valueOf(orderId), OrderOpenedForAssignmentEvent.EVENT_TYPE, payload(nextOrderId));
 
-        verify(matchingService, timeout(WAIT_MILLIS).times(2)).process(anyLong(), anyLong());
-        verify(matchingService).process(matchingIdOf(orderId), orderId);
-        verify(matchingService).process(matchingIdOf(nextOrderId), nextOrderId);
+        verify(matchingService, timeout(WAIT_MILLIS).times(2)).process(anyLong());
+        verify(matchingService).process(orderId);
+        verify(matchingService).process(nextOrderId);
+        assertTrue(matchingRepository.findByOrderId(orderId).isPresent());
     }
 
     @Test
@@ -201,8 +201,8 @@ class OrderEventConsumerIntegrationTest {
         send(key, "SomethingElse", payload(orderId));
         send(key, OrderOpenedForAssignmentEvent.EVENT_TYPE, payload(nextOrderId));
 
-        verify(matchingService, timeout(WAIT_MILLIS)).process(anyLong(), anyLong());
-        verify(matchingService).process(matchingIdOf(nextOrderId), nextOrderId);
+        verify(matchingService, timeout(WAIT_MILLIS)).process(anyLong());
+        verify(matchingService).process(nextOrderId);
         assertTrue(matchingRepository.findByOrderId(orderId).isEmpty());
     }
 
@@ -210,10 +210,6 @@ class OrderEventConsumerIntegrationTest {
         AssignmentOrderStateSnapshot order = mock();
         when(order.status()).thenReturn(status);
         return order;
-    }
-
-    private Long matchingIdOf(long id) {
-        return matchingRepository.findByOrderId(id).orElseThrow().getId();
     }
 
     private void sendOpened(long id) {

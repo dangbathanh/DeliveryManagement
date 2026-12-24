@@ -15,6 +15,7 @@ import com.project.delivery.shipper.internal.entity.Shipper;
 import com.project.delivery.shipper.internal.entity.ShipperRegistration;
 import com.project.delivery.shipper.internal.mapper.ShipperRegistrationMapper;
 import com.project.delivery.shipper.internal.repository.ShipperRegistrationRepository;
+import com.project.delivery.wallet.api.service.ShipperWalletProvisioningService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -36,6 +37,8 @@ public class ShipperRegistrationReviewServiceImpl
     private final ShipperRegistrationRepository registrationRepository;
     private final ShipperRegistrationMapper registrationMapper;
     private final ObjectStorageService objectStorageService;
+    private final ShipperWalletProvisioningService
+            walletProvisioningService;
 
     @Override
     @Transactional(readOnly = true)
@@ -161,6 +164,8 @@ public class ShipperRegistrationReviewServiceImpl
                     shipper.getOnboardingStatus()
             );
         }
+
+        walletProvisioningService.provision(shipper.getId());
 
         log.info(
                 "Shipper registration approved. registrationId={}, shipperId={}, adminId={}",
