@@ -22,6 +22,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
@@ -39,7 +40,7 @@ public class DeliveryOfferDecisionTransactionalService {
     private final ApplicationEventPublisher eventPublisher;
     private final AssignmentCommissionService commissionService;
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public Optional<Long> accept(Long offerId, Long orderId, Long shipperId) {
         AssignmentOrderStateSnapshot order = orderService.lockForAssignmentProcessing(orderId);
         ShipperAssignmentEligibilitySnapshot shipper = shipperEligibilityService.lockForAssignment(shipperId);

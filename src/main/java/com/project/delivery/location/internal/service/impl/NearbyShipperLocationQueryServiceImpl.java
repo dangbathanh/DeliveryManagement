@@ -38,14 +38,17 @@ public class NearbyShipperLocationQueryServiceImpl
             double radiusKilometers,
             int limit
     ) {
+        // Kiểm tra tọa độ, bán kính và số lượng cần lấy
         validateSearchRequest(
                 center,
                 radiusKilometers,
                 limit
         );
 
+        // Lấy dư ra, vì bước sau còn loại bớt
         int searchLimit = calculateSearchLimit(limit);
 
+        // Tìm trong Redis GEO các Shipper quanh điểm lấy hàng, gần nhất trước
         List<RedisGeoSearchResult> geoResults =
                 redisService.searchGeoLocations(
                         ShipperLocationRedisKeyFactory
@@ -60,10 +63,12 @@ public class NearbyShipperLocationQueryServiceImpl
             return List.of();
         }
 
+        // Gom theo Shipper ID, giữ thứ tự khoảng cách
         LinkedHashMap<Long, RedisGeoSearchResult>
                 geoResultsByShipperId =
                 mapGeoResultsByShipperId(geoResults);
 
+        // Đọc vị trí chi tiết của từng người từ Redis
         Map<String, ShipperLiveLocation> locationsByKey =
                 loadLocations(
                         geoResultsByShipperId.keySet()
@@ -71,6 +76,7 @@ public class NearbyShipperLocationQueryServiceImpl
 
         Instant now = Instant.now();
 
+        // Chỉ giữ người có vị trí còn mới
         Map<Long, ShipperLiveLocation> validLocations =
                 collectValidLocations(
                         geoResultsByShipperId.keySet(),
@@ -78,6 +84,7 @@ public class NearbyShipperLocationQueryServiceImpl
                         now
                 );
 
+        // Xóa vị trí cũ khỏi Redis GEO
         removeStaleGeoMembers(
                 geoResultsByShipperId.keySet(),
                 validLocations.keySet()
@@ -87,17 +94,20 @@ public class NearbyShipperLocationQueryServiceImpl
             return List.of();
         }
 
+        // [shipper] Hỏi DB ai đang hoạt động, đã duyệt và online
         Set<Long> activeAndOnlineShipperIds =
                 shipperStatusQueryService
                         .findActiveAndOnlineShipperIds(
                                 validLocations.keySet()
                         );
 
+        // Xóa vị trí của người không còn hoạt động khỏi Redis
         removeInactiveCandidateLocations(
                 validLocations.keySet(),
                 activeAndOnlineShipperIds
         );
 
+        // Ghép kết quả theo thứ tự gần đến xa, cắt đúng số lượng cần
         return buildResult(
                 geoResultsByShipperId,
                 validLocations,

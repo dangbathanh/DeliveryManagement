@@ -24,12 +24,15 @@ public class OrderMatchingInitializationService {
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public boolean ensureMatching(Long orderId) {
+        // [order] Khóa đơn trong DB và lấy trạng thái mới nhất
         AssignmentOrderStateSnapshot order = orderService.lockForAssignmentProcessing(orderId);
 
+        // Đơn đã hủy hoặc đã có Shipper thì bỏ qua
         if (order.status() != OrderStatus.CREATED) {
             return false;
         }
 
+        // Event gửi lại thì dùng Matching cũ, không tạo thêm
         if (matchingRepository.findByOrderId(orderId).isEmpty()) {
             createMatching(orderId);
         }
@@ -49,6 +52,7 @@ public class OrderMatchingInitializationService {
     private OrderMatching createMatching(Long orderId) {
         Instant startedAt = Instant.now();
 
+        // Lưu Matching OFFERING kèm hạn chót tìm Shipper
         return matchingRepository.saveAndFlush(
                 OrderMatching.start(orderId, startedAt, startedAt.plus(properties.getSearchWindow()))
         );

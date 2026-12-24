@@ -32,6 +32,7 @@ public class OrderMatchingScheduler {
             initialDelayString = "${assignment.matching.initial-delay}"
     )
     public synchronized void processDueMatchings() {
+        // Lấy một trang Matching đã tới giờ tìm
         List<OrderMatchingDueCandidateProjection> candidates = matchingRepository.findDueCandidatesAfter(
                 OrderMatchingStatus.OFFERING,
                 Instant.now(),
@@ -40,8 +41,10 @@ public class OrderMatchingScheduler {
                 PageRequest.of(0, properties.getBatchSize())
         );
 
+        // Tìm Shipper cho từng đơn
         candidates.forEach(this::processCandidate);
 
+        // Hết danh sách thì lần sau quét lại từ đầu
         if (candidates.size() < properties.getBatchSize()) {
             resetCursor();
         }
@@ -49,10 +52,12 @@ public class OrderMatchingScheduler {
 
     private void processCandidate(OrderMatchingDueCandidateProjection candidate) {
         try {
+            // Tìm Shipper cho đơn này; lỗi thì ghi log rồi sang đơn kế tiếp
             matchingService.process(candidate.getOrderId());
         } catch (RuntimeException exception) {
             log.error("Order matching processing failed orderId={}", candidate.getOrderId(), exception);
         } finally {
+            // Nhớ vị trí vừa xử lý, kể cả khi lỗi
             cursorNextAttemptAt = candidate.getNextAttemptAt();
             cursorMatchingId = candidate.getMatchingId();
         }

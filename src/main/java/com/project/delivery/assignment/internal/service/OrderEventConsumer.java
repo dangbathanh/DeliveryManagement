@@ -26,6 +26,7 @@ public class OrderEventConsumer {
 
     @KafkaListener(topics = KafkaTopics.ORDER_EVENTS, groupId = GROUP_ID)
     public void consume(ConsumerRecord<String, String> record) {
+        // Đọc loại event từ header Kafka
         String eventType = readEventType(record);
 
         if (eventType == null) {
@@ -39,13 +40,16 @@ public class OrderEventConsumer {
         }
 
         if (OrderOpenedForAssignmentEvent.EVENT_TYPE.equals(eventType)) {
+            // Đơn vừa sẵn sàng: tạo Matching rồi tìm Shipper
             handleOpenedForAssignment(record.value());
         }
     }
 
     private void handleOpenedForAssignment(String payload) {
+        // Lấy orderId từ JSON của event
         Long orderId = objectMapper.readValue(payload, OrderOpenedForAssignmentEvent.class).orderId();
 
+        // Tạo Matching nếu chưa có; đơn không còn CREATED thì dừng
         if (initializationService.ensureMatching(orderId)) {
             searchShipper(orderId);
         }
@@ -53,6 +57,7 @@ public class OrderEventConsumer {
 
     private void searchShipper(Long orderId) {
         try {
+            // Tìm Shipper gần nhất và gửi Offer; lỗi thì scheduler tìm lại
             matchingService.process(orderId);
         } catch (RuntimeException exception) {
             log.error(

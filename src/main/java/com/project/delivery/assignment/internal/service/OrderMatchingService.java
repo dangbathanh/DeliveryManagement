@@ -28,22 +28,28 @@ public class OrderMatchingService {
     private final AssignmentMatchingProperties properties;
 
     public void process(Long orderId) {
+        // Kiểm tra đơn còn cần tìm Shipper không, còn thì bắt đầu tìm
         transactionalService.prepare(orderId).ifPresent(this::offerToNearestShipper);
     }
 
     private void offerToNearestShipper(MatchingAttemptContext attempt) {
+        // Duyệt Shipper từ gần đến xa
         for (NearbyShipperLocation candidate : findCandidates(attempt)) {
+            // Thử gửi Offer cho người này
             MatchingResult result = transactionalService.tryCreateOffer(attempt, candidate);
 
+            // Đã gửi được hoặc đơn không cần tìm nữa thì dừng
             if (result != MatchingResult.CANDIDATE_UNAVAILABLE) {
                 return;
             }
         }
 
+        // Không gửi được cho ai: hẹn giờ tìm lại
         transactionalService.scheduleRetry(attempt.orderId());
     }
 
     private List<NearbyShipperLocation> findCandidates(MatchingAttemptContext attempt) {
+        // [location] Lấy Shipper đang online quanh điểm lấy hàng, gần nhất trước
         List<NearbyShipperLocation> nearby = locationQueryService.findNearby(
                 new RoutePoint(attempt.pickupLatitude(), attempt.pickupLongitude()),
                 properties.getRadiusKilometers(),
@@ -54,8 +60,10 @@ public class OrderMatchingService {
             return List.of();
         }
 
+        // Lấy những người đã được mời hoặc đã hủy đơn này
         Set<Long> tried = findPreviouslyTried(attempt, nearby);
 
+        // Bỏ những người đó, giữ nguyên thứ tự gần đến xa
         return nearby.stream()
                 .filter(candidate -> !tried.contains(candidate.shipperId()))
                 .toList();
@@ -66,11 +74,13 @@ public class OrderMatchingService {
                 .map(NearbyShipperLocation::shipperId)
                 .collect(Collectors.toUnmodifiableSet());
 
+        // Người đã được mời trong đợt tìm này
         Set<Long> tried = new HashSet<>(offerRepository.findOfferedShipperIdsInWindow(
                 attempt.matchingId(),
                 shipperIds,
                 attempt.searchStartedAt()
         ));
+        // Người đã nhận đơn rồi hủy trong đợt tìm này
         tried.addAll(assignmentRepository.findCancelledShipperIdsInWindow(
                 attempt.orderId(),
                 shipperIds,

@@ -26,6 +26,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
@@ -48,7 +49,7 @@ public class AdminManualAssignmentTransactionalService {
     private final AssignmentCommissionService commissionService;
     private final OrderMatchingInitializationService matchingInitializationService;
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public AdminManualAssignmentResult assign(
             Long orderId,
             Long targetShipperId,

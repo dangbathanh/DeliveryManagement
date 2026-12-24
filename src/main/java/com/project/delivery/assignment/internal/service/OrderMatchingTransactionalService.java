@@ -43,35 +43,44 @@ public class OrderMatchingTransactionalService {
 
     @Transactional
     public Optional<MatchingAttemptContext> prepare(Long orderId) {
+        // [order] Khóa đơn trong DB và lấy trạng thái mới nhất
         AssignmentOrderStateSnapshot order = orderService.lockForAssignmentProcessing(orderId);
+        // Đọc Matching của đơn
         OrderMatching matching = loadMatching(orderId);
         Instant now = Instant.now();
 
+        // Matching không còn OFFERING hoặc chưa tới giờ tìm thì dừng
         if (!matching.isDueAt(now)) {
             return Optional.empty();
         }
 
+        // Kiểm tra trạng thái đơn và Matching khớp nhau
         AssignmentStateGuard.requireConsistent(order, matching);
 
+        // Tìm Offer đang chờ Shipper trả lời
         Optional<DeliveryOffer> pendingOffer =
                 offerRepository.findByOrderIdAndStatus(orderId, DeliveryOfferStatus.PENDING);
 
         if (pendingOffer.isPresent()) {
             DeliveryOffer offer = pendingOffer.get();
 
+            // Offer còn hạn thì chờ tiếp, hẹn quay lại lúc hết hạn
             if (!offer.isExpiredAt(now)) {
                 matching.scheduleNext(offer.getExpiresAt());
                 return Optional.empty();
             }
 
+            // Shipper không trả lời kịp: đóng Offer để tìm người khác
             offer.reject(now);
         }
 
+        // Hết thời gian tìm: đóng Matching và báo cho khách
         if (matching.isDeadlineReachedAt(now)) {
             exhaustAndPublish(matching, order, now);
             return Optional.empty();
         }
 
+        // Trả dữ liệu cần để tìm Shipper ngoài transaction
         return Optional.of(new MatchingAttemptContext(
                 matching.getId(),
                 orderId,
@@ -83,22 +92,29 @@ public class OrderMatchingTransactionalService {
 
     @Transactional
     public MatchingResult tryCreateOffer(MatchingAttemptContext attempt, NearbyShipperLocation candidate) {
+        // [order] Khóa đơn trước
         AssignmentOrderStateSnapshot order = orderService.lockForAssignmentProcessing(attempt.orderId());
+        // [shipper] Khóa Shipper sau, để hai đơn không cùng mời một người
         ShipperAssignmentEligibilitySnapshot shipper =
                 shipperEligibilityService.lockForAssignment(candidate.shipperId());
+        // Đọc Matching sau khi có đủ khóa
         OrderMatching matching = loadMatching(attempt.orderId());
         Instant now = Instant.now();
 
+        // Kiểm tra lại: đơn không còn cần tìm thì dừng hẳn
         if (!isStillSearching(matching, attempt, now)) {
             return MatchingResult.STOPPED;
         }
 
+        // Kiểm tra trạng thái đơn và Matching khớp nhau
         AssignmentStateGuard.requireConsistent(order, matching);
 
+        // Kiểm tra: Shipper không đủ điều kiện hoặc đang bận thì thử người kế tiếp
         if (!shipper.eligibleForNewAssignment() || isShipperBusy(candidate.shipperId())) {
             return MatchingResult.CANDIDATE_UNAVAILABLE;
         }
 
+        // Lưu Offer chờ Shipper trả lời
         DeliveryOffer offer = offerRepository.saveAndFlush(DeliveryOffer.create(
                 matching.getId(),
                 order.orderId(),
@@ -109,6 +125,7 @@ public class OrderMatchingTransactionalService {
                 offerExpiry(matching, now)
         ));
 
+        // Hẹn quay lại kiểm tra lúc Offer hết hạn
         matching.scheduleNext(offer.getExpiresAt());
 
         log.info(
@@ -118,6 +135,7 @@ public class OrderMatchingTransactionalService {
                 offer.getShipperId()
         );
 
+        // Báo cho Shipper có Offer mới
         eventPublisher.publishEvent(new DeliveryOfferCreatedEvent(
                 offer.getId(),
                 offer.getOrderId(),
@@ -132,17 +150,21 @@ public class OrderMatchingTransactionalService {
 
     @Transactional
     public void scheduleRetry(Long orderId) {
+        // [order] Khóa đơn trong DB
         orderService.lockForAssignmentProcessing(orderId);
         OrderMatching matching = loadMatching(orderId);
 
+        // Không còn tìm hoặc đang có Offer chờ thì không cần hẹn lại
         if (matching.getStatus() != OrderMatchingStatus.OFFERING || hasPendingOffer(orderId)) {
             return;
         }
 
+        // Hẹn giờ tìm lại, scheduler sẽ chạy
         matching.scheduleNext(Instant.now().plus(properties.getRetryDelay()));
     }
 
     private boolean isStillSearching(OrderMatching matching, MatchingAttemptContext attempt, Instant now) {
+        // Còn OFFERING, cùng đợt tìm, chưa hết hạn và chưa có Offer chờ
         return matching.getStatus() == OrderMatchingStatus.OFFERING
                 && matching.getSearchStartedAt().equals(attempt.searchStartedAt())
                 && !matching.isDeadlineReachedAt(now)
@@ -154,6 +176,7 @@ public class OrderMatchingTransactionalService {
     }
 
     private boolean isShipperBusy(Long shipperId) {
+        // Đang giao đơn khác hoặc đang có Offer chờ trả lời
         return assignmentRepository.existsByShipperIdAndStatus(shipperId, DeliveryAssignmentStatus.ACTIVE)
                 || offerRepository.existsByShipperIdAndStatus(shipperId, DeliveryOfferStatus.PENDING);
     }
@@ -164,10 +187,12 @@ public class OrderMatchingTransactionalService {
     }
 
     private Instant offerExpiry(OrderMatching matching, Instant offeredAt) {
+        // Thời gian trả lời cộng vài giây bù trễ mạng
         Instant expiresAt = offeredAt
                 .plus(BaseConstant.DELIVERY_OFFER_TTL)
                 .plus(BaseConstant.DELIVERY_OFFER_GRACE_PERIOD);
 
+        // Không vượt quá hạn chót tìm Shipper
         return expiresAt.isBefore(matching.getSearchDeadlineAt()) ? expiresAt : matching.getSearchDeadlineAt();
     }
 
@@ -180,10 +205,12 @@ public class OrderMatchingTransactionalService {
     }
 
     private void exhaustAndPublish(OrderMatching matching, AssignmentOrderStateSnapshot order, Instant exhaustedAt) {
+        // Chuyển Matching sang EXHAUSTED
         matching.exhaust(exhaustedAt);
 
         log.info("Order matching exhausted matchingId={} orderId={}", matching.getId(), matching.getOrderId());
 
+        // Báo cho khách là không tìm được Shipper
         eventPublisher.publishEvent(new OrderMatchingExhaustedEvent(
                 matching.getId(),
                 matching.getOrderId(),

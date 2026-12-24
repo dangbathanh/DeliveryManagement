@@ -23,7 +23,9 @@ public class OutboxEventWriterImpl implements OutboxEventWriter {
             throw new IllegalArgumentException("Outbox payload must not be null");
         }
 
+        // Đổi event thành JSON
         String json = objectMapper.writeValueAsString(payload);
+        // Lưu một dòng outbox trong transaction của nơi gọi
         outboxEventRepository.save(OutboxEvent.create(topic, messageKey, eventType, json));
     }
 }
