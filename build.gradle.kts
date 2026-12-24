@@ -11,7 +11,7 @@ plugins {
 	java
 	checkstyle
 	id("com.github.spotbugs") version "6.5.15"
-	id("org.springframework.boot") version "4.1.0"
+	id("org.springframework.boot") version "4.1.4"
 	id("io.spring.dependency-management") version "1.1.7"
 }
 
@@ -39,15 +39,15 @@ dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-webmvc")
 	implementation("org.springframework.boot:spring-boot-starter-websocket")
 	implementation("org.springframework.boot:spring-boot-starter-webflux")
-	implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:2.6.0")
+	implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.1.1")
 	implementation("org.springframework.boot:spring-boot-starter-data-redis")
-	implementation("io.minio:minio:9.0.2")
+	implementation("io.minio:minio:9.0.4")
 	implementation("com.fasterxml.uuid:java-uuid-generator:5.1.0")
 	implementation("org.springframework.boot:spring-boot-starter-mail")
 	implementation("org.springframework.boot:spring-boot-starter-kafka")
 	implementation("org.mapstruct:mapstruct:1.5.5.Final")
 	annotationProcessor("org.mapstruct:mapstruct-processor:1.5.5.Final")
-	implementation("com.google.firebase:firebase-admin:9.10.0")
+	implementation("com.google.firebase:firebase-admin:9.12.0")
 	compileOnly("org.projectlombok:lombok")
 	annotationProcessor("org.projectlombok:lombok")
 	annotationProcessor("org.projectlombok:lombok-mapstruct-binding:0.2.0")
