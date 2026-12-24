@@ -90,7 +90,7 @@ class CustomerIdentitySyncServiceTest {
     @Test
     void synchronize_whenKeycloakUserIsMissing_stopsRetrying() {
         CustomerIdentitySyncState state = pending(true);
-        doThrow(new IdentityAccountNotFoundException(null))
+        doThrow(new IdentityAccountNotFoundException())
                 .when(identityAccountService)
                 .synchronizeAccess(AccountType.CUSTOMER, KEYCLOAK_USER_ID, CUSTOMER_ID, true);
 

@@ -8,6 +8,7 @@ import com.project.delivery.auth.api.model.IdentityAccountConflictReason;
 import com.project.delivery.auth.internal.client.KeycloakAdminClient;
 import com.project.delivery.auth.internal.client.KeycloakUser;
 import com.project.delivery.core.constant.AccountType;
+import com.project.delivery.core.exception.IdentityProviderException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -28,6 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
@@ -192,6 +194,21 @@ class KeycloakIdentityAccountServiceTest {
                 .when(keycloakAdminClient).deleteUser(AccountType.SHIPPER, USER_ID);
 
         assertDoesNotThrow(() -> service.deleteAccount(AccountType.SHIPPER, USER_ID));
+    }
+
+    @Test
+    void deleteAccount_whenKeycloakRejects_keepsStatusWithoutResponseBody() {
+        doThrow(clientError(HttpStatus.BAD_REQUEST))
+                .when(keycloakAdminClient).deleteUser(AccountType.SHIPPER, USER_ID);
+
+        IdentityProviderException exception = assertThrows(
+                IdentityProviderException.class,
+                () -> service.deleteAccount(AccountType.SHIPPER, USER_ID)
+        );
+
+        assertEquals("Keycloak rejected an account operation status=400", exception.getMessage());
+        assertNull(exception.getCause());
+        assertFalse(exception.isUnavailable());
     }
 
     private void assertConflict(KeycloakUser existing, IdentityAccountConflictReason expectedReason) {

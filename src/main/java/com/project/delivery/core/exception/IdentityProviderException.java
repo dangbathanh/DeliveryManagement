@@ -1,6 +1,7 @@
 package com.project.delivery.core.exception;
 
 import lombok.Getter;
+import org.springframework.web.client.RestClientResponseException;
 
 @Getter
 public class IdentityProviderException extends RuntimeException {
@@ -14,5 +15,17 @@ public class IdentityProviderException extends RuntimeException {
     ) {
         super(message, cause);
         this.unavailable = unavailable;
+    }
+
+    public static IdentityProviderException fromResponse(
+            String message,
+            RestClientResponseException response,
+            boolean unavailable
+    ) {
+        return new IdentityProviderException(
+                message + " status=" + response.getStatusCode().value(),
+                null,
+                unavailable
+        );
     }
 }

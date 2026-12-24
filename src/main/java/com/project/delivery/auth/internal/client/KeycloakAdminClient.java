@@ -12,6 +12,7 @@ import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 
 import java.net.URI;
 import java.util.List;
@@ -144,11 +145,14 @@ public class KeycloakAdminClient {
                  | HttpClientErrorException.NotFound
                  | HttpClientErrorException.Conflict exception) {
             throw exception;
-        } catch (ResourceAccessException
-                 | HttpServerErrorException.BadGateway
+        } catch (HttpServerErrorException.BadGateway
                  | HttpServerErrorException.ServiceUnavailable
                  | HttpServerErrorException.GatewayTimeout exception) {
+            throw IdentityProviderException.fromResponse("Keycloak is unavailable", exception, true);
+        } catch (ResourceAccessException exception) {
             throw new IdentityProviderException("Keycloak is unavailable", exception, true);
+        } catch (RestClientResponseException exception) {
+            throw IdentityProviderException.fromResponse("Keycloak admin request failed", exception, false);
         } catch (RestClientException exception) {
             throw new IdentityProviderException("Keycloak admin request failed", exception, false);
         }

@@ -184,7 +184,7 @@ class ShipperAccountProvisioningServiceTest {
     @Test
     void provision_whenKeycloakRejectsData_returnsBusinessError() {
         when(identityAccountService.createDisabledAccount(COMMAND))
-                .thenThrow(new IdentityAccountRejectedException(null));
+                .thenThrow(new IdentityAccountRejectedException());
 
         assertErrorCode(ShipperRegistrationErrorCode.ACCOUNT_DATA_REJECTED);
     }
