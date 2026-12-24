@@ -26,7 +26,7 @@ public class OpenAPIConfig {
     public OpenAPI openAPI() {
         return new OpenAPI()
                 .info(new Info()
-                        .title("Order and Delivery Management API")
+                        .title("Delivery Management API")
                         .description("API documentation for " + applicationName)
                         .version("1.0.0")
                         .license(new License().name("Internal API")))
@@ -42,32 +42,26 @@ public class OpenAPIConfig {
     }
 
     @Bean
-    public GroupedOpenApi authApi() {
-        return GroupedOpenApi.builder()
-                .group("auth")
-                .pathsToMatch(
-                        "/customer/auth/**",
-                        "/shipper/auth/**"
-                )
-                .build();
-    }
-
-    @Bean
-    public GroupedOpenApi adminAccountApi() {
-        return GroupedOpenApi.builder()
-                .group("admin-account")
-                .pathsToMatch("/admin/accounts/**")
-                .build();
-    }
-
-    @Bean
     public GroupedOpenApi customerApi() {
         return GroupedOpenApi.builder()
                 .group("customer")
-                .pathsToMatch(
-                        "/customer/profile/**",
-                        "/customer/addresses/**"
-                )
+                .pathsToMatch("/customer/**")
+                .build();
+    }
+
+    @Bean
+    public GroupedOpenApi shipperApi() {
+        return GroupedOpenApi.builder()
+                .group("shipper")
+                .pathsToMatch("/shipper/**")
+                .build();
+    }
+
+    @Bean
+    public GroupedOpenApi adminApi() {
+        return GroupedOpenApi.builder()
+                .group("admin")
+                .pathsToMatch("/admin/**")
                 .build();
     }
 
@@ -79,4 +73,11 @@ public class OpenAPIConfig {
                 .build();
     }
 
+    @Bean
+    public GroupedOpenApi paymentCallbackApi() {
+        return GroupedOpenApi.builder()
+                .group("payment-callback")
+                .pathsToMatch("/payments/**")
+                .build();
+    }
 }
