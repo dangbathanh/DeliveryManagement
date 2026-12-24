@@ -107,9 +107,8 @@ public class KeycloakIdentityAccountService implements IdentityAccountService {
             return keycloakAdminClient.createUser(command.accountType(), representation);
         } catch (HttpClientErrorException.BadRequest exception) {
             log.warn(
-                    "Keycloak rejected the account data. accountType={}, response={}",
-                    command.accountType(),
-                    exception.getResponseBodyAsString()
+                    "Keycloak rejected the account data. accountType={}",
+                    command.accountType()
             );
             throw new IdentityAccountRejectedException(exception);
         }

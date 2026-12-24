@@ -33,7 +33,7 @@
               class="ch.qos.logback.core.rolling.RollingFileAppender">
 
         <encoder class="org.springframework.boot.logging.logback.StructuredLogEncoder">
-            <format>${FILE_LOG_STRUCTURED_FORMAT:-ecs}</format>
+            <format>ecs</format>
             <charset>UTF-8</charset>
         </encoder>
 
@@ -57,7 +57,7 @@
         </filter>
 
         <encoder class="org.springframework.boot.logging.logback.StructuredLogEncoder">
-            <format>${FILE_LOG_STRUCTURED_FORMAT:-ecs}</format>
+            <format>ecs</format>
             <charset>UTF-8</charset>
         </encoder>
 
