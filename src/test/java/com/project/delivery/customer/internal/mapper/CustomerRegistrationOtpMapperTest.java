@@ -102,7 +102,8 @@ class CustomerRegistrationOtpMapperTest {
         CustomerRegistrationData registrationData =
                 new CustomerRegistrationData(
                         "0901234567",
-                        "customer-name"
+                        "customer-name",
+                        "encoded-password"
                 );
 
         CustomerRegistrationVerificationState verificationState =

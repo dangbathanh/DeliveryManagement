@@ -1,8 +1,5 @@
 package com.project.delivery.customer.internal.e2e;
 
-import com.project.delivery.auth.api.model.CreateIdentityAccountCommand;
-import com.project.delivery.auth.api.service.IdentityAccountService;
-import com.project.delivery.core.constant.AccountType;
 import com.project.delivery.core.constant.AccountStatus;
 import com.project.delivery.core.service.RedisService;
 import com.project.delivery.customer.internal.entity.Customer;
@@ -20,6 +17,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.mail.SimpleMailMessage;
@@ -28,7 +26,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
@@ -53,12 +50,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
-import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -76,9 +71,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
                 "spring.mail.password=test-password",
                 "app.mail.from=no-reply@test.local",
 
-                "app.keycloak.backend-client.client-secret=test-client-secret",
-                "app.account-access.identity-sync.enabled=false",
-                "app.account-access.suspension-expiry.enabled=false",
+                "app.jwt.secret-key="
+                        + "012345678901234567890123456789012345678901234567",
+                "app.jwt.access-token-expiration-minutes=15",
+                "app.jwt.refresh-token-expiration-days=7",
 
                 "app.media-base-url=http://localhost:9000",
                 "minio.endpoint=http://localhost:9000",
@@ -133,9 +129,6 @@ class CustomerRegistrationEndToEndTest {
 
     private static final String RAW_PASSWORD =
             "password123";
-
-    private static final String KEYCLOAK_USER_ID =
-            "0b7c1e0e-6a0f-4c55-9d55-8a3f5c1f0a11";
 
     private static final Pattern OTP_PATTERN =
             Pattern.compile("\\b(\\d{6})\\b");
@@ -201,24 +194,21 @@ class CustomerRegistrationEndToEndTest {
     private RedisService redisService;
 
     @Autowired
+    private StringRedisTemplate redisTemplate;
+
+    @Autowired
     private PasswordEncoder passwordEncoder;
 
     @Autowired
     private JavaMailSender testJavaMailSender;
 
-    @MockitoBean
-    private IdentityAccountService identityAccountService;
-
     @BeforeEach
     void setUp() {
         reset(testJavaMailSender);
-        when(identityAccountService.createDisabledAccount(
-                any(CreateIdentityAccountCommand.class)
-        )).thenReturn(KEYCLOAK_USER_ID);
     }
 
     @Test
-    void registerAndVerifyOtp_createsLinkedKeycloakAccount()
+    void registerAndVerifyOtp_completesRegistrationWithoutCreatingRefreshSession()
             throws Exception {
         /*
          * Bước 1: gọi API đăng ký.
@@ -235,7 +225,8 @@ class CustomerRegistrationEndToEndTest {
                                         {
                                           "email": "customer@example.com",
                                           "phoneNumber": "0901234567",
-                                          "username": "customer-name"
+                                          "username": "customer-name",
+                                          "password": "password123"
                                         }
                                         """)
                 )
@@ -354,6 +345,16 @@ class CustomerRegistrationEndToEndTest {
                                 rawOtp,
                                 pending.verificationState().otpHash()
                         )
+                ),
+                () -> assertNotEquals(
+                        RAW_PASSWORD,
+                        pending.registrationData().passwordHash()
+                ),
+                () -> assertTrue(
+                        passwordEncoder.matches(
+                                RAW_PASSWORD,
+                                pending.registrationData().passwordHash()
+                        )
                 )
         );
 
@@ -367,13 +368,11 @@ class CustomerRegistrationEndToEndTest {
                                 .content("""
                                         {
                                           "email": "%s",
-                                          "otp": "%s",
-                                          "password": "%s"
+                                          "otp": "%s"
                                         }
                                         """.formatted(
                                         EMAIL,
-                                        rawOtp,
-                                        RAW_PASSWORD
+                                        rawOtp
                                 ))
                 )
                 .andExpect(status().isOk())
@@ -412,11 +411,12 @@ class CustomerRegistrationEndToEndTest {
                         AccountStatus.ACTIVE,
                         storedCustomer.getAccountStatus()
                 ),
-                () -> assertEquals(
-                        KEYCLOAK_USER_ID,
-                        storedCustomer.getKeycloakUserId()
+                () -> assertTrue(
+                        passwordEncoder.matches(
+                                RAW_PASSWORD,
+                                storedCustomer.getPassword()
+                        )
                 ),
-                () -> assertFalse(storedCustomer.isKeycloakSyncPending()),
                 () -> assertEquals(
                         1L,
                         customerRepository.count()
@@ -430,12 +430,17 @@ class CustomerRegistrationEndToEndTest {
                 redisService.exists(pendingKey)
         );
 
-        verify(identityAccountService).synchronizeAccess(
-                AccountType.CUSTOMER,
-                KEYCLOAK_USER_ID,
-                storedCustomer.getId(),
-                true
-        );
+        /*
+         * Registration không được tự tạo refresh session.
+         * Login mới là workflow tạo session.
+         */
+        String refreshSessionKey =
+                "customer:session:"
+                        + storedCustomer.getId();
+
+        assertNotEquals(Boolean.TRUE, redisTemplate.hasKey(
+                refreshSessionKey
+        ));
     }
 
     private String extractOtp(String body) {

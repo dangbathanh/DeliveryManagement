@@ -20,8 +20,7 @@ public class CustomerRegistrationAccountTransactionalService {
 
     @Transactional
     public CreatedCustomerAccount createAccount(
-            CustomerPendingRegistration pending,
-            String keycloakUserId
+            CustomerPendingRegistration pending
     ) {
         CustomerRegistrationData registrationData = pending.registrationData();
 
@@ -35,7 +34,7 @@ public class CustomerRegistrationAccountTransactionalService {
                 .email(pending.normalizedEmail())
                 .phoneNumber(registrationData.phoneNumber())
                 .username(registrationData.username())
-                .keycloakUserId(keycloakUserId)
+                .password(registrationData.passwordHash())
                 .build();
 
         customer = customerRepository.saveAndFlush(customer);
@@ -70,7 +69,4 @@ public class CustomerRegistrationAccountTransactionalService {
         }
     }
 
-    public boolean existsByKeycloakUserId(String keycloakUserId) {
-        return customerRepository.existsByKeycloakUserId(keycloakUserId);
-    }
 }

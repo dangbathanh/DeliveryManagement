@@ -1,9 +1,9 @@
 package com.project.delivery.core.config;
 
 import com.project.delivery.core.constant.AccountType;
-import com.project.delivery.core.security.AccessTokenRevocationService;
-import com.project.delivery.core.security.KeycloakTestIssuer;
-import org.junit.jupiter.api.AfterAll;
+import com.project.delivery.core.security.JwtTokenGenerator;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -21,7 +21,12 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.mariadb.MariaDBContainer;
 import org.testcontainers.utility.DockerImageName;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Date;
+import java.util.Set;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -36,8 +41,6 @@ class SecurityUrlAuthorizationIntegrationTest {
     private static final String CONTEXT_PATH = "/api/v1";
     private static final String REDIS_PASSWORD = "test-redis-password";
 
-    private static final KeycloakTestIssuer KEYCLOAK = KeycloakTestIssuer.start();
-
     @Container
     @ServiceConnection
     static final MariaDBContainer MARIA_DB = new MariaDBContainer("mariadb:11.8");
@@ -50,20 +53,14 @@ class SecurityUrlAuthorizationIntegrationTest {
                     .withCommand("redis-server", "--requirepass", REDIS_PASSWORD);
 
     @DynamicPropertySource
-    static void dynamicProperties(DynamicPropertyRegistry registry) {
+    static void redisProperties(DynamicPropertyRegistry registry) {
         registry.add("spring.data.redis.host", REDIS::getHost);
         registry.add("spring.data.redis.port", () -> REDIS.getMappedPort(6379));
         registry.add("spring.data.redis.password", () -> REDIS_PASSWORD);
-        registry.add("app.keycloak.base-url", KEYCLOAK::baseUrl);
     }
 
     @Autowired private MockMvc mockMvc;
-    @Autowired private AccessTokenRevocationService accessTokenRevocationService;
-
-    @AfterAll
-    static void stopKeycloak() {
-        KEYCLOAK.stop();
-    }
+    @Autowired private JwtTokenGenerator jwtTokenGenerator;
 
     @Test
     void protectedUrlWithoutToken_isUnauthorized() throws Exception {
@@ -105,30 +102,32 @@ class SecurityUrlAuthorizationIntegrationTest {
     }
 
     @Test
-    void revokedToken_isUnauthorized() throws Exception {
-        String token = KEYCLOAK.accessToken(AccountType.CUSTOMER, 77L);
-        accessTokenRevocationService.revokeIssuedBefore(AccountType.CUSTOMER, 77L, Instant.now());
+    void refreshTokenUsedAsBearer_isUnauthorized() throws Exception {
+        String refreshToken = jwtTokenGenerator.generateRefreshToken(
+                42L, AccountType.CUSTOMER, UUID.randomUUID(), UUID.randomUUID(), Instant.now());
 
-        perform("/customer/profile", token).andExpect(status().isUnauthorized());
+        perform("/customer/profile", refreshToken).andExpect(status().isUnauthorized());
     }
 
     @Test
     void tokenSignedWithForeignKey_isUnauthorized() throws Exception {
-        String forged = KEYCLOAK.sign(
-                AccountType.SHIPPER,
-                KEYCLOAK.claims(AccountType.CUSTOMER, 42L).build()
-        );
+        String forged = Jwts.builder()
+                .issuer("delivery-api")
+                .audience().add("delivery-api").and()
+                .subject("42")
+                .id(UUID.randomUUID().toString())
+                .claim("accountType", "CUSTOMER")
+                .claim("tokenType", "ACCESS")
+                .expiration(Date.from(Instant.now().plus(5, ChronoUnit.MINUTES)))
+                .signWith(Keys.hmacShaKeyFor(
+                        "attacker-signing-key-0123456789abcdef".getBytes(StandardCharsets.UTF_8)))
+                .compact();
 
         perform("/customer/profile", forged).andExpect(status().isUnauthorized());
     }
 
-    @Test
-    void removedLoginUrl_isNoLongerPublic() throws Exception {
-        perform("/customer/auth/login", null).andExpect(status().isUnauthorized());
-    }
-
     private String accessToken(AccountType accountType) {
-        return KEYCLOAK.accessToken(accountType, 42L);
+        return jwtTokenGenerator.generateAccessToken(42L, accountType, Set.of(), UUID.randomUUID(), Instant.now());
     }
 
     private ResultActions perform(String path, String bearerToken) throws Exception {

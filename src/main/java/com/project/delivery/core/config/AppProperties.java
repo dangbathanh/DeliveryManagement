@@ -16,6 +16,7 @@ public class AppProperties {
 
     private final Cors cors = new Cors();
     private final Security security = new Security();
+    private final Jwt jwt = new Jwt();
     private final Async async = new Async();
 
     @Getter
@@ -31,6 +32,14 @@ public class AppProperties {
     @Setter
     public static class Security {
         private List<String> publicUris = new ArrayList<>();
+    }
+
+    @Getter
+    @Setter
+    public static class Jwt {
+        private String secretKey;
+        private long accessTokenExpirationMinutes = 15;
+        private long refreshTokenExpirationDays = 7;
     }
 
     @Getter

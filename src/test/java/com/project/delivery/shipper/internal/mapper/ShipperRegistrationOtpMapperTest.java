@@ -101,7 +101,8 @@ class ShipperRegistrationOtpMapperTest {
     ) {
         ShipperRegistrationData registrationData =
                 new ShipperRegistrationData(
-                        "0901234567"
+                        "0901234567",
+                        "encoded-password"
                 );
 
         ShipperRegistrationVerificationState verificationState =

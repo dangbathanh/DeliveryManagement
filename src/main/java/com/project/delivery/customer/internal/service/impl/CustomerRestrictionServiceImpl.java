@@ -1,21 +1,19 @@
 package com.project.delivery.customer.internal.service.impl;
 
+import com.project.delivery.auth.api.service.RefreshSessionService;
 import com.project.delivery.core.constant.AccountType;
 import com.project.delivery.core.constant.ErrorCode;
 import com.project.delivery.core.exception.BusinessException;
-import com.project.delivery.core.security.AccessTokenRevocationService;
 import com.project.delivery.customer.api.model.BanCustomerCommand;
 import com.project.delivery.customer.api.model.CustomerRestrictionResult;
 import com.project.delivery.customer.api.model.RestoreCustomerCommand;
 import com.project.delivery.customer.api.model.SuspendCustomerCommand;
 import com.project.delivery.customer.api.service.CustomerRestrictionService;
 import com.project.delivery.customer.internal.entity.Customer;
-import com.project.delivery.customer.internal.event.CustomerAccessChangedEvent;
 import com.project.delivery.customer.internal.mapper.CustomerRestrictionMapper;
 import com.project.delivery.customer.internal.repository.CustomerRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,8 +27,7 @@ public class CustomerRestrictionServiceImpl implements CustomerRestrictionServic
 
     private final CustomerRepository customerRepository;
     private final CustomerRestrictionMapper customerRestrictionMapper;
-    private final AccessTokenRevocationService accessTokenRevocationService;
-    private final ApplicationEventPublisher eventPublisher;
+    private final RefreshSessionService refreshSessionService;
 
     @Override
     @Transactional
@@ -57,8 +54,7 @@ public class CustomerRestrictionServiceImpl implements CustomerRestrictionServic
         }
 
         customerRepository.saveAndFlush(customer);
-        revokeAccessTokens(customer.getId(), now);
-        publishAccessChanged(customer.getId());
+        revokeCustomerSessions(customer.getId());
 
         log.info(
                 "Customer suspended. customerId={}, adminId={}, suspendedUntil={}",
@@ -87,8 +83,7 @@ public class CustomerRestrictionServiceImpl implements CustomerRestrictionServic
         }
 
         customerRepository.saveAndFlush(customer);
-        revokeAccessTokens(customer.getId(), now);
-        publishAccessChanged(customer.getId());
+        revokeCustomerSessions(customer.getId());
 
         log.info(
                 "Customer banned. customerId={}, adminId={}",
@@ -113,7 +108,6 @@ public class CustomerRestrictionServiceImpl implements CustomerRestrictionServic
         }
 
         customerRepository.saveAndFlush(customer);
-        publishAccessChanged(customer.getId());
 
         log.info(
                 "Customer restriction restored. customerId={}, adminId={}",
@@ -132,16 +126,11 @@ public class CustomerRestrictionServiceImpl implements CustomerRestrictionServic
                 ));
     }
 
-    private void revokeAccessTokens(Long customerId, Instant revokedAt) {
-        accessTokenRevocationService.revokeIssuedBefore(
+    private void revokeCustomerSessions(Long customerId) {
+        refreshSessionService.revokeAllSessions(
                 AccountType.CUSTOMER,
-                customerId,
-                revokedAt
+                customerId
         );
-    }
-
-    private void publishAccessChanged(Long customerId) {
-        eventPublisher.publishEvent(new CustomerAccessChangedEvent(customerId));
     }
 
     private BusinessException invalidTransition(Customer customer) {

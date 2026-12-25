@@ -32,12 +32,8 @@ public class Customer extends BaseEntity {
     @Column(unique = true)
     String email;
 
-    @Column(name = "keycloak_user_id", nullable = false, unique = true, updatable = false, length = 36)
-    String keycloakUserId;
-
-    @Column(name = "keycloak_sync_pending", nullable = false)
-    @Builder.Default
-    boolean keycloakSyncPending = true;
+    @Column(nullable = false)
+    String password;
 
     @Column(name = "date_of_birth")
     LocalDate dateOfBirth;
@@ -73,7 +69,6 @@ public class Customer extends BaseEntity {
         suspendedUntil = until;
         restrictedByAdminId = adminId;
         restrictionReason = reason;
-        keycloakSyncPending = true;
         return true;
     }
 
@@ -87,7 +82,6 @@ public class Customer extends BaseEntity {
         suspendedUntil = null;
         restrictedByAdminId = adminId;
         restrictionReason = reason;
-        keycloakSyncPending = true;
         return true;
     }
 
@@ -109,25 +103,27 @@ public class Customer extends BaseEntity {
         return true;
     }
 
-    public boolean isLoginAllowed() {
-        return accountStatus == AccountStatus.ACTIVE;
-    }
-
-    public void completeKeycloakSync(boolean appliedLoginAllowed) {
-        keycloakSyncPending = isLoginAllowed() != appliedLoginAllowed;
-    }
-
     private void clearRestriction() {
         accountStatus = AccountStatus.ACTIVE;
         restrictedAt = null;
         suspendedUntil = null;
         restrictedByAdminId = null;
         restrictionReason = null;
-        keycloakSyncPending = true;
     }
 
     public void updateProfile(String username, LocalDate dateOfBirth) {
         this.username = username;
         this.dateOfBirth = dateOfBirth;
     }
+
+    public void changePassword(String encodedPassword) {
+        if (encodedPassword == null || encodedPassword.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Encoded customer password must not be blank"
+            );
+        }
+
+        this.password = encodedPassword;
+    }
+
 }

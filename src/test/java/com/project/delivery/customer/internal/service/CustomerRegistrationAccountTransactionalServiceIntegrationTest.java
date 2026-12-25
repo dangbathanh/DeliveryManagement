@@ -19,16 +19,13 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.AuditorAware;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.repository.config.EnableJpaAuditing;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.mariadb.MariaDBContainer;
 
 import java.time.Instant;
-import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -63,8 +60,8 @@ class CustomerRegistrationAccountTransactionalServiceIntegrationTest {
             "0901234567";
     private static final String USERNAME =
             "customer-name";
-    private static final String KEYCLOAK_USER_ID =
-            "0b7c1e0e-6a0f-4c55-9d55-8a3f5c1f0a11";
+    private static final String PASSWORD_HASH =
+            "encoded-password";
 
     @Container
     @ServiceConnection
@@ -94,7 +91,7 @@ class CustomerRegistrationAccountTransactionalServiceIntegrationTest {
 
         // Act
         CreatedCustomerAccount result =
-                service.createAccount(pending, KEYCLOAK_USER_ID);
+                service.createAccount(pending);
 
         /*
          * Xóa persistence context để lần đọc tiếp theo phải query
@@ -126,8 +123,8 @@ class CustomerRegistrationAccountTransactionalServiceIntegrationTest {
                         storedCustomer.getUsername()
                 ),
                 () -> assertEquals(
-                        KEYCLOAK_USER_ID,
-                        storedCustomer.getKeycloakUserId()
+                        PASSWORD_HASH,
+                        storedCustomer.getPassword()
                 ),
                 () -> assertEquals(
                         AccountStatus.ACTIVE,
@@ -160,7 +157,7 @@ class CustomerRegistrationAccountTransactionalServiceIntegrationTest {
         // Act
         BusinessException exception = assertThrows(
                 BusinessException.class,
-                () -> service.createAccount(pending, KEYCLOAK_USER_ID)
+                () -> service.createAccount(pending)
         );
 
         // Assert
@@ -201,7 +198,7 @@ class CustomerRegistrationAccountTransactionalServiceIntegrationTest {
         // Act + Assert
         assertThrows(
                 DataIntegrityViolationException.class,
-                () -> service.createAccount(pending, KEYCLOAK_USER_ID)
+                () -> service.createAccount(pending)
         );
     }
 
@@ -229,7 +226,7 @@ class CustomerRegistrationAccountTransactionalServiceIntegrationTest {
         // Act + Assert
         assertThrows(
                 DataIntegrityViolationException.class,
-                () -> service.createAccount(pending, KEYCLOAK_USER_ID)
+                () -> service.createAccount(pending)
         );
     }
 
@@ -255,7 +252,7 @@ class CustomerRegistrationAccountTransactionalServiceIntegrationTest {
         // Act + Assert
         assertThrows(
                 DataIntegrityViolationException.class,
-                () -> service.createAccount(pending, KEYCLOAK_USER_ID)
+                () -> service.createAccount(pending)
         );
     }
 
@@ -307,65 +304,6 @@ class CustomerRegistrationAccountTransactionalServiceIntegrationTest {
         );
     }
 
-    @Test
-    void database_whenKeycloakUserIdIsDuplicated_rejectsInsert() {
-        Customer first = Customer.builder()
-                .email(EMAIL)
-                .phoneNumber(PHONE_NUMBER)
-                .username(USERNAME)
-                .keycloakUserId(KEYCLOAK_USER_ID)
-                .build();
-        Customer duplicate = Customer.builder()
-                .email("another@example.com")
-                .phoneNumber("0911111111")
-                .username("another-customer")
-                .keycloakUserId(KEYCLOAK_USER_ID)
-                .build();
-
-        assertDatabaseRejectsDuplicate(first, duplicate);
-    }
-
-    @Test
-    void findKeycloakSyncPendingIds_returnsOnlyPendingCustomersAfterCursor() {
-        Customer first = customerRepository.saveAndFlush(
-                customer("first@example.com", "0911111111", "first")
-        );
-        Customer synchronizedCustomer = customer("second@example.com", "0922222222", "second");
-        synchronizedCustomer.completeKeycloakSync(true);
-        customerRepository.saveAndFlush(synchronizedCustomer);
-        Customer third = customerRepository.saveAndFlush(
-                customer("third@example.com", "0933333333", "third")
-        );
-
-        assertAll(
-                () -> assertEquals(
-                        List.of(first.getId(), third.getId()),
-                        customerRepository.findKeycloakSyncPendingIds(0L, PageRequest.ofSize(10))
-                ),
-                () -> assertEquals(
-                        List.of(third.getId()),
-                        customerRepository.findKeycloakSyncPendingIds(first.getId(), PageRequest.ofSize(10))
-                )
-        );
-    }
-
-    @Test
-    void findExpiredSuspensionIds_returnsOnlyExpiredSuspensions() {
-        Instant now = Instant.parse("2027-01-10T00:00:00Z");
-        Customer expired = customer("expired@example.com", "0911111111", "expired");
-        expired.suspend(now.minusSeconds(60), "reason", null, now.minusSeconds(3600));
-        Customer suspended = customer("suspended@example.com", "0922222222", "suspended");
-        suspended.suspend(now.plusSeconds(60), "reason", null, now.minusSeconds(3600));
-        Customer banned = customer("banned@example.com", "0933333333", "banned");
-        banned.ban("reason", null, now.minusSeconds(3600));
-        customerRepository.saveAllAndFlush(List.of(expired, suspended, banned));
-
-        assertEquals(
-                List.of(expired.getId()),
-                customerRepository.findExpiredSuspensionIds(now, 0L, PageRequest.ofSize(10))
-        );
-    }
-
     private void assertDatabaseRejectsDuplicate(
             Customer existing,
             Customer duplicate
@@ -387,7 +325,8 @@ class CustomerRegistrationAccountTransactionalServiceIntegrationTest {
         CustomerRegistrationData registrationData =
                 new CustomerRegistrationData(
                         phoneNumber,
-                        username
+                        username,
+                        PASSWORD_HASH
                 );
 
         return CustomerPendingRegistration.start(
@@ -417,7 +356,7 @@ class CustomerRegistrationAccountTransactionalServiceIntegrationTest {
                 .email(email)
                 .phoneNumber(phoneNumber)
                 .username(username)
-                .keycloakUserId(UUID.randomUUID().toString())
+                .password(PASSWORD_HASH)
                 .build();
     }
 

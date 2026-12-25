@@ -42,14 +42,6 @@ public class OpenAPIConfig {
     }
 
     @Bean
-    public GroupedOpenApi customerApi() {
-        return GroupedOpenApi.builder()
-                .group("customer")
-                .pathsToMatch("/customer/**")
-                .build();
-    }
-
-    @Bean
     public GroupedOpenApi shipperApi() {
         return GroupedOpenApi.builder()
                 .group("shipper")
