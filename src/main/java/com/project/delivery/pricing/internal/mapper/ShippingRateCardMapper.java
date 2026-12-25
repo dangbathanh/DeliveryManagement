@@ -1,7 +1,10 @@
 package com.project.delivery.pricing.internal.mapper;
 
 import com.project.delivery.core.constant.BaseConstant;
-import com.project.delivery.pricing.api.dto.request.SaveShippingRateCardRequest;
+import com.project.delivery.core.constant.GoodsType;
+import com.project.delivery.core.constant.GoodsWeightTier;
+import com.project.delivery.pricing.api.dto.request.DistanceTierRequest;
+import com.project.delivery.pricing.api.dto.request.ShippingRateCardConfigurationRequest;
 import com.project.delivery.pricing.api.dto.response.ShippingQuote;
 import com.project.delivery.pricing.api.dto.response.ShippingRateCardDetailResponse;
 import com.project.delivery.pricing.api.dto.response.ShippingRateCardSummaryResponse;
@@ -13,8 +16,11 @@ import com.project.delivery.pricing.internal.repository.projection.ActiveRateCar
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 
 @Mapper(componentModel = "spring")
 public interface ShippingRateCardMapper {
@@ -34,38 +40,39 @@ public interface ShippingRateCardMapper {
     );
 
     default List<ShippingDistanceTier> toDistanceTiers(
-            SaveShippingRateCardRequest request
+            ShippingRateCardConfigurationRequest request
     ) {
-        return request.distanceTiers().stream()
-                .map(tier -> ShippingDistanceTier.create(
-                        tier.fromDistanceMeters(),
-                        tier.toDistanceMeters(),
-                        tier.feePerStartedKilometer()
-                ))
-                .toList();
+        List<ShippingDistanceTier> tiers = new ArrayList<>();
+        long fromDistanceMeters = request.baseDistanceMeters();
+
+        for (DistanceTierRequest tier : request.distanceTiers()) {
+            tiers.add(ShippingDistanceTier.create(
+                    fromDistanceMeters,
+                    tier.toDistanceMeters(),
+                    tier.feePerStartedKilometer()
+            ));
+
+            if (tier.toDistanceMeters() != null) {
+                fromDistanceMeters = tier.toDistanceMeters();
+            }
+        }
+
+        return tiers;
     }
 
     default List<ShippingGoodsSurcharge> toGoodsSurcharges(
-            SaveShippingRateCardRequest request
+            ShippingRateCardConfigurationRequest request
     ) {
-        return request.goodsSurcharges().stream()
-                .map(surcharge ->
-                        ShippingGoodsSurcharge.create(
-                                surcharge.goodsType(),
-                                surcharge.amount()
-                        ))
+        return request.goodsSurcharges().entrySet().stream()
+                .map(surcharge -> ShippingGoodsSurcharge.create(surcharge.getKey(), surcharge.getValue()))
                 .toList();
     }
 
     default List<ShippingWeightSurcharge> toWeightSurcharges(
-            SaveShippingRateCardRequest request
+            ShippingRateCardConfigurationRequest request
     ) {
-        return request.weightSurcharges().stream()
-                .map(surcharge ->
-                        ShippingWeightSurcharge.create(
-                                surcharge.weightTier(),
-                                surcharge.amount()
-                        ))
+        return request.weightSurcharges().entrySet().stream()
+                .map(surcharge -> ShippingWeightSurcharge.create(surcharge.getKey(), surcharge.getValue()))
                 .toList();
     }
 
@@ -124,12 +131,8 @@ public interface ShippingRateCardMapper {
                 rateCard.getBaseDistanceMeters(),
                 rateCard.getBaseFee(),
                 toDistanceTierResponses(rateCard.getDistanceTiers()),
-                toGoodsSurchargeResponses(
-                        rateCard.getGoodsSurcharges()
-                ),
-                toWeightSurchargeResponses(
-                        rateCard.getWeightSurcharges()
-                )
+                toGoodsSurchargeAmounts(rateCard.getGoodsSurcharges()),
+                toWeightSurchargeAmounts(rateCard.getWeightSurcharges())
         );
     }
 
@@ -155,67 +158,20 @@ public interface ShippingRateCardMapper {
     toDistanceTierResponse(ShippingDistanceTier distanceTier) {
         return new ShippingRateCardDetailResponse
                 .DistanceTierResponse(
-                distanceTier.getFromDistanceMeters(),
                 distanceTier.getToDistanceMeters(),
                 distanceTier.getFeePerStartedKilometer()
         );
     }
 
-    default List<
-            ShippingRateCardDetailResponse.GoodsSurchargeResponse>
-    toGoodsSurchargeResponses(
-            List<ShippingGoodsSurcharge> surcharges
-    ) {
-        if (surcharges == null || surcharges.isEmpty()) {
-            return List.of();
-        }
-
-        return surcharges.stream()
-                .sorted(Comparator.comparingInt(
-                        surcharge ->
-                                surcharge.getGoodsType().ordinal()
-                ))
-                .map(this::toGoodsSurchargeResponse)
-                .toList();
+    default Map<GoodsType, Long> toGoodsSurchargeAmounts(List<ShippingGoodsSurcharge> surcharges) {
+        Map<GoodsType, Long> amounts = new EnumMap<>(GoodsType.class);
+        surcharges.forEach(surcharge -> amounts.put(surcharge.getGoodsType(), surcharge.getAmount()));
+        return amounts;
     }
 
-    default ShippingRateCardDetailResponse.GoodsSurchargeResponse
-    toGoodsSurchargeResponse(
-            ShippingGoodsSurcharge surcharge
-    ) {
-        return new ShippingRateCardDetailResponse
-                .GoodsSurchargeResponse(
-                surcharge.getGoodsType(),
-                surcharge.getAmount()
-        );
-    }
-
-    default List<
-            ShippingRateCardDetailResponse.WeightSurchargeResponse>
-    toWeightSurchargeResponses(
-            List<ShippingWeightSurcharge> surcharges
-    ) {
-        if (surcharges == null || surcharges.isEmpty()) {
-            return List.of();
-        }
-
-        return surcharges.stream()
-                .sorted(Comparator.comparingInt(
-                        surcharge ->
-                                surcharge.getWeightTier().ordinal()
-                ))
-                .map(this::toWeightSurchargeResponse)
-                .toList();
-    }
-
-    default ShippingRateCardDetailResponse.WeightSurchargeResponse
-    toWeightSurchargeResponse(
-            ShippingWeightSurcharge surcharge
-    ) {
-        return new ShippingRateCardDetailResponse
-                .WeightSurchargeResponse(
-                surcharge.getWeightTier(),
-                surcharge.getAmount()
-        );
+    default Map<GoodsWeightTier, Long> toWeightSurchargeAmounts(List<ShippingWeightSurcharge> surcharges) {
+        Map<GoodsWeightTier, Long> amounts = new EnumMap<>(GoodsWeightTier.class);
+        surcharges.forEach(surcharge -> amounts.put(surcharge.getWeightTier(), surcharge.getAmount()));
+        return amounts;
     }
 }

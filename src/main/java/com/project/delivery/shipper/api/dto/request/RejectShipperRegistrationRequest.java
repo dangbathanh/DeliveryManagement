@@ -6,6 +6,6 @@ import jakarta.validation.constraints.Size;
 public record RejectShipperRegistrationRequest(
         @NotBlank
         @Size(max = 500)
-        String rejectionReason
+        String reason
 ) {
 }

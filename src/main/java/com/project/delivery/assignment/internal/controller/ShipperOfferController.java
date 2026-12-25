@@ -5,7 +5,6 @@ import com.project.delivery.assignment.api.dto.response.ShipperOfferResponse;
 import com.project.delivery.assignment.api.service.ShipperOfferService;
 import com.project.delivery.core.config.OpenAPIConfig;
 import com.project.delivery.core.model.ApiResponse;
-import com.project.delivery.core.model.PagedData;
 import com.project.delivery.core.security.AppPrincipal;
 import com.project.delivery.core.util.ResponseUtils;
 import io.swagger.v3.oas.annotations.Operation;
@@ -16,6 +15,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/shipper/offers")
@@ -32,33 +33,11 @@ public class ShipperOfferController {
 
     @GetMapping
     @Operation(summary = "Shipper xem các Offer đang chờ phản hồi")
-    public ResponseEntity<ApiResponse<
-            PagedData<ShipperOfferResponse>>> getOffers(
-            @AuthenticationPrincipal AppPrincipal principal,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size
+    public ResponseEntity<ApiResponse<List<ShipperOfferResponse>>> getOffers(
+            @AuthenticationPrincipal AppPrincipal principal
     ) {
         return ResponseUtils.success(
-                offerService.getOffers(
-                        principal.subjectId(),
-                        page,
-                        size
-                )
-        );
-    }
-
-    @GetMapping("/{offerId}")
-    @Operation(summary = "Shipper xem chi tiết một Offer")
-    public ResponseEntity<ApiResponse<ShipperOfferResponse>>
-    getOffer(
-            @AuthenticationPrincipal AppPrincipal principal,
-            @PathVariable Long offerId
-    ) {
-        return ResponseUtils.success(
-                offerService.getOffer(
-                        principal.subjectId(),
-                        offerId
-                )
+                offerService.getOffers(principal.subjectId())
         );
     }
 

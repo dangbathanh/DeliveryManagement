@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="20261225-002-add-shipper-cod-advance-limit" author="thanh">
+        <addColumn tableName="shippers">
+            <column name="cod_advance_limit" type="bigint" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <sql>
+            ALTER TABLE shippers
+            ADD CONSTRAINT ck_shippers_cod_advance_limit_non_negative
+            CHECK (cod_advance_limit &gt;= 0)
+        </sql>
+    </changeSet>
+
+</databaseChangeLog>

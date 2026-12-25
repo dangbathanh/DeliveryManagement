@@ -15,7 +15,6 @@ public record AssignedOrderSnapshot(
         Long goodsCollectionAmount,
         ShippingFeePayer shippingFeePayer,
         ShippingFeePaymentMethod shippingFeePaymentMethod,
-        int packageQuantity,
         String goodsDescription,
         String notes,
 

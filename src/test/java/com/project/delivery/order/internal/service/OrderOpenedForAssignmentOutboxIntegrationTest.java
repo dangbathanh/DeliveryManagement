@@ -9,6 +9,8 @@ import com.project.delivery.core.constant.ShippingFeePaymentMethod;
 import com.project.delivery.core.exception.BusinessException;
 import com.project.delivery.order.api.dto.request.CreateCustomerOrderRequest;
 import com.project.delivery.order.api.dto.request.OrderAddressRequest;
+import com.project.delivery.order.api.dto.request.OrderGoodsRequest;
+import com.project.delivery.order.api.dto.request.OrderShippingFeeRequest;
 import com.project.delivery.order.api.event.OrderOpenedForAssignmentEvent;
 import com.project.delivery.order.internal.mapper.OrderMapperImpl;
 import com.project.delivery.order.internal.repository.OrderRepository;
@@ -171,8 +173,9 @@ class OrderOpenedForAssignmentOutboxIntegrationTest {
         OrderAddressRequest address = new OrderAddressRequest(
                 "Name", "0900000001", "1 Le Loi", new BigDecimal("10.77689000"), new BigDecimal("106.70081000"));
         CreateCustomerOrderRequest request = new CreateCustomerOrderRequest(
-                address, address, DeliveryServiceType.MOTORBIKE, GoodsType.STANDARD, GoodsWeightTier.UP_TO_2_KG,
-                0L, 0L, ShippingFeePayer.SENDER, paymentMethod, 1, null, null, null);
+                DeliveryServiceType.MOTORBIKE, address, address,
+                new OrderGoodsRequest(GoodsType.STANDARD, GoodsWeightTier.UP_TO_2_KG, 0L, null),
+                0L, new OrderShippingFeeRequest(ShippingFeePayer.SENDER, paymentMethod), null, null);
         ShippingQuote quote = new ShippingQuote(
                 1L, "CARD", 1L, "VND", shippingFee, 0L, 0L, 0L, shippingFee, 0L, 0, ShippingFeePayer.SENDER);
 

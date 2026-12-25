@@ -6,6 +6,11 @@ import com.project.delivery.assignment.internal.model.DeliveryProofSnapshot;
 import com.project.delivery.core.constant.OrderOutcomeType;
 import com.project.delivery.order.api.dto.response.AssignedOrderSnapshot;
 import com.project.delivery.order.api.dto.response.AssignmentOrderStateSnapshot;
+import com.project.delivery.order.api.dto.response.ExpectedOrderCashFlowResponse;
+import com.project.delivery.order.api.dto.response.OfferOrderPreview;
+import com.project.delivery.order.api.dto.response.OrderAddressResponse;
+import com.project.delivery.order.api.dto.response.OrderDeliveryFailureResponse;
+import com.project.delivery.order.api.dto.response.OrderGoodsResponse;
 import com.project.delivery.settlement.api.dto.request.SettleAssignmentCommand;
 import com.project.delivery.shipper.api.dto.response.ShipperPublicSummary;
 import org.mapstruct.Mapper;
@@ -22,8 +27,10 @@ public interface DeliveryAssignmentMapper {
     @Mapping(target = "offerId", source = "assignment.offerId")
     @Mapping(target = "status", source = "assignment.status")
     @Mapping(target = "assignedAt", source = "assignment.assignedAt")
+    @Mapping(target = "pickupArrivedAt", source = "assignment.pickupArrivedAt")
     @Mapping(target = "pickedUpAt", source = "assignment.pickedUpAt")
     @Mapping(target = "deliveryStartedAt", source = "assignment.deliveryStartedAt")
+    @Mapping(target = "deliveryArrivedAt", source = "assignment.deliveryArrivedAt")
     @Mapping(target = "returnStartedAt", source = "assignment.returnStartedAt")
     @Mapping(target = "order", source = "order")
     @Mapping(target = "cashFlow", source = "cashFlow")
@@ -34,6 +41,93 @@ public interface DeliveryAssignmentMapper {
             AssignmentCashFlowResponse cashFlow,
             ReturnCashObligationResponse returnObligation
     );
+
+    @Mapping(target = "from", source = "order", qualifiedByName = "toFrom")
+    @Mapping(target = "to", source = "order", qualifiedByName = "toTo")
+    @Mapping(target = "goods", source = "order", qualifiedByName = "toGoods")
+    @Mapping(target = "shippingFee", source = "order", qualifiedByName = "toShippingFee")
+    @Mapping(target = "expectedCash", source = "expectedCashFlow")
+    @Mapping(target = "deliveryFailure", source = "order", qualifiedByName = "toDeliveryFailure")
+    ShipperOrderResponse toOrderResponse(AssignedOrderSnapshot order);
+
+    @Mapping(target = "status", ignore = true)
+    @Mapping(target = "from", ignore = true)
+    @Mapping(target = "to", ignore = true)
+    @Mapping(target = "goods", source = "order", qualifiedByName = "toPreviewGoods")
+    @Mapping(target = "goodsCollectionAmount", source = "expectedCashFlow.expectedAdvanceAmount")
+    @Mapping(target = "shippingFee", source = "order", qualifiedByName = "toPreviewShippingFee")
+    @Mapping(target = "expectedCash", source = "expectedCashFlow")
+    @Mapping(target = "notes", ignore = true)
+    @Mapping(target = "deliveryFailure", ignore = true)
+    ShipperOrderResponse toCancelledOrderResponse(OfferOrderPreview order);
+
+    @Mapping(target = "assignmentId", source = "assignment.id")
+    @Mapping(target = "status", source = "assignment.status")
+    @Mapping(target = "assignedAt", source = "assignment.assignedAt")
+    @Mapping(target = "endedAt", source = "assignment.endedAt")
+    @Mapping(target = "order", source = "order")
+    ShipperAssignmentHistorySummaryResponse toHistorySummary(DeliveryAssignment assignment, OfferOrderPreview order);
+
+    @Mapping(target = "advance", source = "expectedAdvanceAmount")
+    @Mapping(target = "collectFromSender", source = "expectedSenderCollectionAmount")
+    @Mapping(target = "collectFromReceiver", source = "expectedReceiverCollectionAmount")
+    ExpectedCashResponse toExpectedCash(ExpectedOrderCashFlowResponse cashFlow);
+
+    @Named("toFrom")
+    @Mapping(target = "name", source = "senderName")
+    @Mapping(target = "phone", source = "senderPhone")
+    @Mapping(target = "address", source = "pickupAddress")
+    @Mapping(target = "latitude", source = "pickupLatitude")
+    @Mapping(target = "longitude", source = "pickupLongitude")
+    OrderAddressResponse toFrom(AssignedOrderSnapshot order);
+
+    @Named("toTo")
+    @Mapping(target = "name", source = "receiverName")
+    @Mapping(target = "phone", source = "receiverPhone")
+    @Mapping(target = "address", source = "deliveryAddress")
+    @Mapping(target = "latitude", source = "deliveryLatitude")
+    @Mapping(target = "longitude", source = "deliveryLongitude")
+    OrderAddressResponse toTo(AssignedOrderSnapshot order);
+
+    @Named("toGoods")
+    @Mapping(target = "type", source = "goodsType")
+    @Mapping(target = "weightTier", source = "goodsWeightTier")
+    @Mapping(target = "declaredValue", source = "declaredGoodsValue")
+    @Mapping(target = "description", source = "goodsDescription")
+    OrderGoodsResponse toGoods(AssignedOrderSnapshot order);
+
+    @Named("toPreviewGoods")
+    @Mapping(target = "type", source = "goodsType")
+    @Mapping(target = "weightTier", source = "goodsWeightTier")
+    @Mapping(target = "declaredValue", ignore = true)
+    @Mapping(target = "description", source = "goodsDescription")
+    OrderGoodsResponse toPreviewGoods(OfferOrderPreview order);
+
+    @Named("toShippingFee")
+    @Mapping(target = "payer", source = "shippingFeePayer")
+    @Mapping(target = "paymentMethod", source = "shippingFeePaymentMethod")
+    @Mapping(target = "payable", source = "payableShippingFee")
+    ShipperOrderResponse.ShipperOrderShippingFee toShippingFee(AssignedOrderSnapshot order);
+
+    @Named("toPreviewShippingFee")
+    @Mapping(target = "payer", source = "shippingFeePayer")
+    @Mapping(target = "paymentMethod", source = "shippingFeePaymentMethod")
+    @Mapping(target = "payable", source = "payableShippingFee")
+    ShipperOrderResponse.ShipperOrderShippingFee toPreviewShippingFee(OfferOrderPreview order);
+
+    @Named("toDeliveryFailure")
+    default OrderDeliveryFailureResponse toDeliveryFailure(AssignedOrderSnapshot order) {
+        if (order.deliveryFailureReason() == null) {
+            return null;
+        }
+
+        return new OrderDeliveryFailureResponse(
+                order.deliveryFailureReason(),
+                order.deliveryFailureNote(),
+                order.returnStartedAt(),
+                order.returnedAt()
+        );
+    }
 
     @Mapping(target = "assignmentId", source = "assignmentId")
     @Mapping(target = "orderId", source = "orderId")
@@ -67,6 +161,9 @@ public interface DeliveryAssignmentMapper {
     ShipperAssignmentCancellationResponse toCancellationResponse(
             DeliveryAssignment assignment
     );
+
+    @Mapping(target = "assignmentId", source = "id")
+    ShipperArrivalResponse toArrivalResponse(DeliveryAssignment assignment);
 
     @Mapping(target = "assignmentId", source = "assignmentId")
     @Mapping(target = "orderId", source = "orderId")
@@ -142,11 +239,13 @@ public interface DeliveryAssignmentMapper {
     @Mapping(target = "shipper", source = "shipper")
     @Mapping(target = "status", source = "assignment.status")
     @Mapping(target = "assignedAt", source = "assignment.assignedAt")
+    @Mapping(target = "pickupArrivedAt", source = "assignment.pickupArrivedAt")
     @Mapping(target = "pickedUpAt", source = "assignment.pickedUpAt")
     @Mapping(
             target = "deliveryStartedAt",
             source = "assignment.deliveryStartedAt"
     )
+    @Mapping(target = "deliveryArrivedAt", source = "assignment.deliveryArrivedAt")
     @Mapping(
             target = "returnStartedAt",
             source = "assignment.returnStartedAt"

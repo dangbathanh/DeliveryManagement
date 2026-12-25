@@ -86,6 +86,9 @@ public class Shipper extends BaseEntity {
     @Builder.Default
     ShipperOnlineStatus onlineStatus = ShipperOnlineStatus.OFFLINE;
 
+    @Column(name = "cod_advance_limit", nullable = false)
+    long codAdvanceLimit;
+
     @Column(name = "rating_score_total", nullable = false)
     @Builder.Default
     Long ratingScoreTotal = 0L;

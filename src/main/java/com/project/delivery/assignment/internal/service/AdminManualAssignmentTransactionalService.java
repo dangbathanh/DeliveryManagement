@@ -2,7 +2,9 @@ package com.project.delivery.assignment.internal.service;
 
 import com.project.delivery.assignment.api.event.DeliveryAssignmentCancelledEvent;
 import com.project.delivery.assignment.api.event.DeliveryAssignmentCreatedEvent;
+import com.project.delivery.assignment.api.event.DeliveryOfferCancelledEvent;
 import com.project.delivery.assignment.internal.entity.DeliveryAssignment;
+import com.project.delivery.assignment.internal.entity.DeliveryOffer;
 import com.project.delivery.assignment.internal.entity.OrderMatching;
 import com.project.delivery.assignment.internal.model.AdminManualAssignmentResult;
 import com.project.delivery.assignment.internal.repository.DeliveryAssignmentRepository;
@@ -89,7 +91,7 @@ public class AdminManualAssignmentTransactionalService {
         Instant assignedAt = Instant.now();
 
         offerRepository.findByOrderIdAndStatus(orderId, DeliveryOfferStatus.PENDING)
-                .ifPresent(offer -> offer.cancel(assignedAt));
+                .ifPresent(offer -> cancelOffer(offer, assignedAt));
 
         requireNotBusy(targetShipperId);
 
@@ -111,6 +113,17 @@ public class AdminManualAssignmentTransactionalService {
         publishEvents(order, previous, assignment, assignedAt);
 
         return new AdminManualAssignmentResult(assignment, true);
+    }
+
+    private void cancelOffer(DeliveryOffer offer, Instant cancelledAt) {
+        offer.cancel(cancelledAt);
+
+        eventPublisher.publishEvent(new DeliveryOfferCancelledEvent(
+                offer.getId(),
+                offer.getOrderId(),
+                offer.getShipperId(),
+                cancelledAt
+        ));
     }
 
     private void requireNotBusy(Long shipperId) {

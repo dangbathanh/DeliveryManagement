@@ -13,7 +13,6 @@ import com.project.delivery.rating.api.service.ShipperRatingService;
 import com.project.delivery.rating.internal.entity.ShipperRating;
 import com.project.delivery.rating.internal.mapper.ShipperRatingMapper;
 import com.project.delivery.rating.internal.repository.ShipperRatingRepository;
-import com.project.delivery.shipper.api.dto.response.ShipperRatingStats;
 import com.project.delivery.shipper.api.service.ShipperRatingStatsService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -97,12 +96,7 @@ public class ShipperRatingServiceImpl
 
         requireOwnedRating(rating, order, customerId);
 
-        ShipperRatingStats stats =
-                shipperRatingStatsService.getRatingStats(
-                        rating.getShipperId()
-                );
-
-        return shipperRatingMapper.toResponse(rating, stats);
+        return shipperRatingMapper.toResponse(rating);
     }
 
     private ShipperRatingResponse createRating(
@@ -129,13 +123,12 @@ public class ShipperRatingServiceImpl
          */
         shipperRatingRepository.saveAndFlush(rating);
 
-        ShipperRatingStats stats =
-                shipperRatingStatsService.recordRating(
-                        assignment.shipperId(),
-                        request.score()
-                );
+        shipperRatingStatsService.recordRating(
+                assignment.shipperId(),
+                request.score()
+        );
 
-        return shipperRatingMapper.toResponse(rating, stats);
+        return shipperRatingMapper.toResponse(rating);
     }
 
     private ShipperRatingResponse handleReplay(
@@ -157,12 +150,7 @@ public class ShipperRatingServiceImpl
             );
         }
 
-        ShipperRatingStats stats =
-                shipperRatingStatsService.getRatingStats(
-                        existing.getShipperId()
-                );
-
-        return shipperRatingMapper.toResponse(existing, stats);
+        return shipperRatingMapper.toResponse(existing);
     }
 
     private void requireTerminalOrder(OrderRatingContext order) {

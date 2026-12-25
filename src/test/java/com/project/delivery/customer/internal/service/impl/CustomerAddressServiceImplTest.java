@@ -50,6 +50,20 @@ class CustomerAddressServiceImplTest {
     }
 
     @Test
+    void laterAddressIsNotDefaultWhenFlagIsMissing() {
+        when(customers.findByIdForUpdate(CUSTOMER_ID)).thenReturn(Optional.of(Customer.builder().build()));
+        when(addresses.countByCustomerId(CUSTOMER_ID)).thenReturn(1L);
+        when(addresses.save(any(CustomerAddress.class))).thenAnswer(call -> call.getArgument(0));
+
+        service.createAddress(CUSTOMER_ID, new CreateCustomerAddressRequest(
+                "Customer", "0900000000", "Street", "City", BigDecimal.ONE, BigDecimal.TEN, null));
+
+        var saved = ArgumentCaptor.forClass(CustomerAddress.class);
+        verify(addresses).save(saved.capture());
+        assertFalse(saved.getValue().isDefault());
+    }
+
+    @Test
     void rejectsCreationAtAddressLimit() {
         when(customers.findByIdForUpdate(CUSTOMER_ID)).thenReturn(Optional.of(Customer.builder().build()));
         when(addresses.countByCustomerId(CUSTOMER_ID)).thenReturn((long) BaseConstant.CUSTOMER_ADDRESS_MAX_COUNT);

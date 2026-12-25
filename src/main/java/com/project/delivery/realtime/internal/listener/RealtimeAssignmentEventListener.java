@@ -43,6 +43,28 @@ public class RealtimeAssignmentEventListener {
     @TransactionalEventListener(
             phase = TransactionPhase.AFTER_COMMIT
     )
+    public void handleOfferCancelled(
+            DeliveryOfferCancelledEvent event
+    ) {
+        RealtimeUpdateResponse message =
+                messageFactory.offer(
+                        RealtimeEventType.OFFER_CANCELLED,
+                        event.orderId(),
+                        event.offerId(),
+                        event.occurredAt()
+                );
+
+        dispatchService.sendToShipper(
+                event.shipperId(),
+                message
+        );
+
+        dispatchService.sendToAdmin(message);
+    }
+
+    @TransactionalEventListener(
+            phase = TransactionPhase.AFTER_COMMIT
+    )
     public void handleAssignmentCreated(
             DeliveryAssignmentCreatedEvent event
     ) {

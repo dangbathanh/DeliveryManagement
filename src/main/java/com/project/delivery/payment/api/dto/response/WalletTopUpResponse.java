@@ -6,9 +6,8 @@ import java.time.Instant;
 
 public record WalletTopUpResponse(
         Long topUpId,
-        WalletTopUpStatus topUpStatus,
+        WalletTopUpStatus status,
         Long amount,
-        String currency,
         Instant paidAt,
         PaymentAttemptSummaryResponse latestAttempt
 ) {

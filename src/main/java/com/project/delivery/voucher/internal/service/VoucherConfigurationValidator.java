@@ -2,7 +2,7 @@ package com.project.delivery.voucher.internal.service;
 
 import com.project.delivery.core.constant.BaseConstant;
 import com.project.delivery.core.constant.VoucherDiscountType;
-import com.project.delivery.voucher.api.dto.request.UpsertVoucherRequest;
+import com.project.delivery.voucher.api.dto.request.VoucherDefinitionRequest;
 import com.project.delivery.voucher.internal.entity.Voucher;
 import org.springframework.stereotype.Component;
 
@@ -14,17 +14,17 @@ public class VoucherConfigurationValidator {
     private static final String CODE_PATTERN =
             "[A-Za-z0-9_-]+";
 
-    public boolean isValid(
-            UpsertVoucherRequest request
-    ) {
+    public boolean isValid(VoucherDefinitionRequest request) {
         if (request == null
                 || request.code() == null
                 || request.name() == null
-                || request.discountType() == null
-                || request.discountValue() == null
-                || request.minimumGrossShippingFee() == null
-                || request.totalUsageLimit() == null
-                || request.perCustomerUsageLimit() == null
+                || request.discount() == null
+                || request.discount().type() == null
+                || request.discount().value() == null
+                || request.minimumShippingFee() == null
+                || request.usageLimit() == null
+                || request.usageLimit().total() == null
+                || request.usageLimit().perCustomer() == null
                 || request.startsAt() == null
                 || request.endsAt() == null) {
             return false;
@@ -32,18 +32,16 @@ public class VoucherConfigurationValidator {
 
         return isValidText(request)
                 && isValidDiscount(
-                request.discountType(),
-                request.discountValue(),
-                request.maximumDiscountAmount()
+                request.discount().type(),
+                request.discount().value(),
+                request.discount().maxAmount()
         )
                 && isValidUsageConfiguration(
-                request.minimumGrossShippingFee(),
-                request.totalUsageLimit(),
-                request.perCustomerUsageLimit()
+                request.minimumShippingFee(),
+                request.usageLimit().total(),
+                request.usageLimit().perCustomer()
         )
-                && request.startsAt().isBefore(
-                request.endsAt()
-        );
+                && request.startsAt().isBefore(request.endsAt());
     }
 
     public boolean isValidForActivation(
@@ -73,7 +71,7 @@ public class VoucherConfigurationValidator {
     }
 
     private boolean isValidText(
-            UpsertVoucherRequest request
+            VoucherDefinitionRequest request
     ) {
         String code = request.code().trim();
         String name = request.name().trim();

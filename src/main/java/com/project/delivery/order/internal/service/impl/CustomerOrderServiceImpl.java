@@ -1,6 +1,5 @@
 package com.project.delivery.order.internal.service.impl;
 
-import com.project.delivery.assignment.api.dto.response.OrderMatchingView;
 import com.project.delivery.core.constant.*;
 import com.project.delivery.core.exception.BusinessException;
 import com.project.delivery.core.model.PagedData;
@@ -94,8 +93,8 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
                 request.serviceType(),
                 toLocation(request.from()),
                 toLocation(request.to()),
-                request.goodsType(),
-                request.goodsWeightTier()
+                request.goods().type(),
+                request.goods().weightTier()
         );
 
         try {
@@ -218,8 +217,8 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
                 request.serviceType(),
                 request.from(),
                 request.to(),
-                request.goodsType(),
-                request.goodsWeightTier()
+                request.goods().type(),
+                request.goods().weightTier()
         );
 
         ShippingQuote quote = pricing.quote();
@@ -231,7 +230,6 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
         );
 
         return orderMapper.toEstimateResponse(
-                request.serviceType(),
                 pricing.route(),
                 quote,
                 voucher
@@ -330,14 +328,14 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
 
         List<Order> content = orders.getContent();
 
-        Map<Long, OrderMatchingView> matchingViews =
-                matchingViewResolver.resolveAllForCustomer(content);
+        Map<Long, OrderMatchingDisplayState> matchingStates =
+                matchingViewResolver.resolveStates(content);
 
         List<CustomerOrderSummaryResponse> responses =
                 content.stream()
                         .map(order -> orderMapper.toSummaryResponse(
                                 order,
-                                matchingViews.get(order.getId())
+                                matchingStates.get(order.getId())
                         ))
                         .toList();
 
@@ -403,9 +401,9 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
     private void validateShippingFeeSelection(
             CreateCustomerOrderRequest request
     ) {
-        if (request.shippingFeePaymentMethod()
+        if (request.shippingFee().paymentMethod()
                 == ShippingFeePaymentMethod.ONLINE
-                && request.shippingFeePayer()
+                && request.shippingFee().payer()
                 != ShippingFeePayer.SENDER) {
             throw new BusinessException(
                     HttpStatus.UNPROCESSABLE_CONTENT,

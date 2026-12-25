@@ -1,7 +1,5 @@
 package com.project.delivery.voucher.api.dto.response;
 
-import com.project.delivery.core.constant.VoucherDiscountType;
-
 import java.time.Instant;
 
 public record AvailableVoucherResponse(
@@ -9,10 +7,8 @@ public record AvailableVoucherResponse(
         String code,
         String name,
         String description,
-        VoucherDiscountType discountType,
-        long discountValue,
-        Long maximumDiscountAmount,
-        long minimumGrossShippingFee,
+        VoucherDiscountResponse discount,
+        long minimumShippingFee,
         Instant startsAt,
         Instant endsAt,
         long estimatedDiscountAmount,

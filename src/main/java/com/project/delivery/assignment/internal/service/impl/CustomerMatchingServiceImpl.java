@@ -116,6 +116,35 @@ public class CustomerMatchingServiceImpl
         return Map.copyOf(views);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public Map<Long, OrderMatchingDisplayState> getMatchingStates(Set<Long> orderIds) {
+        validateOrderIds(orderIds);
+
+        if (orderIds.isEmpty()) {
+            return Map.of();
+        }
+
+        return matchingRepository.findByOrderIdIn(orderIds)
+                .stream()
+                .filter(matching -> matching.getStatus() != OrderMatchingStatus.CANCELLED)
+                .collect(Collectors.toUnmodifiableMap(
+                        OrderMatching::getOrderId,
+                        matching -> toDisplayState(matching.getStatus())
+                ));
+    }
+
+    private OrderMatchingDisplayState toDisplayState(OrderMatchingStatus status) {
+        return switch (status) {
+            case OFFERING -> OrderMatchingDisplayState.SEARCHING;
+            case EXHAUSTED -> OrderMatchingDisplayState.NO_SHIPPER_AVAILABLE;
+            case ASSIGNED -> OrderMatchingDisplayState.ASSIGNED;
+            case CANCELLED -> throw new IllegalArgumentException(
+                    "Cancelled Matching has no display state"
+            );
+        };
+    }
+
     private Map<Long, DeliveryAssignment>
     findCurrentOrCompletedAssignments(
             Collection<Long> orderIds

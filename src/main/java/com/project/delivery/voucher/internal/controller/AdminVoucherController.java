@@ -6,8 +6,10 @@ import com.project.delivery.core.model.ApiResponse;
 import com.project.delivery.core.model.PagedData;
 import com.project.delivery.core.security.AppPrincipal;
 import com.project.delivery.core.util.ResponseUtils;
-import com.project.delivery.voucher.api.dto.request.UpsertVoucherRequest;
+import com.project.delivery.voucher.api.dto.request.CreateVoucherRequest;
+import com.project.delivery.voucher.api.dto.request.UpdateVoucherRequest;
 import com.project.delivery.voucher.api.dto.response.VoucherResponse;
+import com.project.delivery.voucher.api.dto.response.VoucherSummaryResponse;
 import com.project.delivery.voucher.api.service.AdminVoucherService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -39,7 +41,7 @@ public class AdminVoucherController {
 
     @GetMapping
     @Operation(summary = "Admin xem danh sách Voucher")
-    public ResponseEntity<ApiResponse<PagedData<VoucherResponse>>>
+    public ResponseEntity<ApiResponse<PagedData<VoucherSummaryResponse>>>
     getVouchers(
             @RequestParam(required = false)
             VoucherStatus status,
@@ -74,7 +76,7 @@ public class AdminVoucherController {
     createVoucher(
             @AuthenticationPrincipal AppPrincipal principal,
             @Valid @RequestBody
-            UpsertVoucherRequest request
+            CreateVoucherRequest request
     ) {
         return ResponseUtils.success(
                 adminVoucherService.createVoucher(
@@ -92,7 +94,7 @@ public class AdminVoucherController {
             @PathVariable Long voucherId,
             @AuthenticationPrincipal AppPrincipal principal,
             @Valid @RequestBody
-            UpsertVoucherRequest request
+            UpdateVoucherRequest request
     ) {
         return ResponseUtils.success(
                 adminVoucherService.updateVoucher(

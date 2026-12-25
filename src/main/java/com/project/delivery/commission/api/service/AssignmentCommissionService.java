@@ -6,6 +6,8 @@ import com.project.delivery.commission.api.dto.response.AssignmentCommissionSnap
 
 public interface AssignmentCommissionService {
 
+    long calculateCommission(long commissionBaseAmount);
+
     void hold(HoldAssignmentCommissionCommand command);
 
     AssignmentCommissionSnapshot capture(

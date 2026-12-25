@@ -255,4 +255,8 @@ public class BaseConstant {
 
     public static final int REGISTER_CAS_MAX_ATTEMPTS = 5;
 
+    public static final int ACCOUNT_SEARCH_MAX_PAGE_SIZE = 100;
+
+    public static final int ACCOUNT_SEARCH_KEYWORD_MAX_LENGTH = 100;
+
 }

@@ -7,6 +7,7 @@ import com.project.delivery.core.exception.BusinessException;
 import com.project.delivery.order.api.dto.response.AssignedOrderSnapshot;
 import com.project.delivery.order.api.dto.response.AssignmentOrderStateSnapshot;
 import com.project.delivery.order.api.dto.response.OfferOrderPreview;
+import com.project.delivery.order.api.dto.response.OfferOrderSnapshot;
 import com.project.delivery.order.api.event.*;
 import com.project.delivery.order.api.service.OrderAssignmentService;
 import com.project.delivery.order.internal.entity.Order;
@@ -81,26 +82,21 @@ public class OrderAssignmentServiceImpl
     public Map<Long, OfferOrderPreview> getOfferPreviews(
             Set<Long> orderIds
     ) {
-        validateOrderIds(orderIds);
-
-        if (orderIds.isEmpty()) {
-            return Map.of();
-        }
-
-        List<Order> orders = orderRepository.findAllById(
-                orderIds
-        );
-
-        if (orders.size() != orderIds.size()) {
-            throw new IllegalStateException(
-                    "Offer Order preview set is incomplete"
-            );
-        }
-
-        return orders.stream()
+        return loadOrders(orderIds).stream()
                 .map(orderMapper::toOfferOrderPreview)
                 .collect(Collectors.toUnmodifiableMap(
                         OfferOrderPreview::orderId,
+                        Function.identity()
+                ));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<Long, OfferOrderSnapshot> getOfferOrders(Set<Long> orderIds) {
+        return loadOrders(orderIds).stream()
+                .map(orderMapper::toOfferOrderSnapshot)
+                .collect(Collectors.toUnmodifiableMap(
+                        OfferOrderSnapshot::orderId,
                         Function.identity()
                 ));
     }
@@ -397,6 +393,24 @@ public class OrderAssignmentServiceImpl
                     "Order ID must be greater than zero"
             );
         }
+    }
+
+    private List<Order> loadOrders(Set<Long> orderIds) {
+        validateOrderIds(orderIds);
+
+        if (orderIds.isEmpty()) {
+            return List.of();
+        }
+
+        List<Order> orders = orderRepository.findAllById(orderIds);
+
+        if (orders.size() != orderIds.size()) {
+            throw new IllegalStateException(
+                    "Offer Order set is incomplete"
+            );
+        }
+
+        return orders;
     }
 
     private void validateOrderIds(Set<Long> orderIds) {

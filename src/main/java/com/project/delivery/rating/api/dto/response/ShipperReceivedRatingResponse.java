@@ -4,7 +4,6 @@ import java.time.Instant;
 
 public record ShipperReceivedRatingResponse(
         Long ratingId,
-        Long orderId,
         Long assignmentId,
         Integer score,
         String comment,

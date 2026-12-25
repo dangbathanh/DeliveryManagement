@@ -187,7 +187,7 @@ public class ShipperRegistrationReviewServiceImpl
                 registrationRepository.findForReviewById(registrationId)
                         .orElseThrow(this::registrationNotFound);
 
-        if (!registration.reject(request.rejectionReason())) {
+        if (!registration.reject(request.reason())) {
             throw new BusinessException(
                     HttpStatus.CONFLICT,
                     ShipperErrorCode.REGISTRATION_STATUS_INVALID,

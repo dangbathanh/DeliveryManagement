@@ -115,6 +115,20 @@ public class ShipperAssignmentController {
         );
     }
 
+    @PostMapping("/{assignmentId}/arrive-pickup")
+    @Operation(summary = "Shipper báo đã đến điểm lấy hàng")
+    public ResponseEntity<ApiResponse<ShipperArrivalResponse>> arriveAtPickup(
+            @AuthenticationPrincipal AppPrincipal principal,
+            @PathVariable Long assignmentId
+    ) {
+        return ResponseUtils.success(
+                assignmentService.arriveAtPickup(
+                        principal.subjectId(),
+                        assignmentId
+                )
+        );
+    }
+
     @PostMapping(
             path = "/{assignmentId}/pickup",
             consumes = MediaType.MULTIPART_FORM_DATA_VALUE
@@ -147,6 +161,20 @@ public class ShipperAssignmentController {
     ) {
         return ResponseUtils.success(
                 assignmentService.startDelivery(
+                        principal.subjectId(),
+                        assignmentId
+                )
+        );
+    }
+
+    @PostMapping("/{assignmentId}/arrive-delivery")
+    @Operation(summary = "Shipper báo đã đến điểm giao hàng")
+    public ResponseEntity<ApiResponse<ShipperArrivalResponse>> arriveAtDelivery(
+            @AuthenticationPrincipal AppPrincipal principal,
+            @PathVariable Long assignmentId
+    ) {
+        return ResponseUtils.success(
+                assignmentService.arriveAtDelivery(
                         principal.subjectId(),
                         assignmentId
                 )

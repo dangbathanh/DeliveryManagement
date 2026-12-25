@@ -7,6 +7,7 @@ import com.project.delivery.core.constant.ShippingRateCardStatus;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 public record ShippingRateCardDetailResponse(
         Long id,
@@ -23,26 +24,13 @@ public record ShippingRateCardDetailResponse(
         long baseDistanceMeters,
         long baseFee,
         List<DistanceTierResponse> distanceTiers,
-        List<GoodsSurchargeResponse> goodsSurcharges,
-        List<WeightSurchargeResponse> weightSurcharges
+        Map<GoodsType, Long> goodsSurcharges,
+        Map<GoodsWeightTier, Long> weightSurcharges
 ) {
 
     public record DistanceTierResponse(
-            long fromDistanceMeters,
             Long toDistanceMeters,
             long feePerStartedKilometer
-    ) {
-    }
-
-    public record GoodsSurchargeResponse(
-            GoodsType goodsType,
-            long amount
-    ) {
-    }
-
-    public record WeightSurchargeResponse(
-            GoodsWeightTier weightTier,
-            long amount
     ) {
     }
 }

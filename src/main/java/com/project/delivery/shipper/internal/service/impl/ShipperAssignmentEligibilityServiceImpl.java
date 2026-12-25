@@ -37,7 +37,8 @@ public class ShipperAssignmentEligibilityServiceImpl
                 shipper.getId(),
                 shipper.getAccessStatus(),
                 shipper.getOnboardingStatus(),
-                shipper.getOnlineStatus()
+                shipper.getOnlineStatus(),
+                shipper.getCodAdvanceLimit()
         );
     }
 

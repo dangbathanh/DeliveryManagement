@@ -6,7 +6,9 @@ import com.project.delivery.core.constant.ErrorCode;
 import com.project.delivery.core.constant.ShippingRateCardStatus;
 import com.project.delivery.core.exception.BusinessException;
 import com.project.delivery.core.model.PagedData;
-import com.project.delivery.pricing.api.dto.request.SaveShippingRateCardRequest;
+import com.project.delivery.pricing.api.dto.request.CreateShippingRateCardRequest;
+import com.project.delivery.pricing.api.dto.request.ShippingRateCardConfigurationRequest;
+import com.project.delivery.pricing.api.dto.request.UpdateShippingRateCardRequest;
 import com.project.delivery.pricing.api.dto.response.ShippingRateCardDetailResponse;
 import com.project.delivery.pricing.api.dto.response.ShippingRateCardSummaryResponse;
 import com.project.delivery.pricing.api.service.AdminShippingRateCardService;
@@ -99,17 +101,10 @@ public class AdminShippingRateCardServiceImpl
     @Transactional
     public ShippingRateCardDetailResponse createRateCard(
             Long adminId,
-            SaveShippingRateCardRequest request
+            CreateShippingRateCardRequest request
     ) {
         validateAdminId(adminId);
         validateConfiguration(request);
-
-        if (request.lockVersion() != null) {
-            throw new BusinessException(
-                    HttpStatus.BAD_REQUEST,
-                    ErrorCode.VALIDATE_ERROR
-            );
-        }
 
         ShippingPricingConfiguration configuration =
                 getConfigurationForUpdate(request.serviceType());
@@ -162,7 +157,7 @@ public class AdminShippingRateCardServiceImpl
     public ShippingRateCardDetailResponse updateRateCard(
             Long rateCardId,
             Long adminId,
-            SaveShippingRateCardRequest request
+            UpdateShippingRateCardRequest request
     ) {
         validateRateCardId(rateCardId);
         validateAdminId(adminId);
@@ -183,17 +178,7 @@ public class AdminShippingRateCardServiceImpl
             );
         }
 
-        if (rateCard.getServiceType() != request.serviceType()) {
-            throw new BusinessException(
-                    HttpStatus.BAD_REQUEST,
-                    ErrorCode.VALIDATE_ERROR
-            );
-        }
-
-        if (request.lockVersion() == null
-                || !request.lockVersion().equals(
-                rateCard.getLockVersion()
-        )) {
+        if (!request.lockVersion().equals(rateCard.getLockVersion())) {
             throw new BusinessException(
                     HttpStatus.CONFLICT,
                     ErrorCode.SHIPPING_RATE_CARD_VERSION_CONFLICT
@@ -296,7 +281,7 @@ public class AdminShippingRateCardServiceImpl
     }
 
     private void validateConfiguration(
-            SaveShippingRateCardRequest request
+            ShippingRateCardConfigurationRequest request
     ) {
         if (!validator.isValid(request)) {
             throw new BusinessException(

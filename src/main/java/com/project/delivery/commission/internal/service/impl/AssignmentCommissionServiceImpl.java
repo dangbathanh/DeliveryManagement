@@ -252,9 +252,11 @@ public class AssignmentCommissionServiceImpl
         );
     }
 
-    private long calculateCommission(Long baseAmount) {
+    @Override
+    @Transactional(propagation = Propagation.SUPPORTS)
+    public long calculateCommission(long commissionBaseAmount) {
         long amount = BigDecimal
-                .valueOf(baseAmount)
+                .valueOf(commissionBaseAmount)
                 .multiply(BigDecimal.valueOf(
                         BaseConstant
                                 .ASSIGNMENT_COMMISSION_RATE_PERCENT

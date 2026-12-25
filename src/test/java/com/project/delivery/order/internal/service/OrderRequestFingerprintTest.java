@@ -7,6 +7,8 @@ import com.project.delivery.core.constant.ShippingFeePayer;
 import com.project.delivery.core.constant.ShippingFeePaymentMethod;
 import com.project.delivery.order.api.dto.request.CreateCustomerOrderRequest;
 import com.project.delivery.order.api.dto.request.OrderAddressRequest;
+import com.project.delivery.order.api.dto.request.OrderGoodsRequest;
+import com.project.delivery.order.api.dto.request.OrderShippingFeeRequest;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -43,6 +45,7 @@ class OrderRequestFingerprintTest {
 
     private static CreateCustomerOrderRequest request(String notes) {
         return new CreateCustomerOrderRequest(
+                DeliveryServiceType.MOTORBIKE,
                 new OrderAddressRequest(
                         "Sender",
                         "0900000001",
@@ -57,17 +60,11 @@ class OrderRequestFingerprintTest {
                         new BigDecimal("10.77400000"),
                         new BigDecimal("106.70380000")
                 ),
-                DeliveryServiceType.MOTORBIKE,
-                GoodsType.STANDARD,
-                GoodsWeightTier.UP_TO_2_KG,
+                new OrderGoodsRequest(GoodsType.STANDARD, GoodsWeightTier.UP_TO_2_KG, 0L, null),
                 0L,
-                0L,
-                ShippingFeePayer.SENDER,
-                ShippingFeePaymentMethod.CASH,
-                1,
+                new OrderShippingFeeRequest(ShippingFeePayer.SENDER, ShippingFeePaymentMethod.CASH),
                 null,
-                notes,
-                null
+                notes
         );
     }
 }

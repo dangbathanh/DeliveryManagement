@@ -8,17 +8,14 @@ import com.project.delivery.assignment.internal.entity.DeliveryOffer;
 import com.project.delivery.assignment.internal.mapper.DeliveryOfferMapper;
 import com.project.delivery.assignment.internal.repository.DeliveryOfferRepository;
 import com.project.delivery.assignment.internal.service.DeliveryOfferDecisionTransactionalService;
+import com.project.delivery.commission.api.service.AssignmentCommissionService;
 import com.project.delivery.core.constant.BaseConstant;
 import com.project.delivery.core.constant.DeliveryOfferStatus;
 import com.project.delivery.core.constant.ErrorCode;
 import com.project.delivery.core.exception.BusinessException;
-import com.project.delivery.core.model.PagedData;
-import com.project.delivery.order.api.dto.response.OfferOrderPreview;
+import com.project.delivery.order.api.dto.response.OfferOrderSnapshot;
 import com.project.delivery.order.api.service.OrderAssignmentService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,93 +36,34 @@ public class ShipperOfferServiceImpl
     private final OrderAssignmentService orderService;
     private final DeliveryOfferDecisionTransactionalService decisionService;
     private final ShipperAssignmentService assignmentService;
+    private final AssignmentCommissionService commissionService;
     private final DeliveryOfferMapper offerMapper;
 
-
     @Override
     @Transactional(readOnly = true)
-    public PagedData<ShipperOfferResponse> getOffers(
-            Long shipperId,
-            int page,
-            int size
-    ) {
+    public List<ShipperOfferResponse> getOffers(Long shipperId) {
         validateShipperId(shipperId);
-        validatePageRequest(page, size);
 
-        PageRequest pageRequest = PageRequest.of(
-                page,
-                size,
-                Sort.by(
-                        Sort.Order.asc("expiresAt"),
-                        Sort.Order.asc("id")
-                )
-        );
-
-        Page<DeliveryOffer> offers =
-                offerRepository
-                        .findByShipperIdAndStatusAndExpiresAtAfter(
-                                shipperId,
-                                DeliveryOfferStatus.PENDING,
-                                Instant.now().plus(
-                                        BaseConstant.DELIVERY_OFFER_GRACE_PERIOD
-                                ),
-                                pageRequest
-                        );
-
-        Map<Long, OfferOrderPreview> previews =
-                getOrderPreviews(offers.getContent());
-
-        List<ShipperOfferResponse> content =
-                offers.getContent().stream()
-                        .map(offer -> offerMapper.toResponse(
-                                offer,
-                                requireOrderPreview(
-                                        offer,
-                                        previews
-                                )
-                        ))
-                        .toList();
-
-        return PagedData.<ShipperOfferResponse>builder()
-                .page(offers.getNumber())
-                .size(offers.getSize())
-                .totalElements(offers.getTotalElements())
-                .totalPages(offers.getTotalPages())
-                .content(content)
-                .build();
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public ShipperOfferResponse getOffer(
-            Long shipperId,
-            Long offerId
-    ) {
-        validateShipperId(shipperId);
-        validateOfferId(offerId);
-
-        DeliveryOffer offer = offerRepository
-                .findByIdAndShipperId(
-                        offerId,
-                        shipperId
-                )
-                .orElseThrow(() -> new BusinessException(
-                        HttpStatus.NOT_FOUND,
-                        ErrorCode.DELIVERY_OFFER_NOT_FOUND
-                ));
-
-        Map<Long, OfferOrderPreview> previews =
-                orderService.getOfferPreviews(
-                        Set.of(offer.getOrderId())
+        List<DeliveryOffer> offers = offerRepository
+                .findByShipperIdAndStatusAndExpiresAtAfterOrderByExpiresAtAscIdAsc(
+                        shipperId,
+                        DeliveryOfferStatus.PENDING,
+                        Instant.now().plus(BaseConstant.DELIVERY_OFFER_GRACE_PERIOD)
                 );
 
-        return offerMapper.toResponse(
-                offer,
-                requireOrderPreview(
-                        offer,
-                        previews
-                )
-        );
+        if (offers.isEmpty()) {
+            return List.of();
+        }
+
+        Set<Long> orderIds = offers.stream()
+                .map(DeliveryOffer::getOrderId)
+                .collect(Collectors.toUnmodifiableSet());
+
+        Map<Long, OfferOrderSnapshot> orders = orderService.getOfferOrders(orderIds);
+
+        return offers.stream()
+                .map(offer -> toResponse(offer, orders.get(offer.getOrderId())))
+                .toList();
     }
 
     @Override
@@ -186,34 +124,23 @@ public class ShipperOfferServiceImpl
                 ));
     }
 
-    private Map<Long, OfferOrderPreview> getOrderPreviews(
-            List<DeliveryOffer> offers
-    ) {
-        if (offers.isEmpty()) {
-            return Map.of();
-        }
-
-        Set<Long> orderIds = offers.stream()
-                .map(DeliveryOffer::getOrderId)
-                .collect(Collectors.toUnmodifiableSet());
-
-        return orderService.getOfferPreviews(orderIds);
-    }
-
-    private OfferOrderPreview requireOrderPreview(
+    private ShipperOfferResponse toResponse(
             DeliveryOffer offer,
-            Map<Long, OfferOrderPreview> previews
+            OfferOrderSnapshot order
     ) {
-        OfferOrderPreview preview =
-                previews.get(offer.getOrderId());
-
-        if (preview == null) {
+        if (order == null) {
             throw new IllegalStateException(
-                    "Offer Order preview is missing"
+                    "Offer Order snapshot is missing"
             );
         }
 
-        return preview;
+        long commissionAmount = commissionService.calculateCommission(order.grossShippingFee());
+
+        return offerMapper.toResponse(
+                offer,
+                order,
+                Math.subtractExact(order.grossShippingFee(), commissionAmount)
+        );
     }
 
     private void validateShipperId(Long shipperId) {
@@ -233,17 +160,4 @@ public class ShipperOfferServiceImpl
         }
     }
 
-    private void validatePageRequest(
-            int page,
-            int size
-    ) {
-        if (page < 0
-                || size <= 0
-                || size > BaseConstant.ASSIGNMENT_MAX_PAGE_SIZE) {
-            throw new BusinessException(
-                    HttpStatus.BAD_REQUEST,
-                    ErrorCode.VALIDATE_ERROR
-            );
-        }
-    }
 }

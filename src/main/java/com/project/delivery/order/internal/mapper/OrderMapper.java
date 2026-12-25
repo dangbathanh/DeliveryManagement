@@ -2,12 +2,13 @@ package com.project.delivery.order.internal.mapper;
 
 import com.project.delivery.assignment.api.dto.response.OrderMatchingView;
 import com.project.delivery.core.constant.BaseConstant;
-import com.project.delivery.core.constant.DeliveryServiceType;
+import com.project.delivery.core.constant.OrderMatchingDisplayState;
 import com.project.delivery.order.api.dto.request.CreateCustomerOrderRequest;
 import com.project.delivery.order.api.dto.response.*;
 import com.project.delivery.order.internal.entity.Order;
 import com.project.delivery.pricing.api.dto.response.ShippingQuote;
 import com.project.delivery.routing.api.dto.RouteCalculationResult;
+import com.project.delivery.shipper.api.dto.response.ShipperPublicSummary;
 import com.project.delivery.voucher.api.dto.response.VoucherDiscountEstimate;
 import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
@@ -17,14 +18,23 @@ import org.mapstruct.Named;
 @Mapper(componentModel = "spring")
 public interface OrderMapper {
 
-    @Mapping(target = "serviceType", source = "serviceType")
-    @Mapping(target = "routeDurationSeconds", source = "route.durationSeconds")
-    CustomerOrderEstimateResponse toEstimateResponse(
-            DeliveryServiceType serviceType,
+    default CustomerOrderEstimateResponse toEstimateResponse(
             RouteCalculationResult route,
             ShippingQuote quote,
             VoucherDiscountEstimate voucher
-    );
+    ) {
+        return new CustomerOrderEstimateResponse(
+                route.distanceMeters(),
+                route.durationSeconds(),
+                new EstimatedShippingFeeResponse(
+                        quote.grossShippingFee(),
+                        voucher.discountAmount(),
+                        voucher.payableShippingFee(),
+                        quote.returnFeeAmount()
+                ),
+                voucher.voucherCode()
+        );
+    }
 
     @BeanMapping(ignoreByDefault = true)
     @Mapping(target = "orderCode", source = "orderCode")
@@ -33,10 +43,9 @@ public interface OrderMapper {
     @Mapping(target = "requestHash", source = "requestHash")
     @Mapping(target = "status", constant = "CREATED")
     @Mapping(target = "serviceType", source = "request.serviceType")
-    @Mapping(target = "goodsType", source = "request.goodsType")
-    @Mapping(target = "goodsWeightTier", source = "request.goodsWeightTier")
-    @Mapping(target = "packageQuantity", source = "request.packageQuantity", qualifiedByName = "resolvePackageQuantity")
-    @Mapping(target = "goodsDescription", source = "request.goodsDescription", qualifiedByName = "normalizeNullable")
+    @Mapping(target = "goodsType", source = "request.goods.type")
+    @Mapping(target = "goodsWeightTier", source = "request.goods.weightTier")
+    @Mapping(target = "goodsDescription", source = "request.goods.description", qualifiedByName = "normalizeNullable")
     @Mapping(target = "notes", source = "request.notes", qualifiedByName = "normalizeNullable")
     @Mapping(target = "senderName", source = "request.from.name", qualifiedByName = "trim")
     @Mapping(target = "senderPhone", source = "request.from.phone", qualifiedByName = "trim")
@@ -55,7 +64,7 @@ public interface OrderMapper {
     @Mapping(target = "payableShippingFee", source = "quote.grossShippingFee")
     @Mapping(
             target = "declaredGoodsValue",
-            source = "request.declaredGoodsValue"
+            source = "request.goods.declaredValue"
     )
     @Mapping(
             target = "goodsCollectionAmount",
@@ -63,11 +72,11 @@ public interface OrderMapper {
     )
     @Mapping(
             target = "shippingFeePayer",
-            source = "request.shippingFeePayer"
+            source = "request.shippingFee.payer"
     )
     @Mapping(
             target = "shippingFeePaymentMethod",
-            source = "request.shippingFeePaymentMethod"
+            source = "request.shippingFee.paymentMethod"
     )
     @Mapping(target = "returnFeeAmount", source = "quote.returnFeeAmount")
     Order toEntity(
@@ -80,9 +89,11 @@ public interface OrderMapper {
             ShippingQuote quote
     );
 
-    @Mapping(target = "pricingCurrency", constant = BaseConstant.VND_CURRENCY)
-    @Mapping(target = "returnFeePayer", constant = "SENDER")
-    @Mapping(target = "expectedCashFlow", source = "order", qualifiedByName = "toExpectedCashFlowResponse")
+    @Mapping(target = "from", source = "order", qualifiedByName = "toFrom")
+    @Mapping(target = "to", source = "order", qualifiedByName = "toTo")
+    @Mapping(target = "goods", source = "order", qualifiedByName = "toGoods")
+    @Mapping(target = "shippingFee", source = "order", qualifiedByName = "toShippingFee")
+    @Mapping(target = "deliveryFailure", source = "order", qualifiedByName = "toDeliveryFailure")
     @Mapping(target = "matching", source = "matching")
     OrderResponse toResponse(
             Order order,
@@ -93,11 +104,10 @@ public interface OrderMapper {
         return toResponse(order, null);
     }
 
-    @Mapping(target = "expectedCashFlow", source = "order", qualifiedByName = "toExpectedCashFlowResponse")
-    @Mapping(target = "matching", source = "matching")
+    @Mapping(target = "matchingState", source = "matchingState")
     CustomerOrderSummaryResponse toSummaryResponse(
             Order order,
-            OrderMatchingView matching
+            OrderMatchingDisplayState matchingState
     );
 
     @Mapping(target = "orderId", source = "id")
@@ -109,6 +119,10 @@ public interface OrderMapper {
     @Mapping(target = "expectedCashFlow", source = "order", qualifiedByName = "toExpectedCashFlowResponse")
     @Mapping(target = "currency", constant = BaseConstant.VND_CURRENCY)
     OfferOrderPreview toOfferOrderPreview(Order order);
+
+    @Mapping(target = "orderId", source = "id")
+    @Mapping(target = "expectedCashFlow", source = "order", qualifiedByName = "toExpectedCashFlowResponse")
+    OfferOrderSnapshot toOfferOrderSnapshot(Order order);
 
     @Mapping(target = "orderId", source = "id")
     @Mapping(target = "expectedCashFlow", source = "order", qualifiedByName = "toExpectedCashFlowResponse")
@@ -137,11 +151,6 @@ public interface OrderMapper {
         );
     }
 
-    @Named("resolvePackageQuantity")
-    default int resolvePackageQuantity(Integer quantity) {
-        return quantity == null ? 1 : quantity;
-    }
-
     @Named("normalizeNullable")
     default String normalizeNullable(String value) {
         return value == null || value.isBlank()
@@ -154,20 +163,94 @@ public interface OrderMapper {
         return value.trim();
     }
 
-    @Mapping(target = "pricingCurrency", constant = BaseConstant.VND_CURRENCY)
-    @Mapping(target = "matching", source = "matching")
+    @Mapping(target = "id", source = "order.id")
+    @Mapping(target = "matchingState", source = "matching.state")
+    @Mapping(target = "shipper", source = "matching.shipper")
     AdminOrderSummaryResponse toAdminSummaryResponse(
             Order order,
             OrderMatchingView matching
     );
 
-    @Mapping(target = "pricingCurrency", constant = BaseConstant.VND_CURRENCY)
-    @Mapping(target = "returnFeePayer", constant = "SENDER")
-    @Mapping(target = "expectedCashFlow", source = "order", qualifiedByName = "toExpectedCashFlowResponse")
+    @Mapping(target = "id", source = "shipperId")
+    AdminOrderSummaryResponse.AssignedShipper toAssignedShipper(ShipperPublicSummary shipper);
+
+    @Mapping(target = "from", source = "order", qualifiedByName = "toFrom")
+    @Mapping(target = "to", source = "order", qualifiedByName = "toTo")
+    @Mapping(target = "goods", source = "order", qualifiedByName = "toGoods")
+    @Mapping(target = "shippingFee", source = "order", qualifiedByName = "toShippingFee")
+    @Mapping(target = "timeline", source = "order", qualifiedByName = "toTimeline")
+    @Mapping(target = "deliveryFailure", source = "order", qualifiedByName = "toDeliveryFailure")
+    @Mapping(target = "cancellation", source = "order", qualifiedByName = "toCancellation")
     @Mapping(target = "matching", source = "matching")
     AdminOrderDetailResponse toAdminDetailResponse(
             Order order,
             OrderMatchingView matching
     );
+
+    CustomerOrderMatchingResponse toCustomerMatching(OrderMatchingView matching);
+
+    AdminOrderMatchingResponse toAdminMatching(OrderMatchingView matching);
+
+    @Named("toFrom")
+    @Mapping(target = "name", source = "senderName")
+    @Mapping(target = "phone", source = "senderPhone")
+    @Mapping(target = "address", source = "pickupAddress")
+    @Mapping(target = "latitude", source = "pickupLatitude")
+    @Mapping(target = "longitude", source = "pickupLongitude")
+    OrderAddressResponse toFrom(Order order);
+
+    @Named("toTo")
+    @Mapping(target = "name", source = "receiverName")
+    @Mapping(target = "phone", source = "receiverPhone")
+    @Mapping(target = "address", source = "deliveryAddress")
+    @Mapping(target = "latitude", source = "deliveryLatitude")
+    @Mapping(target = "longitude", source = "deliveryLongitude")
+    OrderAddressResponse toTo(Order order);
+
+    @Named("toGoods")
+    @Mapping(target = "type", source = "goodsType")
+    @Mapping(target = "weightTier", source = "goodsWeightTier")
+    @Mapping(target = "declaredValue", source = "declaredGoodsValue")
+    @Mapping(target = "description", source = "goodsDescription")
+    OrderGoodsResponse toGoods(Order order);
+
+    @Named("toShippingFee")
+    @Mapping(target = "payer", source = "shippingFeePayer")
+    @Mapping(target = "paymentMethod", source = "shippingFeePaymentMethod")
+    @Mapping(target = "gross", source = "grossShippingFee")
+    @Mapping(target = "discount", source = "shippingDiscountAmount")
+    @Mapping(target = "payable", source = "payableShippingFee")
+    @Mapping(target = "returnFee", source = "returnFeeAmount")
+    OrderShippingFeeResponse toShippingFee(Order order);
+
+    @Named("toTimeline")
+    OrderTimelineResponse toTimeline(Order order);
+
+    @Named("toDeliveryFailure")
+    default OrderDeliveryFailureResponse toDeliveryFailure(Order order) {
+        if (order.getDeliveryFailureReason() == null) {
+            return null;
+        }
+
+        return new OrderDeliveryFailureResponse(
+                order.getDeliveryFailureReason(),
+                order.getDeliveryFailureNote(),
+                order.getReturnStartedAt(),
+                order.getReturnedAt()
+        );
+    }
+
+    @Named("toCancellation")
+    default OrderCancellationResponse toCancellation(Order order) {
+        if (order.getCancelledAt() == null) {
+            return null;
+        }
+
+        return new OrderCancellationResponse(
+                order.getCancelledAt(),
+                order.getCancelledBy(),
+                order.getCancellationReason()
+        );
+    }
 
 }

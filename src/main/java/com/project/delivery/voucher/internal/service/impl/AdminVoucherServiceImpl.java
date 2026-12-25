@@ -5,8 +5,11 @@ import com.project.delivery.core.constant.ErrorCode;
 import com.project.delivery.core.constant.VoucherStatus;
 import com.project.delivery.core.exception.BusinessException;
 import com.project.delivery.core.model.PagedData;
-import com.project.delivery.voucher.api.dto.request.UpsertVoucherRequest;
+import com.project.delivery.voucher.api.dto.request.CreateVoucherRequest;
+import com.project.delivery.voucher.api.dto.request.UpdateVoucherRequest;
+import com.project.delivery.voucher.api.dto.request.VoucherDefinitionRequest;
 import com.project.delivery.voucher.api.dto.response.VoucherResponse;
+import com.project.delivery.voucher.api.dto.response.VoucherSummaryResponse;
 import com.project.delivery.voucher.api.service.AdminVoucherService;
 import com.project.delivery.voucher.internal.entity.Voucher;
 import com.project.delivery.voucher.internal.mapper.VoucherMapper;
@@ -38,7 +41,7 @@ public class AdminVoucherServiceImpl
 
     @Override
     @Transactional(readOnly = true)
-    public PagedData<VoucherResponse> getVouchers(
+    public PagedData<VoucherSummaryResponse> getVouchers(
             VoucherStatus status,
             int page,
             int size
@@ -61,13 +64,13 @@ public class AdminVoucherServiceImpl
                 pageRequest
         );
 
-        return PagedData.<VoucherResponse>builder()
+        return PagedData.<VoucherSummaryResponse>builder()
                 .page(vouchers.getNumber())
                 .size(vouchers.getSize())
                 .totalElements(vouchers.getTotalElements())
                 .totalPages(vouchers.getTotalPages())
                 .content(
-                        voucherMapper.toResponses(
+                        voucherMapper.toSummaryResponses(
                                 vouchers.getContent()
                         )
                 )
@@ -92,17 +95,10 @@ public class AdminVoucherServiceImpl
     @Transactional
     public VoucherResponse createVoucher(
             Long adminId,
-            UpsertVoucherRequest request
+            CreateVoucherRequest request
     ) {
         validateAdminId(adminId);
         validateConfiguration(request);
-
-        if (request.lockVersion() != null) {
-            throw new BusinessException(
-                    HttpStatus.BAD_REQUEST,
-                    ErrorCode.VALIDATE_ERROR
-            );
-        }
 
         String normalizedCode =
                 normalizeCode(request.code());
@@ -118,12 +114,12 @@ public class AdminVoucherServiceImpl
                 normalizedCode,
                 request.name(),
                 request.description(),
-                request.discountType(),
-                request.discountValue(),
-                request.maximumDiscountAmount(),
-                request.minimumGrossShippingFee(),
-                request.totalUsageLimit(),
-                request.perCustomerUsageLimit(),
+                request.discount().type(),
+                request.discount().value(),
+                request.discount().maxAmount(),
+                request.minimumShippingFee(),
+                request.usageLimit().total(),
+                request.usageLimit().perCustomer(),
                 request.startsAt(),
                 request.endsAt()
         );
@@ -152,7 +148,7 @@ public class AdminVoucherServiceImpl
     public VoucherResponse updateVoucher(
             Long voucherId,
             Long adminId,
-            UpsertVoucherRequest request
+            UpdateVoucherRequest request
     ) {
         validateVoucherId(voucherId);
         validateAdminId(adminId);
@@ -172,10 +168,7 @@ public class AdminVoucherServiceImpl
             );
         }
 
-        if (request.lockVersion() == null
-                || !request.lockVersion().equals(
-                voucher.getLockVersion()
-        )) {
+        if (!request.lockVersion().equals(voucher.getLockVersion())) {
             throw new BusinessException(
                     HttpStatus.CONFLICT,
                     ErrorCode.VOUCHER_VERSION_CONFLICT
@@ -199,12 +192,12 @@ public class AdminVoucherServiceImpl
                 normalizedCode,
                 request.name(),
                 request.description(),
-                request.discountType(),
-                request.discountValue(),
-                request.maximumDiscountAmount(),
-                request.minimumGrossShippingFee(),
-                request.totalUsageLimit(),
-                request.perCustomerUsageLimit(),
+                request.discount().type(),
+                request.discount().value(),
+                request.discount().maxAmount(),
+                request.minimumShippingFee(),
+                request.usageLimit().total(),
+                request.usageLimit().perCustomer(),
                 request.startsAt(),
                 request.endsAt()
         );
@@ -320,7 +313,7 @@ public class AdminVoucherServiceImpl
     }
 
     private void validateConfiguration(
-            UpsertVoucherRequest request
+            VoucherDefinitionRequest request
     ) {
         if (!validator.isValid(request)) {
             throw new BusinessException(
