@@ -2,8 +2,6 @@ package com.project.delivery.assignment.api.dto.response;
 
 import com.project.delivery.core.constant.DeliveryAssignmentCancelledBy;
 import com.project.delivery.core.constant.DeliveryAssignmentStatus;
-import com.project.delivery.order.api.dto.response.AssignedOrderSnapshot;
-import com.project.delivery.order.api.dto.response.OfferOrderPreview;
 
 import java.time.Instant;
 import java.util.List;
@@ -13,15 +11,16 @@ public record ShipperAssignmentHistoryDetailResponse(
         Long offerId,
         DeliveryAssignmentStatus status,
         Instant assignedAt,
+        Instant pickupArrivedAt,
         Instant pickedUpAt,
         Instant deliveryStartedAt,
+        Instant deliveryArrivedAt,
         Instant returnStartedAt,
         Instant endedAt,
         DeliveryAssignmentCancelledBy cancelledBy,
         String cancellationReason,
 
-        OfferOrderPreview orderPreview,
-        AssignedOrderSnapshot completedOrder,
+        ShipperOrderResponse order,
         AssignmentCashFlowResponse cashFlow,
 
         List<DeliveryProofMetadataResponse> proofs

@@ -1,20 +1,42 @@
 package com.project.delivery.voucher.internal.mapper;
 
 import com.project.delivery.voucher.api.dto.response.AvailableVoucherResponse;
+import com.project.delivery.voucher.api.dto.response.VoucherDiscountResponse;
 import com.project.delivery.voucher.api.dto.response.VoucherRedemptionResult;
 import com.project.delivery.voucher.api.dto.response.VoucherResponse;
+import com.project.delivery.voucher.api.dto.response.VoucherSummaryResponse;
+import com.project.delivery.voucher.api.dto.response.VoucherUsageLimitResponse;
 import com.project.delivery.voucher.internal.entity.Voucher;
 import com.project.delivery.voucher.internal.repository.projection.AvailableVoucherProjection;
 import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+import org.mapstruct.Named;
 
 import java.util.List;
 
 @Mapper(componentModel = "spring")
 public interface VoucherMapper {
 
+    @Mapping(target = "discount", source = "voucher", qualifiedByName = "toDiscount")
+    @Mapping(target = "minimumShippingFee", source = "minimumGrossShippingFee")
+    @Mapping(target = "usageLimit", source = "voucher", qualifiedByName = "toUsageLimit")
     VoucherResponse toResponse(Voucher voucher);
 
-    List<VoucherResponse> toResponses(List<Voucher> vouchers);
+    @Mapping(target = "discount", source = "voucher", qualifiedByName = "toDiscount")
+    VoucherSummaryResponse toSummaryResponse(Voucher voucher);
+
+    List<VoucherSummaryResponse> toSummaryResponses(List<Voucher> vouchers);
+
+    @Named("toDiscount")
+    @Mapping(target = "type", source = "discountType")
+    @Mapping(target = "value", source = "discountValue")
+    @Mapping(target = "maxAmount", source = "maximumDiscountAmount")
+    VoucherDiscountResponse toDiscount(Voucher voucher);
+
+    @Named("toUsageLimit")
+    @Mapping(target = "total", source = "totalUsageLimit")
+    @Mapping(target = "perCustomer", source = "perCustomerUsageLimit")
+    VoucherUsageLimitResponse toUsageLimit(Voucher voucher);
 
     default AvailableVoucherResponse toAvailableResponse(
             AvailableVoucherProjection projection,
@@ -33,9 +55,7 @@ public interface VoucherMapper {
                 voucher.getCode(),
                 voucher.getName(),
                 voucher.getDescription(),
-                voucher.getDiscountType(),
-                voucher.getDiscountValue(),
-                voucher.getMaximumDiscountAmount(),
+                toDiscount(voucher),
                 voucher.getMinimumGrossShippingFee(),
                 voucher.getStartsAt(),
                 voucher.getEndsAt(),

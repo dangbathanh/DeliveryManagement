@@ -10,6 +10,8 @@ import com.project.delivery.core.constant.ShippingFeePaymentMethod;
 import com.project.delivery.core.exception.BusinessException;
 import com.project.delivery.order.api.dto.request.CreateCustomerOrderRequest;
 import com.project.delivery.order.api.dto.request.OrderAddressRequest;
+import com.project.delivery.order.api.dto.request.OrderGoodsRequest;
+import com.project.delivery.order.api.dto.request.OrderShippingFeeRequest;
 import com.project.delivery.order.api.dto.response.OrderResponse;
 import com.project.delivery.order.internal.entity.Order;
 import com.project.delivery.order.internal.mapper.OrderMapper;
@@ -199,6 +201,7 @@ class CustomerOrderServiceImplCreateOrderTest {
 
     private static CreateCustomerOrderRequest request() {
         return new CreateCustomerOrderRequest(
+                DeliveryServiceType.MOTORBIKE,
                 new OrderAddressRequest(
                         "Sender",
                         "0900000001",
@@ -213,15 +216,9 @@ class CustomerOrderServiceImplCreateOrderTest {
                         new BigDecimal("10.77400000"),
                         new BigDecimal("106.70380000")
                 ),
-                DeliveryServiceType.MOTORBIKE,
-                GoodsType.STANDARD,
-                GoodsWeightTier.UP_TO_2_KG,
+                new OrderGoodsRequest(GoodsType.STANDARD, GoodsWeightTier.UP_TO_2_KG, 0L, null),
                 0L,
-                0L,
-                ShippingFeePayer.SENDER,
-                ShippingFeePaymentMethod.CASH,
-                1,
-                null,
+                new OrderShippingFeeRequest(ShippingFeePayer.SENDER, ShippingFeePaymentMethod.CASH),
                 null,
                 null
         );

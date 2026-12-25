@@ -8,12 +8,17 @@ public record ShipperAssignmentEligibilitySnapshot(
         Long shipperId,
         ShipperAccessStatus accessStatus,
         ShipperOnboardingStatus onboardingStatus,
-        ShipperOnlineStatus onlineStatus
+        ShipperOnlineStatus onlineStatus,
+        long codAdvanceLimit
 ) {
 
     public boolean eligibleForNewAssignment() {
         return accessStatus == ShipperAccessStatus.ACTIVE
                 && onboardingStatus == ShipperOnboardingStatus.APPROVED
                 && onlineStatus == ShipperOnlineStatus.ONLINE;
+    }
+
+    public boolean canAdvance(long amount) {
+        return amount <= codAdvanceLimit;
     }
 }

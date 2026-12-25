@@ -2,6 +2,7 @@ package com.project.delivery.order.internal.service;
 
 import com.project.delivery.assignment.api.dto.response.OrderMatchingView;
 import com.project.delivery.assignment.api.service.CustomerMatchingService;
+import com.project.delivery.core.constant.OrderMatchingDisplayState;
 import com.project.delivery.core.constant.OrderStatus;
 import com.project.delivery.order.internal.entity.Order;
 import lombok.RequiredArgsConstructor;
@@ -21,21 +22,7 @@ public class OrderMatchingViewResolver {
     public Map<Long, OrderMatchingView> resolveAll(
             Collection<Order> orders
     ) {
-        if (orders == null) {
-            throw new IllegalArgumentException(
-                    "Orders must not be null"
-            );
-        }
-
-        if (orders.isEmpty()) {
-            return Map.of();
-        }
-
-        Set<Long> orderIds = orders.stream()
-                .map(Order::getId)
-                .collect(Collectors.toUnmodifiableSet());
-
-        return customerMatchingService.getMatchingViews(orderIds);
+        return customerMatchingService.getMatchingViews(toOrderIds(orders));
     }
 
     public OrderMatchingView resolveOne(Long orderId) {
@@ -50,16 +37,10 @@ public class OrderMatchingViewResolver {
                 .get(orderId);
     }
 
-    public Map<Long, OrderMatchingView> resolveAllForCustomer(
+    public Map<Long, OrderMatchingDisplayState> resolveStates(
             Collection<Order> orders
     ) {
-        return resolveAll(orders)
-                .entrySet()
-                .stream()
-                .collect(Collectors.toUnmodifiableMap(
-                        Map.Entry::getKey,
-                        entry -> entry.getValue().withoutShipperContact()
-                ));
+        return customerMatchingService.getMatchingStates(toOrderIds(orders));
     }
 
     public OrderMatchingView resolveOneForCustomer(Order order) {
@@ -76,6 +57,18 @@ public class OrderMatchingViewResolver {
         }
 
         return view.withoutShipperContact();
+    }
+
+    private Set<Long> toOrderIds(Collection<Order> orders) {
+        if (orders == null) {
+            throw new IllegalArgumentException(
+                    "Orders must not be null"
+            );
+        }
+
+        return orders.stream()
+                .map(Order::getId)
+                .collect(Collectors.toUnmodifiableSet());
     }
 
     private boolean isDeliveryInProgress(OrderStatus status) {

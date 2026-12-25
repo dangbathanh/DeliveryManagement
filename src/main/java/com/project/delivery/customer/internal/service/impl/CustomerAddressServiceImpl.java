@@ -17,7 +17,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.util.StringUtils;
 
 import java.util.List;
 import java.util.Optional;
@@ -61,7 +60,7 @@ public class CustomerAddressServiceImpl implements CustomerAddressService {
             );
         }
 
-        boolean makeDefault = addressCount == 0 || request.setAsDefault();
+        boolean makeDefault = addressCount == 0 || Boolean.TRUE.equals(request.setAsDefault());
 
         if (makeDefault) {
             clearDefaultAddresses(customerId);
@@ -69,7 +68,7 @@ public class CustomerAddressServiceImpl implements CustomerAddressService {
 
         CustomerAddress address = CustomerAddress.builder()
                 .customer(customer)
-                .contactName(normalizeNullable(request.contactName()))
+                .contactName(request.contactName().trim())
                 .contactPhone(request.contactPhone().trim())
                 .detailAddress(request.detailAddress().trim())
                 .mapAddress(request.mapAddress().trim())
@@ -102,7 +101,7 @@ public class CustomerAddressServiceImpl implements CustomerAddressService {
                 .orElseThrow(this::addressNotFound);
 
         address.updateDetails(
-                normalizeNullable(request.contactName()),
+                request.contactName().trim(),
                 request.contactPhone().trim(),
                 request.detailAddress().trim(),
                 request.mapAddress().trim(),
@@ -170,10 +169,6 @@ public class CustomerAddressServiceImpl implements CustomerAddressService {
                 customerAddressRepository.findAllByCustomerIdAndIsDefaultTrue(customerId);
 
         defaultAddresses.forEach(CustomerAddress::unmarkDefault);
-    }
-
-    private String normalizeNullable(String value) {
-        return StringUtils.hasText(value) ? value.trim() : null;
     }
 
     private BusinessException customerNotFound() {

@@ -5,6 +5,7 @@ import com.project.delivery.assignment.api.dto.response.ShipperAssignmentHistory
 import com.project.delivery.assignment.api.dto.response.ShipperAssignmentHistorySummaryResponse;
 import com.project.delivery.assignment.api.service.ShipperAssignmentHistoryService;
 import com.project.delivery.assignment.internal.entity.DeliveryAssignment;
+import com.project.delivery.assignment.internal.mapper.DeliveryAssignmentMapper;
 import com.project.delivery.assignment.internal.mapper.DeliveryProofMapper;
 import com.project.delivery.assignment.internal.model.ShipperAssignmentHistoryCriteria;
 import com.project.delivery.assignment.internal.repository.DeliveryAssignmentRepository;
@@ -45,6 +46,7 @@ public class ShipperAssignmentHistoryServiceImpl
     private final DeliveryAssignmentRepository assignmentRepository;
     private final DeliveryProofRepository proofRepository;
     private final DeliveryProofMapper proofMapper;
+    private final DeliveryAssignmentMapper assignmentMapper;
     private final OrderAssignmentService orderService;
     private final AssignmentCashEntryService cashEntryService;
 
@@ -89,9 +91,6 @@ public class ShipperAssignmentHistoryServiceImpl
         Map<Long, OfferOrderPreview> previews =
                 orderService.getOfferPreviews(orderIds);
 
-        Map<Long, AssignmentCashFlowResponse> cashFlows =
-                getCompletedCashFlows(content);
-
         List<ShipperAssignmentHistorySummaryResponse> responses =
                 content.stream()
                         .map(assignment -> toSummary(
@@ -99,8 +98,7 @@ public class ShipperAssignmentHistoryServiceImpl
                                 requirePreview(
                                         previews,
                                         assignment.getOrderId()
-                                ),
-                                cashFlows.get(assignment.getId())
+                                )
                         ))
                         .toList();
 
@@ -138,16 +136,17 @@ public class ShipperAssignmentHistoryServiceImpl
 
         requireTerminalAssignment(assignment);
 
-        OfferOrderPreview preview = requirePreview(
-                orderService.getOfferPreviews(
-                        Set.of(assignment.getOrderId())
-                ),
-                assignment.getOrderId()
-        );
-
         if (assignment.getStatus()
                 == DeliveryAssignmentStatus.CANCELLED) {
-            return cancelledDetail(assignment, preview);
+            return cancelledDetail(
+                    assignment,
+                    requirePreview(
+                            orderService.getOfferPreviews(
+                                    Set.of(assignment.getOrderId())
+                            ),
+                            assignment.getOrderId()
+                    )
+            );
         }
 
         AssignedOrderSnapshot completedOrder =
@@ -177,14 +176,15 @@ public class ShipperAssignmentHistoryServiceImpl
                 assignment.getOfferId(),
                 assignment.getStatus(),
                 assignment.getAssignedAt(),
+                assignment.getPickupArrivedAt(),
                 assignment.getPickedUpAt(),
                 assignment.getDeliveryStartedAt(),
+                assignment.getDeliveryArrivedAt(),
                 assignment.getReturnStartedAt(),
                 assignment.getEndedAt(),
                 assignment.getCancelledBy(),
                 assignment.getCancellationReason(),
-                preview,
-                completedOrder,
+                assignmentMapper.toOrderResponse(completedOrder),
                 cashFlow,
                 proofs
         );
@@ -208,37 +208,11 @@ public class ShipperAssignmentHistoryServiceImpl
 
     private ShipperAssignmentHistorySummaryResponse toSummary(
             DeliveryAssignment assignment,
-            OfferOrderPreview preview,
-            AssignmentCashFlowResponse cashFlow
+            OfferOrderPreview preview
     ) {
         requireTerminalAssignment(assignment);
 
-        if (assignment.getStatus()
-                == DeliveryAssignmentStatus.COMPLETED
-                && cashFlow == null) {
-            throw new IllegalStateException(
-                    "Completed Assignment cash flow is missing"
-            );
-        }
-
-        if (assignment.getStatus()
-                == DeliveryAssignmentStatus.CANCELLED
-                && cashFlow != null) {
-            throw new IllegalStateException(
-                    "Cancelled Assignment contains cash flow"
-            );
-        }
-
-        return new ShipperAssignmentHistorySummaryResponse(
-                assignment.getId(),
-                assignment.getOfferId(),
-                assignment.getStatus(),
-                assignment.getAssignedAt(),
-                assignment.getEndedAt(),
-                assignment.getCancelledBy(),
-                preview,
-                cashFlow
-        );
+        return assignmentMapper.toHistorySummary(assignment, preview);
     }
 
     private ShipperAssignmentHistoryDetailResponse cancelledDetail(
@@ -262,14 +236,15 @@ public class ShipperAssignmentHistoryServiceImpl
                 assignment.getOfferId(),
                 assignment.getStatus(),
                 assignment.getAssignedAt(),
+                assignment.getPickupArrivedAt(),
+                null,
                 null,
                 null,
                 null,
                 assignment.getEndedAt(),
                 assignment.getCancelledBy(),
                 assignment.getCancellationReason(),
-                preview,
-                null,
+                assignmentMapper.toCancelledOrderResponse(preview),
                 null,
                 List.of()
         );

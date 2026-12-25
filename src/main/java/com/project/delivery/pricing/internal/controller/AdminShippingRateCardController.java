@@ -7,7 +7,8 @@ import com.project.delivery.core.model.ApiResponse;
 import com.project.delivery.core.model.PagedData;
 import com.project.delivery.core.security.AppPrincipal;
 import com.project.delivery.core.util.ResponseUtils;
-import com.project.delivery.pricing.api.dto.request.SaveShippingRateCardRequest;
+import com.project.delivery.pricing.api.dto.request.CreateShippingRateCardRequest;
+import com.project.delivery.pricing.api.dto.request.UpdateShippingRateCardRequest;
 import com.project.delivery.pricing.api.dto.response.ShippingRateCardDetailResponse;
 import com.project.delivery.pricing.api.dto.response.ShippingRateCardSummaryResponse;
 import com.project.delivery.pricing.api.service.AdminShippingRateCardService;
@@ -68,7 +69,7 @@ public class AdminShippingRateCardController {
             ShippingRateCardDetailResponse>> createRateCard(
             @AuthenticationPrincipal AppPrincipal principal,
             @Valid @RequestBody
-            SaveShippingRateCardRequest request
+            CreateShippingRateCardRequest request
     ) {
         return ResponseUtils.success(
                 service.createRateCard(
@@ -85,7 +86,7 @@ public class AdminShippingRateCardController {
             @PathVariable Long rateCardId,
             @AuthenticationPrincipal AppPrincipal principal,
             @Valid @RequestBody
-            SaveShippingRateCardRequest request
+            UpdateShippingRateCardRequest request
     ) {
         return ResponseUtils.success(
                 service.updateRateCard(

@@ -2,12 +2,14 @@ package com.project.delivery.voucher.api.service;
 
 import com.project.delivery.core.constant.VoucherStatus;
 import com.project.delivery.core.model.PagedData;
-import com.project.delivery.voucher.api.dto.request.UpsertVoucherRequest;
+import com.project.delivery.voucher.api.dto.request.CreateVoucherRequest;
+import com.project.delivery.voucher.api.dto.request.UpdateVoucherRequest;
 import com.project.delivery.voucher.api.dto.response.VoucherResponse;
+import com.project.delivery.voucher.api.dto.response.VoucherSummaryResponse;
 
 public interface AdminVoucherService {
 
-    PagedData<VoucherResponse> getVouchers(
+    PagedData<VoucherSummaryResponse> getVouchers(
             VoucherStatus status,
             int page,
             int size
@@ -17,13 +19,13 @@ public interface AdminVoucherService {
 
     VoucherResponse createVoucher(
             Long adminId,
-            UpsertVoucherRequest request
+            CreateVoucherRequest request
     );
 
     VoucherResponse updateVoucher(
             Long voucherId,
             Long adminId,
-            UpsertVoucherRequest request
+            UpdateVoucherRequest request
     );
 
     VoucherResponse activateVoucher(

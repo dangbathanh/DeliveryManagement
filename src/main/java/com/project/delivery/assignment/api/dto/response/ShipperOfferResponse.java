@@ -1,33 +1,37 @@
 package com.project.delivery.assignment.api.dto.response;
 
-import com.project.delivery.core.constant.DeliveryOfferStatus;
 import com.project.delivery.core.constant.GoodsType;
 import com.project.delivery.core.constant.GoodsWeightTier;
-import com.project.delivery.core.constant.ShippingFeePayer;
-import com.project.delivery.core.constant.ShippingFeePaymentMethod;
-import com.project.delivery.order.api.dto.response.ExpectedOrderCashFlowResponse;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 
 public record ShipperOfferResponse(
         Long offerId,
-        Long orderId,
         String orderCode,
-        DeliveryOfferStatus status,
-        long pickupDistanceMeters,
         Instant offeredAt,
         Instant expiresAt,
-        GoodsType goodsType,
-        GoodsWeightTier goodsWeightTier,
-        int packageQuantity,
-        String goodsDescription,
+        long pickupDistanceMeters,
         long distanceMeters,
-        ShippingFeePayer shippingFeePayer,
-        ShippingFeePaymentMethod shippingFeePaymentMethod,
-        Long grossShippingFee,
-        Long shippingDiscountAmount,
+        OfferLocation from,
+        OfferLocation to,
+        OfferGoods goods,
         Long payableShippingFee,
-        ExpectedOrderCashFlowResponse expectedCashFlow,
-        String currency
+        long estimatedNetEarningAmount,
+        ExpectedCashResponse expectedCash
 ) {
+
+    public record OfferLocation(
+            String address,
+            BigDecimal latitude,
+            BigDecimal longitude
+    ) {
+    }
+
+    public record OfferGoods(
+            GoodsType type,
+            GoodsWeightTier weightTier,
+            String description
+    ) {
+    }
 }

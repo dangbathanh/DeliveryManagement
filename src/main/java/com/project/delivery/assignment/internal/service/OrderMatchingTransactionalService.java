@@ -109,8 +109,10 @@ public class OrderMatchingTransactionalService {
         // Kiểm tra trạng thái đơn và Matching khớp nhau
         AssignmentStateGuard.requireConsistent(order, matching);
 
-        // Kiểm tra: Shipper không đủ điều kiện hoặc đang bận thì thử người kế tiếp
-        if (!shipper.eligibleForNewAssignment() || isShipperBusy(candidate.shipperId())) {
+        // Kiểm tra: Shipper không đủ điều kiện, không đủ hạn mức ứng COD hoặc đang bận thì thử người kế tiếp
+        if (!shipper.eligibleForNewAssignment()
+                || !shipper.canAdvance(order.expectedCashFlow().expectedAdvanceAmount())
+                || isShipperBusy(candidate.shipperId())) {
             return MatchingResult.CANDIDATE_UNAVAILABLE;
         }
 

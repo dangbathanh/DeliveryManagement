@@ -34,6 +34,7 @@ public class ShipperAssignmentServiceImpl
     private final OrderAssignmentService orderService;
     private final ShipperAssignmentCancellationTransactionalService
             cancellationService;
+    private final ShipperArrivalTransactionalService arrivalService;
     private final ShipperPickupTransactionalService pickupService;
     private final ShipperDeliveryStartTransactionalService
             deliveryStartService;
@@ -140,6 +141,18 @@ public class ShipperAssignmentServiceImpl
     }
 
     @Override
+    public ShipperArrivalResponse arriveAtPickup(
+            Long shipperId,
+            Long assignmentId
+    ) {
+        DeliveryAssignmentRoutingProjection routing =
+                requireRouting(shipperId, assignmentId);
+
+        return arrivalService.arriveAtPickup(
+                assignmentId, routing.getOrderId(), shipperId);
+    }
+
+    @Override
     public ShipperPickupResponse confirmPickup(
             Long shipperId,
             Long assignmentId,
@@ -185,6 +198,18 @@ public class ShipperAssignmentServiceImpl
                 routing.getOrderId(),
                 routing.getShipperId()
         );
+    }
+
+    @Override
+    public ShipperArrivalResponse arriveAtDelivery(
+            Long shipperId,
+            Long assignmentId
+    ) {
+        DeliveryAssignmentRoutingProjection routing =
+                requireRouting(shipperId, assignmentId);
+
+        return arrivalService.arriveAtDelivery(
+                assignmentId, routing.getOrderId(), shipperId);
     }
 
     @Override

@@ -3,8 +3,6 @@ package com.project.delivery.assignment.internal.repository;
 import com.project.delivery.assignment.internal.entity.DeliveryOffer;
 import com.project.delivery.core.constant.DeliveryOfferStatus;
 import jakarta.persistence.LockModeType;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -20,12 +18,10 @@ import java.util.Optional;
 public interface DeliveryOfferRepository
         extends JpaRepository<DeliveryOffer, Long> {
 
-    Page<DeliveryOffer>
-    findByShipperIdAndStatusAndExpiresAtAfter(
+    List<DeliveryOffer> findByShipperIdAndStatusAndExpiresAtAfterOrderByExpiresAtAscIdAsc(
             Long shipperId,
             DeliveryOfferStatus status,
-            Instant now,
-            Pageable pageable
+            Instant now
     );
 
     Optional<DeliveryOffer> findByIdAndShipperId(

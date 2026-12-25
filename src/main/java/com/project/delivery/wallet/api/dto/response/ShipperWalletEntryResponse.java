@@ -10,12 +10,9 @@ public record ShipperWalletEntryResponse(
         Long entryId,
         WalletAccountType accountType,
         WalletEntryType type,
-        long amount,
-        String currency,
         long availableDelta,
         long heldDelta,
         long availableBalanceAfter,
-        long heldBalanceAfter,
         WalletReferenceType referenceType,
         Long referenceId,
         Instant occurredAt

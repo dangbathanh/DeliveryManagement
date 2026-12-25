@@ -10,7 +10,6 @@ public record OfferOrderPreview(
         String orderCode,
         GoodsType goodsType,
         GoodsWeightTier goodsWeightTier,
-        int packageQuantity,
         String goodsDescription,
         long distanceMeters,
         ShippingFeePayer shippingFeePayer,

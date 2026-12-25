@@ -38,20 +38,12 @@ public interface PaymentMapper {
     );
 
     @Mapping(target = "attemptId", source = "id")
-    @Mapping(target = "attemptStatus", source = "status")
     PaymentAttemptSummaryResponse toPaymentAttemptSummaryResponse(
             PaymentAttempt attempt
     );
 
-    @Mapping(target = "orderId", source = "order.orderId")
-    @Mapping(target = "orderCode", source = "order.orderCode")
-    @Mapping(target = "paymentId", source = "payment.id")
-    @Mapping(target = "paymentStatus", source = "payment.status")
-    @Mapping(
-            target = "shippingFeeAmount",
-            source = "payment.shippingFeeAmount"
-    )
-    @Mapping(target = "currency", source = "payment.currency")
+    @Mapping(target = "status", source = "payment.status")
+    @Mapping(target = "amount", source = "payment.shippingFeeAmount")
     @Mapping(target = "paymentDueAt", source = "order.paymentDueAt")
     @Mapping(target = "paidAt", source = "payment.paidAt")
     @Mapping(target = "latestAttempt", source = "attempt")
@@ -63,15 +55,8 @@ public interface PaymentMapper {
             Refund refund
     );
 
-    @Mapping(target = "orderId", source = "orderId")
-    @Mapping(target = "orderCode", source = "orderCode")
-    @Mapping(target = "paymentId", ignore = true)
-    @Mapping(target = "paymentStatus", constant = "UNPAID")
-    @Mapping(
-            target = "shippingFeeAmount",
-            source = "shippingFeeAmount"
-    )
-    @Mapping(target = "currency", source = "currency")
+    @Mapping(target = "status", constant = "UNPAID")
+    @Mapping(target = "amount", source = "shippingFeeAmount")
     @Mapping(target = "paymentDueAt", source = "paymentDueAt")
     @Mapping(target = "paidAt", ignore = true)
     @Mapping(target = "latestAttempt", ignore = true)
@@ -80,15 +65,11 @@ public interface PaymentMapper {
             OnlinePaymentOrderSnapshot order
     );
 
-    @Mapping(
-            target = "shippingFeeAmount",
-            source = "amount"
-    )
+    @Mapping(target = "status", source = "attemptStatus")
     PaymentAttemptResponse toPaymentAttemptResponse(
             PaymentAttemptReservation reservation
     );
 
-    @Mapping(target = "refundId", source = "id")
     ShippingFeeRefundSummaryResponse
     toShippingFeeRefundSummaryResponse(
             Refund refund

@@ -18,6 +18,11 @@ public interface ShipperAssignmentService {
             String reason
     );
 
+    ShipperArrivalResponse arriveAtPickup(
+            Long shipperId,
+            Long assignmentId
+    );
+
     ShipperPickupResponse confirmPickup(
             Long shipperId,
             Long assignmentId,
@@ -25,6 +30,11 @@ public interface ShipperAssignmentService {
     );
 
     ShipperDeliveryStartResponse startDelivery(
+            Long shipperId,
+            Long assignmentId
+    );
+
+    ShipperArrivalResponse arriveAtDelivery(
             Long shipperId,
             Long assignmentId
     );

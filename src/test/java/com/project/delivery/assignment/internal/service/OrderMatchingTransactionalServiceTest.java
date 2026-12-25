@@ -16,6 +16,7 @@ import com.project.delivery.core.constant.OrderMatchingStatus;
 import com.project.delivery.core.constant.OrderStatus;
 import com.project.delivery.location.api.model.NearbyShipperLocation;
 import com.project.delivery.order.api.dto.response.AssignmentOrderStateSnapshot;
+import com.project.delivery.order.api.dto.response.ExpectedOrderCashFlowResponse;
 import com.project.delivery.order.api.service.OrderAssignmentService;
 import com.project.delivery.shipper.api.dto.response.ShipperAssignmentEligibilitySnapshot;
 import com.project.delivery.shipper.api.model.ShipperAccessStatus;
@@ -47,6 +48,7 @@ class OrderMatchingTransactionalServiceTest {
     private static final Long MATCHING_ID = 10L;
     private static final Long ORDER_ID = 20L;
     private static final Long SHIPPER_ID = 30L;
+    private static final long ADVANCE_AMOUNT = 300_000L;
 
     private final OrderAssignmentService orderService = mock();
     private final ShipperAssignmentEligibilityService shipperService = mock();
@@ -68,6 +70,8 @@ class OrderMatchingTransactionalServiceTest {
 
         when(order.orderId()).thenReturn(ORDER_ID);
         when(order.status()).thenReturn(OrderStatus.CREATED);
+        when(order.expectedCashFlow()).thenReturn(
+                new ExpectedOrderCashFlowResponse(ADVANCE_AMOUNT, 0L, ADVANCE_AMOUNT, 35_000L, 0L));
         when(orderService.lockForAssignmentProcessing(ORDER_ID)).thenReturn(order);
         when(offerRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
         givenShipper(ShipperOnlineStatus.ONLINE);
@@ -176,6 +180,17 @@ class OrderMatchingTransactionalServiceTest {
     }
 
     @Test
+    void tryCreateOffer_whenAdvanceExceedsShipperLimit_reportsCandidateUnavailable() {
+        Instant startedAt = Instant.now().minusSeconds(60);
+        givenMatching(startedAt, startedAt.plusSeconds(1_800));
+        givenShipper(ShipperOnlineStatus.ONLINE, ADVANCE_AMOUNT - 1);
+
+        assertEquals(MatchingResult.CANDIDATE_UNAVAILABLE, service.tryCreateOffer(attempt(startedAt), candidate()));
+
+        verify(offerRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
     void scheduleRetry_neverGoesPastSearchDeadline() {
         Instant startedAt = Instant.now().minusSeconds(60);
         OrderMatching matching = givenMatching(startedAt, startedAt.plusSeconds(62));
@@ -206,8 +221,13 @@ class OrderMatchingTransactionalServiceTest {
     }
 
     private void givenShipper(ShipperOnlineStatus onlineStatus) {
+        givenShipper(onlineStatus, ADVANCE_AMOUNT);
+    }
+
+    private void givenShipper(ShipperOnlineStatus onlineStatus, long codAdvanceLimit) {
         when(shipperService.lockForAssignment(SHIPPER_ID)).thenReturn(new ShipperAssignmentEligibilitySnapshot(
-                SHIPPER_ID, ShipperAccessStatus.ACTIVE, ShipperOnboardingStatus.APPROVED, onlineStatus));
+                SHIPPER_ID, ShipperAccessStatus.ACTIVE, ShipperOnboardingStatus.APPROVED, onlineStatus,
+                codAdvanceLimit));
     }
 
     private static MatchingAttemptContext attempt(Instant searchStartedAt) {

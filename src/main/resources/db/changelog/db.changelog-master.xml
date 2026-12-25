@@ -32,4 +32,7 @@
     <include file="/db/changelog/change_logs/20261218_01_create_outbox_events.xml"/>
     <include file="/db/changelog/change_logs/20261223_01_backfill_shipper_wallets.xml"/>
     <include file="/db/changelog/change_logs/20261223_02_add_outbox_correlation_id.xml"/>
+    <include file="/db/changelog/change_logs/20261225_01_drop_order_package_quantity.xml"/>
+    <include file="/db/changelog/change_logs/20261225_02_add_shipper_cod_advance_limit.xml"/>
+    <include file="/db/changelog/change_logs/20261225_03_add_assignment_arrival_times.xml"/>
 </databaseChangeLog>

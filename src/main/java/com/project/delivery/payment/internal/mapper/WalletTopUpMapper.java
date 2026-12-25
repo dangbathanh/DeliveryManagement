@@ -34,20 +34,19 @@ public interface WalletTopUpMapper {
             boolean reused
     );
 
+    @Mapping(target = "status", source = "attemptStatus")
     WalletTopUpAttemptResponse toAttemptResponse(
             WalletTopUpAttemptReservation reservation
     );
 
     @Mapping(target = "attemptId", source = "id")
-    @Mapping(target = "attemptStatus", source = "status")
     PaymentAttemptSummaryResponse toAttemptSummaryResponse(
             PaymentAttempt attempt
     );
 
     @Mapping(target = "topUpId", source = "topUp.id")
-    @Mapping(target = "topUpStatus", source = "topUp.status")
+    @Mapping(target = "status", source = "topUp.status")
     @Mapping(target = "amount", source = "topUp.amount")
-    @Mapping(target = "currency", source = "topUp.currency")
     @Mapping(target = "paidAt", source = "topUp.paidAt")
     @Mapping(target = "latestAttempt", source = "attempt")
     WalletTopUpResponse toTopUpResponse(

@@ -5,15 +5,9 @@ import com.project.delivery.core.constant.PaymentAttemptStatus;
 import java.time.Instant;
 
 public record PaymentAttemptResponse(
-        Long orderId,
-        String orderCode,
-        Long paymentId,
         Long attemptId,
-        PaymentAttemptStatus attemptStatus,
+        PaymentAttemptStatus status,
         String checkoutUrl,
-        Long shippingFeeAmount,
-        String currency,
-        Instant expiresAt,
-        boolean reused
+        Instant expiresAt
 ) {
 }

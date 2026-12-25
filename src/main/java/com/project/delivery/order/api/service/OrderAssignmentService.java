@@ -4,6 +4,7 @@ import com.project.delivery.core.constant.DeliveryFailureReason;
 import com.project.delivery.order.api.dto.response.AssignedOrderSnapshot;
 import com.project.delivery.order.api.dto.response.AssignmentOrderStateSnapshot;
 import com.project.delivery.order.api.dto.response.OfferOrderPreview;
+import com.project.delivery.order.api.dto.response.OfferOrderSnapshot;
 
 import java.time.Instant;
 import java.util.Map;
@@ -20,6 +21,8 @@ public interface OrderAssignmentService {
     Map<Long, OfferOrderPreview> getOfferPreviews(
             Set<Long> orderIds
     );
+
+    Map<Long, OfferOrderSnapshot> getOfferOrders(Set<Long> orderIds);
 
     AssignedOrderSnapshot getAssignedOrder(
             Long orderId

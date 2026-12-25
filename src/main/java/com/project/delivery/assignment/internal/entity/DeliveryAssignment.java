@@ -41,11 +41,17 @@ public class DeliveryAssignment extends BaseEntity {
     @Column(name = "assigned_at", nullable = false)
     Instant assignedAt;
 
+    @Column(name = "pickup_arrived_at")
+    Instant pickupArrivedAt;
+
     @Column(name = "picked_up_at")
     Instant pickedUpAt;
 
     @Column(name = "delivery_started_at")
     Instant deliveryStartedAt;
+
+    @Column(name = "delivery_arrived_at")
+    Instant deliveryArrivedAt;
 
     @Column(name = "ended_at")
     Instant endedAt;
@@ -98,6 +104,32 @@ public class DeliveryAssignment extends BaseEntity {
                 null,
                 assignedAt
         );
+    }
+
+    public void markPickupArrived(Instant arrivedAt) {
+        if (status != DeliveryAssignmentStatus.ACTIVE || pickedUpAt != null) {
+            throw new IllegalStateException("Assignment is not waiting for pickup");
+        }
+
+        requireArrivalAfter(assignedAt, arrivedAt);
+        pickupArrivedAt = arrivedAt;
+    }
+
+    public void markDeliveryArrived(Instant arrivedAt) {
+        if (status != DeliveryAssignmentStatus.ACTIVE
+                || deliveryStartedAt == null
+                || returnStartedAt != null) {
+            throw new IllegalStateException("Assignment is not in delivery");
+        }
+
+        requireArrivalAfter(deliveryStartedAt, arrivedAt);
+        deliveryArrivedAt = arrivedAt;
+    }
+
+    private static void requireArrivalAfter(Instant previousStepAt, Instant arrivedAt) {
+        if (arrivedAt == null || arrivedAt.isBefore(previousStepAt)) {
+            throw new IllegalArgumentException("Assignment arrival cannot precede the previous step");
+        }
     }
 
     public boolean markPickedUp(Instant pickedUpAt) {

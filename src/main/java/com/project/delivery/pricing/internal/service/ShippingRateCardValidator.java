@@ -3,7 +3,8 @@ package com.project.delivery.pricing.internal.service;
 import com.project.delivery.core.constant.BaseConstant;
 import com.project.delivery.core.constant.GoodsType;
 import com.project.delivery.core.constant.GoodsWeightTier;
-import com.project.delivery.pricing.api.dto.request.SaveShippingRateCardRequest;
+import com.project.delivery.pricing.api.dto.request.DistanceTierRequest;
+import com.project.delivery.pricing.api.dto.request.ShippingRateCardConfigurationRequest;
 import org.springframework.stereotype.Component;
 import com.project.delivery.pricing.internal.entity.ShippingDistanceTier;
 import com.project.delivery.pricing.internal.entity.ShippingGoodsSurcharge;
@@ -14,14 +15,13 @@ import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 @Component
 public class ShippingRateCardValidator {
 
-    public boolean isValid(
-            SaveShippingRateCardRequest request
-    ) {
+    public boolean isValid(ShippingRateCardConfigurationRequest request) {
         if (request == null
                 || request.distanceTiers() == null
                 || request.goodsSurcharges() == null
@@ -29,116 +29,48 @@ public class ShippingRateCardValidator {
             return false;
         }
 
-        return hasAllGoodsTypes(request)
-                && hasAllWeightTiers(request)
+        return hasAllSurcharges(request.goodsSurcharges(), GoodsType.class)
+                && hasAllSurcharges(request.weightSurcharges(), GoodsWeightTier.class)
                 && hasValidDistanceTiers(request);
     }
 
-    private boolean hasAllGoodsTypes(
-            SaveShippingRateCardRequest request
-    ) {
-        Set<GoodsType> actual = new HashSet<>();
-
-        boolean unique = request.goodsSurcharges().stream()
-                .map(
-                        SaveShippingRateCardRequest
-                                .GoodsSurchargeRequest::goodsType
-                )
-                .allMatch(actual::add);
-
-        return unique
-                && actual.equals(
-                EnumSet.allOf(GoodsType.class)
-        );
+    private <E extends Enum<E>> boolean hasAllSurcharges(Map<E, Long> surcharges, Class<E> type) {
+        return surcharges.keySet().equals(EnumSet.allOf(type))
+                && surcharges.values().stream().allMatch(amount -> amount != null && amount >= 0);
     }
 
-    private boolean hasAllWeightTiers(
-            SaveShippingRateCardRequest request
-    ) {
-        Set<GoodsWeightTier> actual = new HashSet<>();
-
-        boolean unique = request.weightSurcharges().stream()
-                .map(
-                        SaveShippingRateCardRequest
-                                .WeightSurchargeRequest::weightTier
-                )
-                .allMatch(actual::add);
-
-        return unique
-                && actual.equals(
-                EnumSet.allOf(GoodsWeightTier.class)
-        );
-    }
-
-    private boolean hasValidDistanceTiers(
-            SaveShippingRateCardRequest request
-    ) {
+    private boolean hasValidDistanceTiers(ShippingRateCardConfigurationRequest request) {
         if (request.baseDistanceMeters() == null
                 || request.baseDistanceMeters() <= 0
-                || isNotAlignedToBillingUnit(request.baseDistanceMeters())
-                || request.distanceTiers().isEmpty()) {
+                || isNotAlignedToBillingUnit(request.baseDistanceMeters())) {
             return false;
         }
 
-        boolean containsInvalidTier = request.distanceTiers().stream()
-                .anyMatch(tier ->
-                        tier == null
-                                || tier.fromDistanceMeters() == null
-                                || tier.fromDistanceMeters() < 0
-                                || isNotAlignedToBillingUnit(
-                                tier.fromDistanceMeters()
-                        )
-                                || tier.feePerStartedKilometer() == null
-                                || tier.feePerStartedKilometer() < 0
-                                || tier.toDistanceMeters() != null
-                                && isNotAlignedToBillingUnit(
-                                tier.toDistanceMeters()
-                        )
-                );
-
-        if (containsInvalidTier) {
-            return false;
-        }
-
-        List<SaveShippingRateCardRequest.DistanceTierRequest> tiers =
-                request.distanceTiers().stream()
-                        .sorted(Comparator.comparingLong(
-                                SaveShippingRateCardRequest
-                                        .DistanceTierRequest
-                                        ::fromDistanceMeters
-                        ))
-                        .toList();
-
-        if (!tiers.getFirst()
-                .fromDistanceMeters()
-                .equals(request.baseDistanceMeters())) {
-            return false;
-        }
+        List<DistanceTierRequest> tiers = request.distanceTiers();
+        long previousDistanceMeters = request.baseDistanceMeters();
 
         for (int index = 0; index < tiers.size(); index++) {
-            var current = tiers.get(index);
-            boolean last = index == tiers.size() - 1;
+            DistanceTierRequest tier = tiers.get(index);
 
-            if (current.toDistanceMeters() == null) {
-                return last;
-            }
-
-            if (current.toDistanceMeters()
-                    <= current.fromDistanceMeters()) {
+            if (tier == null
+                    || tier.feePerStartedKilometer() == null
+                    || tier.feePerStartedKilometer() < 0) {
                 return false;
             }
 
-            if (last) {
+            Long toDistanceMeters = tier.toDistanceMeters();
+
+            if (index == tiers.size() - 1) {
+                return toDistanceMeters == null;
+            }
+
+            if (toDistanceMeters == null
+                    || toDistanceMeters <= previousDistanceMeters
+                    || isNotAlignedToBillingUnit(toDistanceMeters)) {
                 return false;
             }
 
-            var next = tiers.get(index + 1);
-
-            if (!current.toDistanceMeters().equals(
-                    next.fromDistanceMeters()
-            )) {
-                return false;
-            }
+            previousDistanceMeters = toDistanceMeters;
         }
 
         return false;

@@ -1,6 +1,5 @@
 package com.project.delivery.wallet.internal.mapper;
 
-import com.project.delivery.core.constant.BaseConstant;
 import com.project.delivery.wallet.api.dto.response.ShipperWalletBalanceResponse;
 import com.project.delivery.wallet.api.dto.response.ShipperWalletAccountBalanceResponse;
 import com.project.delivery.wallet.api.dto.response.ShipperWalletEntryResponse;
@@ -20,33 +19,22 @@ public interface ShipperWalletMapper {
     default ShipperWalletBalanceResponse toBalanceResponse(
             ShipperWallet wallet
     ) {
-        ShipperWalletAccountBalanceResponse earnings = accountBalance(
-                wallet.getEarningsAvailableBalance(),
-                wallet.getEarningsHeldBalance()
-        );
-
-        ShipperWalletAccountBalanceResponse operating = accountBalance(
-                wallet.getOperatingAvailableBalance(),
-                wallet.getOperatingHeldBalance()
-        );
-
         return new ShipperWalletBalanceResponse(
-                earnings,
-                operating,
-                Math.addExact(
-                        earnings.totalBalance(),
-                        operating.totalBalance()
+                accountBalance(
+                        wallet.getEarningsAvailableBalance(),
+                        wallet.getEarningsHeldBalance()
                 ),
-                wallet.getCurrency()
+                accountBalance(
+                        wallet.getOperatingAvailableBalance(),
+                        wallet.getOperatingHeldBalance()
+                )
         );
     }
 
     default ShipperWalletBalanceResponse zeroBalanceResponse() {
         return new ShipperWalletBalanceResponse(
                 accountBalance(0L, 0L),
-                accountBalance(0L, 0L),
-                0L,
-                BaseConstant.VND_CURRENCY
+                accountBalance(0L, 0L)
         );
     }
 

@@ -170,6 +170,9 @@ public class ErrorCode {
     public static final String DELIVERY_OFFER_ACCEPT_NOT_ALLOWED =
             "error.assignment.offer.accept.not.allowed";
 
+    public static final String DELIVERY_OFFER_COD_ADVANCE_LIMIT_EXCEEDED =
+            "error.assignment.offer.cod.advance.limit.exceeded";
+
     public static final String SHIPPER_ACTIVE_ASSIGNMENT_EXISTS =
             "error.assignment.shipper.active.exists";
 

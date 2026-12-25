@@ -90,9 +90,6 @@ public class Order extends BaseEntity {
     @Column(name = "payment_due_at")
     Instant paymentDueAt;
 
-    @Column(name = "package_quantity", nullable = false)
-    int packageQuantity;
-
     @Column(name = "goods_description", length = 500)
     String goodsDescription;
 

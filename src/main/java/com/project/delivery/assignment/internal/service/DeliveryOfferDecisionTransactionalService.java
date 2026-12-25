@@ -62,6 +62,7 @@ public class DeliveryOfferDecisionTransactionalService {
         }
 
         requireAvailable(shipper);
+        requireCodAdvanceLimit(shipper, order);
 
         orderService.assign(orderId, decidedAt);
         matching.assign(decidedAt);
@@ -141,6 +142,15 @@ public class DeliveryOfferDecisionTransactionalService {
     private void requirePending(DeliveryOffer offer) {
         if (!offer.isPending()) {
             throw new BusinessException(HttpStatus.CONFLICT, ErrorCode.DELIVERY_OFFER_NOT_PENDING);
+        }
+    }
+
+    private void requireCodAdvanceLimit(
+            ShipperAssignmentEligibilitySnapshot shipper,
+            AssignmentOrderStateSnapshot order
+    ) {
+        if (!shipper.canAdvance(order.expectedCashFlow().expectedAdvanceAmount())) {
+            throw new BusinessException(HttpStatus.CONFLICT, ErrorCode.DELIVERY_OFFER_COD_ADVANCE_LIMIT_EXCEEDED);
         }
     }
 

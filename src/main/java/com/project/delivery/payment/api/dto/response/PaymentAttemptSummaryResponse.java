@@ -6,7 +6,7 @@ import java.time.Instant;
 
 public record PaymentAttemptSummaryResponse(
         Long attemptId,
-        PaymentAttemptStatus attemptStatus,
+        PaymentAttemptStatus status,
         String checkoutUrl,
         Instant expiresAt,
         Instant completedAt
