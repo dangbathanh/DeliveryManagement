@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, develop, "feature/**", "refactor/**", "ci/**"]
+    branches: [main]
   pull_request:
 
 concurrency:
@@ -29,25 +29,15 @@ jobs:
       - name: Make Gradle wrapper executable
         run: chmod +x gradlew
 
-      - name: Compile
-        run: ./gradlew compileJava compileTestJava --no-daemon
-
-      - name: Lint (Checkstyle)
-        run: ./gradlew checkstyleMain checkstyleTest --no-daemon
-
-      - name: Static analysis (SpotBugs)
-        run: ./gradlew spotbugsMain --no-daemon
-
-      - name: Tests
-        run: ./gradlew test --no-daemon
-
-      - name: Build JAR
-        run: ./gradlew bootJar --no-daemon
+      - name: Build and test
+        run: ./gradlew checkstyleMain checkstyleTest spotbugsMain test bootJar --no-daemon
 
       - name: Setup Docker Buildx
+        if: github.event_name == 'push'
         uses: docker/setup-buildx-action@v3
 
       - name: Docker build
+        if: github.event_name == 'push'
         uses: docker/build-push-action@v6
         with:
           context: .
