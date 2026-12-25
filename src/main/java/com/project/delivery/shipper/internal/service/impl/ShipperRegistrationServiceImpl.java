@@ -14,12 +14,12 @@ import com.project.delivery.shipper.internal.model.PendingRegistrationWriteResul
 import com.project.delivery.shipper.internal.model.RegistrationOtpRotationResult;
 import com.project.delivery.shipper.internal.model.ShipperPendingRegistration;
 import com.project.delivery.shipper.internal.model.ShipperRegistrationData;
-import com.project.delivery.shipper.internal.service.ShipperAccountProvisioningService;
 import com.project.delivery.shipper.internal.service.ShipperPendingRegistrationService;
 import com.project.delivery.shipper.internal.service.ShipperRegistrationAccountTransactionalService;
 import com.project.delivery.shipper.internal.service.ShipperRegistrationOtpEmailService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.util.Locale;
@@ -32,9 +32,9 @@ public class ShipperRegistrationServiceImpl
 
     private final ShipperRegistrationAccountTransactionalService
             shipperRegistrationAccountTransactionalService;
-    private final ShipperAccountProvisioningService shipperAccountProvisioningService;
     private final ShipperPendingRegistrationService
             pendingRegistrationService;
+    private final PasswordEncoder passwordEncoder;
     private final ShipperRegistrationOtpEmailService registrationOtpEmailService;
     private final ShipperRegistrationOtpMapper registrationOtpMapper;
 
@@ -54,7 +54,8 @@ public class ShipperRegistrationServiceImpl
         );
 
         ShipperRegistrationData latestData = new ShipperRegistrationData(
-                normalizedPhoneNumber
+                normalizedPhoneNumber,
+                passwordEncoder.encode(request.password())
         );
 
         PendingRegistrationWriteResult result =
@@ -93,10 +94,12 @@ public class ShipperRegistrationServiceImpl
         CreatedShipperAccount createdAccount;
 
         try {
-            createdAccount = shipperAccountProvisioningService.provision(
-                    claimed,
-                    request.password()
-            );
+            /*
+             * Method nằm trên Spring bean khác.
+             * Khi trả về, transaction tạo account đã commit.
+             */
+            createdAccount = shipperRegistrationAccountTransactionalService
+                    .createAccount(claimed);
         } catch (RuntimeException accountCreationFailure) {
             try {
                 pendingRegistrationService.releaseVerification(claimed);

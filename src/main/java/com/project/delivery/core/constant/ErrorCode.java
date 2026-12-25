@@ -13,6 +13,7 @@ public class ErrorCode {
     public static final String SERVICE_UNAVAILABLE = "error.service.unavailable";
     public static final String ACCESS_DENIED = "error.access.denied";
     public static final String CONSTRAINT_ERROR = "error.constrain";
+    public static final String BAD_CREDENTIALS = "error.bad.credentials";
     public static final String FILE_SIZE_EXCEED = "error.file.size.exceed";
 
     public static final String TOKEN_INVALID = "error.auth.token.invalid";
@@ -26,8 +27,39 @@ public class ErrorCode {
 
     public static final String MALFORMED_JSON = "MALFORMED_JSON";
 
+    public static final String AUTH_SESSION_NOT_FOUND =
+            "error.auth.session.not.found";
+
+    public static final String ACCOUNT_INACTIVE =
+            "error.auth.account.inactive";
+
+    public static final String PASSWORD_RESET_SESSION_INVALID =
+            "error.auth.password.reset.session.invalid";
+
+    public static final String PASSWORD_RESET_OTP_INVALID =
+            "error.auth.password.reset.otp.invalid";
+
+    public static final String PASSWORD_RESET_OTP_EXPIRED =
+            "error.auth.password.reset.otp.expired";
+
+    public static final String PASSWORD_RESET_OTP_BLOCKED =
+            "error.auth.password.reset.otp.blocked";
+
+    public static final String PASSWORD_RESET_TOKEN_INVALID =
+            "error.auth.password.reset.token.invalid";
+
+    public static final String PASSWORD_CONFIRMATION_MISMATCH =
+            "error.auth.password.confirmation.mismatch";
+
     public static final String CUSTOMER_NOT_FOUND =
             "error.customer.not.found";
+
+
+    public static final String ACCOUNT_SUSPENDED =
+            "error.auth.account.suspended";
+
+    public static final String ACCOUNT_BANNED =
+            "error.auth.account.banned";
 
     public static final String ACCOUNT_STATUS_TRANSITION_INVALID =
             "error.account.status.transition.invalid";

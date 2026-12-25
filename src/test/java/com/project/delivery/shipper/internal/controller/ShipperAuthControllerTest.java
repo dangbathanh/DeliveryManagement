@@ -33,6 +33,12 @@ class ShipperAuthControllerTest {
     @Mock
     private ShipperRegistrationService registrationService;
     @Mock
+    private ShipperLoginService loginService;
+    @Mock
+    private ShipperSessionService sessionService;
+    @Mock
+    private ShipperPasswordService passwordService;
+    @Mock
     private MessageCommon messageCommon;
     @InjectMocks
     private ShipperAuthController controller;
@@ -63,7 +69,8 @@ class ShipperAuthControllerTest {
     void register_whenRequestIsValid_returnsOtpCountdown() throws Exception {
         ShipperRegisterRequest request = new ShipperRegisterRequest(
                 "0901234567",
-                "shipper@example.com"
+                "shipper@example.com",
+                "password123"
         );
         RegisterOtpResponse response = new RegisterOtpResponse(
                 "shipper@example.com",
@@ -80,7 +87,8 @@ class ShipperAuthControllerTest {
                         .content("""
                                 {
                                   "phoneNumber": "0901234567",
-                                  "email": "shipper@example.com"
+                                  "email": "shipper@example.com",
+                                  "password": "password123"
                                 }
                                 """))
                 .andExpect(status().isOk())
@@ -97,8 +105,7 @@ class ShipperAuthControllerTest {
     void verifyOtp_whenRequestIsValid_returnsNullData() throws Exception {
         VerifyOtpRequest request = new VerifyOtpRequest(
                 "shipper@example.com",
-                "123456",
-                "password123"
+                "123456"
         );
 
         mockMvc.perform(post(BASE_PATH + "/verify-otp")
@@ -106,8 +113,7 @@ class ShipperAuthControllerTest {
                         .content("""
                                 {
                                   "email": "shipper@example.com",
-                                  "otp": "123456",
-                                  "password": "password123"
+                                  "otp": "123456"
                                 }
                                 """))
                 .andExpect(status().isOk())
@@ -168,7 +174,8 @@ class ShipperAuthControllerTest {
                         """
                         {
                           "phoneNumber": "0901234567",
-                          "email": "invalid-email"
+                          "email": "invalid-email",
+                          "password": "password123"
                         }
                         """,
                         "email"
@@ -178,17 +185,18 @@ class ShipperAuthControllerTest {
                         """
                         {
                           "phoneNumber": "",
-                          "email": "shipper@example.com"
+                          "email": "shipper@example.com",
+                          "password": "password123"
                         }
                         """,
                         "phoneNumber"
                 ),
                 Arguments.of(
-                        BASE_PATH + "/verify-otp",
+                        BASE_PATH + "/register",
                         """
                         {
+                          "phoneNumber": "0901234567",
                           "email": "shipper@example.com",
-                          "otp": "123456",
                           "password": "short"
                         }
                         """,
@@ -199,8 +207,7 @@ class ShipperAuthControllerTest {
                         """
                         {
                           "email": "shipper@example.com",
-                          "otp": "123",
-                          "password": "password123"
+                          "otp": "123"
                         }
                         """,
                         "otp"

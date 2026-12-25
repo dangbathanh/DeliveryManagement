@@ -25,7 +25,7 @@ class ShipperRegistrationAccountTransactionalServiceTest {
     private static final Long SHIPPER_ID = 10L;
     private static final String EMAIL = "shipper@example.com";
     private static final String PHONE_NUMBER = "0901234567";
-    private static final String KEYCLOAK_USER_ID = "0b7c1e0e-6a0f-4c55-9d55-8a3f5c1f0a11";
+    private static final String PASSWORD_HASH = "encoded-password";
 
     @Mock
     private ShipperRepository shipperRepository;
@@ -41,7 +41,7 @@ class ShipperRegistrationAccountTransactionalServiceTest {
                     return shipper;
                 });
 
-        CreatedShipperAccount result = service.createAccount(pending(), KEYCLOAK_USER_ID);
+        CreatedShipperAccount result = service.createAccount(pending());
 
         ArgumentCaptor<Shipper> captor = ArgumentCaptor.forClass(Shipper.class);
         verify(shipperRepository).saveAndFlush(captor.capture());
@@ -51,7 +51,7 @@ class ShipperRegistrationAccountTransactionalServiceTest {
                 () -> assertEquals(ShipperAccessStatus.ACTIVE, result.accessStatus()),
                 () -> assertEquals(EMAIL, saved.getEmail()),
                 () -> assertEquals(PHONE_NUMBER, saved.getPhoneNumber()),
-                () -> assertEquals(KEYCLOAK_USER_ID, saved.getKeycloakUserId()),
+                () -> assertEquals(PASSWORD_HASH, saved.getPassword()),
                 () -> assertEquals(ShipperAccessStatus.ACTIVE, saved.getAccessStatus()),
                 () -> assertEquals(ShipperOnboardingStatus.PENDING_PROFILE, saved.getOnboardingStatus())
         );
@@ -66,7 +66,7 @@ class ShipperRegistrationAccountTransactionalServiceTest {
         when(shipperRepository.existsByEmail(EMAIL)).thenReturn(true);
         assertBusinessException(
                 ShipperRegistrationErrorCode.SHIPPER_EMAIL_EXISTS,
-                () -> service.createAccount(pending(), KEYCLOAK_USER_ID)
+                () -> service.createAccount(pending())
         );
         verify(shipperRepository).existsByEmail(EMAIL);
         verify(shipperRepository, never()).existsByPhoneNumber(any());
@@ -78,7 +78,7 @@ class ShipperRegistrationAccountTransactionalServiceTest {
         when(shipperRepository.existsByPhoneNumber(PHONE_NUMBER)).thenReturn(true);
         assertBusinessException(
                 ShipperRegistrationErrorCode.SHIPPER_PHONE_EXISTS,
-                () -> service.createAccount(pending(), KEYCLOAK_USER_ID)
+                () -> service.createAccount(pending())
         );
         InOrder order = inOrder(shipperRepository);
         order.verify(shipperRepository).existsByEmail(EMAIL);
@@ -92,7 +92,7 @@ class ShipperRegistrationAccountTransactionalServiceTest {
         when(shipperRepository.saveAndFlush(any(Shipper.class))).thenThrow(failure);
         assertSame(failure, assertThrows(
                 RuntimeException.class,
-                () -> service.createAccount(pending(), KEYCLOAK_USER_ID)
+                () -> service.createAccount(pending())
         ));
     }
 
@@ -100,7 +100,7 @@ class ShipperRegistrationAccountTransactionalServiceTest {
     void createAccount_whenPendingIsNotShipper_throwsException() {
         ShipperPendingRegistration invalid = mock(ShipperPendingRegistration.class);
         when(invalid.accountType()).thenReturn(AccountType.CUSTOMER);
-        assertThrows(IllegalArgumentException.class, () -> service.createAccount(invalid, KEYCLOAK_USER_ID));
+        assertThrows(IllegalArgumentException.class, () -> service.createAccount(invalid));
         verify(shipperRepository, never()).saveAndFlush(any());
     }
 
@@ -108,7 +108,7 @@ class ShipperRegistrationAccountTransactionalServiceTest {
         return ShipperPendingRegistration.start(
                 AccountType.SHIPPER,
                 EMAIL,
-                new ShipperRegistrationData(PHONE_NUMBER),
+                new ShipperRegistrationData(PHONE_NUMBER, PASSWORD_HASH),
                 "encoded-otp",
                 Instant.now()
         );

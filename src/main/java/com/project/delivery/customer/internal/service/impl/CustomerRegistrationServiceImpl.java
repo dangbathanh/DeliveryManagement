@@ -9,12 +9,12 @@ import com.project.delivery.customer.api.dto.response.CustomerRegistrationOtpRes
 import com.project.delivery.customer.api.service.CustomerRegistrationService;
 import com.project.delivery.customer.internal.mapper.CustomerRegistrationOtpMapper;
 import com.project.delivery.customer.internal.model.*;
-import com.project.delivery.customer.internal.service.CustomerAccountProvisioningService;
 import com.project.delivery.customer.internal.service.CustomerPendingRegistrationService;
 import com.project.delivery.customer.internal.service.CustomerRegistrationAccountTransactionalService;
 import com.project.delivery.customer.internal.service.CustomerRegistrationOtpEmailService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.util.Locale;
@@ -27,9 +27,9 @@ public class CustomerRegistrationServiceImpl
 
     private final CustomerRegistrationAccountTransactionalService
             customerRegistrationAccountTransactionalService;
-    private final CustomerAccountProvisioningService customerAccountProvisioningService;
     private final CustomerPendingRegistrationService
             pendingRegistrationService;
+    private final PasswordEncoder passwordEncoder;
     private final CustomerRegistrationOtpEmailService customerRegistrationOtpEmailService;
     private final CustomerRegistrationOtpMapper customerRegistrationOtpMapper;
 
@@ -50,7 +50,8 @@ public class CustomerRegistrationServiceImpl
 
         CustomerRegistrationData latestData = new CustomerRegistrationData(
                 normalizedPhoneNumber,
-                normalizedUsername
+                normalizedUsername,
+                passwordEncoder.encode(request.password())
         );
 
         PendingRegistrationWriteResult result =
@@ -90,10 +91,8 @@ public class CustomerRegistrationServiceImpl
         CreatedCustomerAccount createdAccount;
 
         try {
-            createdAccount = customerAccountProvisioningService.provision(
-                    claimed,
-                    request.password()
-            );
+            createdAccount = customerRegistrationAccountTransactionalService
+                    .createAccount(claimed);
         } catch (RuntimeException accountCreationFailure) {
             try {
                 pendingRegistrationService.releaseVerification(claimed);

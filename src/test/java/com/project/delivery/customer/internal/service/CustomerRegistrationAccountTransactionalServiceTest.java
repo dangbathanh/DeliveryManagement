@@ -46,8 +46,8 @@ class CustomerRegistrationAccountTransactionalServiceTest {
             "0901234567";
     private static final String USERNAME =
             "customer-name";
-    private static final String KEYCLOAK_USER_ID =
-            "0b7c1e0e-6a0f-4c55-9d55-8a3f5c1f0a11";
+    private static final String PASSWORD_HASH =
+            "encoded-password";
 
     @Mock
     private CustomerRepository customerRepository;
@@ -70,7 +70,7 @@ class CustomerRegistrationAccountTransactionalServiceTest {
 
         // Act
         CreatedCustomerAccount result =
-                service.createAccount(pending, KEYCLOAK_USER_ID);
+                service.createAccount(pending);
 
         // Assert
         ArgumentCaptor<Customer> customerCaptor =
@@ -104,8 +104,8 @@ class CustomerRegistrationAccountTransactionalServiceTest {
                         savedCustomer.getUsername()
                 ),
                 () -> assertEquals(
-                        KEYCLOAK_USER_ID,
-                        savedCustomer.getKeycloakUserId()
+                        PASSWORD_HASH,
+                        savedCustomer.getPassword()
                 ),
                 () -> assertEquals(
                         AccountStatus.ACTIVE,
@@ -135,8 +135,7 @@ class CustomerRegistrationAccountTransactionalServiceTest {
         assertBusinessException(
                 CustomerRegistrationErrorCode.EMAIL_EXISTS,
                 () -> service.createAccount(
-                        pendingRegistration(),
-                        KEYCLOAK_USER_ID
+                        pendingRegistration()
                 )
         );
 
@@ -161,8 +160,7 @@ class CustomerRegistrationAccountTransactionalServiceTest {
         assertBusinessException(
                 CustomerRegistrationErrorCode.PHONE_NUMBER_EXISTS,
                 () -> service.createAccount(
-                        pendingRegistration(),
-                        KEYCLOAK_USER_ID
+                        pendingRegistration()
                 )
         );
 
@@ -189,8 +187,7 @@ class CustomerRegistrationAccountTransactionalServiceTest {
         assertBusinessException(
                 CustomerRegistrationErrorCode.USERNAME_EXISTS,
                 () -> service.createAccount(
-                        pendingRegistration(),
-                        KEYCLOAK_USER_ID
+                        pendingRegistration()
                 )
         );
 
@@ -223,7 +220,7 @@ class CustomerRegistrationAccountTransactionalServiceTest {
         // Act
         RuntimeException thrown = assertThrows(
                 RuntimeException.class,
-                () -> service.createAccount(pending, KEYCLOAK_USER_ID)
+                () -> service.createAccount(pending)
         );
 
         // Assert
@@ -238,7 +235,8 @@ class CustomerRegistrationAccountTransactionalServiceTest {
         CustomerRegistrationData registrationData =
                 new CustomerRegistrationData(
                         PHONE_NUMBER,
-                        USERNAME
+                        USERNAME,
+                        PASSWORD_HASH
                 );
 
         return CustomerPendingRegistration.start(

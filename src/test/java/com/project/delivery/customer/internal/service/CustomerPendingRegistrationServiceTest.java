@@ -79,6 +79,9 @@ class CustomerPendingRegistrationServiceTest {
             "0901234567";
     private static final String USERNAME =
             "customer-name";
+    private static final String PASSWORD_HASH =
+            "encoded-password";
+
     @Mock
     private RedisService redisService;
 
@@ -175,7 +178,8 @@ class CustomerPendingRegistrationServiceTest {
         CustomerRegistrationData latestData =
                 new CustomerRegistrationData(
                         "0999999999",
-                        "new-username"
+                        "new-username",
+                        "new-password-hash"
                 );
 
         when(redisService.get(
@@ -1049,7 +1053,8 @@ class CustomerPendingRegistrationServiceTest {
     private CustomerRegistrationData registrationData() {
         return new CustomerRegistrationData(
                 PHONE_NUMBER,
-                USERNAME
+                USERNAME,
+                PASSWORD_HASH
         );
     }
 

@@ -23,9 +23,6 @@ public final class CustomerRegistrationErrorCode {
     public static final String USERNAME_EXISTS =
             "error.user.username.exists";
 
-    public static final String ACCOUNT_DATA_REJECTED =
-            "error.register.account.data.rejected";
-
     private CustomerRegistrationErrorCode() {
     }
 }

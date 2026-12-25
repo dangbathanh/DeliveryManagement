@@ -32,7 +32,8 @@ class CustomerPendingRegistrationTest {
     private static final CustomerRegistrationData REGISTRATION_DATA =
             new CustomerRegistrationData(
                     "0912345678",
-                    "customer-name"
+                    "customer-name",
+                    "encoded-password"
             );
 
     @Test
@@ -197,7 +198,8 @@ class CustomerPendingRegistrationTest {
         CustomerRegistrationData latestData =
                 new CustomerRegistrationData(
                         "0987654321",
-                        "new-customer-name"
+                        "new-customer-name",
+                        "new-encoded-password"
                 );
 
         // Act
@@ -234,7 +236,8 @@ class CustomerPendingRegistrationTest {
         CustomerRegistrationData latestData =
                 new CustomerRegistrationData(
                         "0987654321",
-                        "new-customer-name"
+                        "new-customer-name",
+                        "new-encoded-password"
                 );
 
         // Act + Assert

@@ -19,10 +19,7 @@
             <column name="email" type="varchar(255)">
                 <constraints unique="true"/>
             </column>
-            <column name="keycloak_user_id" type="varchar(36)">
-                <constraints nullable="false" unique="true" uniqueConstraintName="uk_customers_keycloak_user_id"/>
-            </column>
-            <column name="keycloak_sync_pending" type="boolean" defaultValueBoolean="true">
+            <column name="password" type="varchar(255)">
                 <constraints nullable="false"/>
             </column>
             <column name="date_of_birth" type="date"/>
@@ -50,16 +47,6 @@
 
         <createIndex tableName="customers" indexName="idx_customers_restricted_by_admin_id">
             <column name="restricted_by_admin_id"/>
-        </createIndex>
-
-        <createIndex tableName="customers" indexName="idx_customers_keycloak_sync_pending">
-            <column name="keycloak_sync_pending"/>
-            <column name="id"/>
-        </createIndex>
-
-        <createIndex tableName="customers" indexName="idx_customers_suspension_expiry">
-            <column name="account_status"/>
-            <column name="suspended_until"/>
         </createIndex>
 
         <addForeignKeyConstraint

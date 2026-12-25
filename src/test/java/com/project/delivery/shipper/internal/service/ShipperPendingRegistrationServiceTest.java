@@ -77,6 +77,9 @@ class ShipperPendingRegistrationServiceTest {
 
     private static final String PHONE_NUMBER =
             "0901234567";
+    private static final String PASSWORD_HASH =
+            "encoded-password";
+
     @Mock
     private RedisService redisService;
 
@@ -172,7 +175,8 @@ class ShipperPendingRegistrationServiceTest {
 
         ShipperRegistrationData latestData =
                 new ShipperRegistrationData(
-                        "0999999999"
+                        "0999999999",
+                        "new-password-hash"
                 );
 
         when(redisService.get(
@@ -1046,7 +1050,8 @@ class ShipperPendingRegistrationServiceTest {
 
     private ShipperRegistrationData registrationData() {
         return new ShipperRegistrationData(
-                        PHONE_NUMBER
+                        PHONE_NUMBER,
+                        PASSWORD_HASH
                 );
     }
 

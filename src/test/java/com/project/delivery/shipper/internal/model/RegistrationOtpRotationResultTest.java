@@ -81,7 +81,8 @@ class RegistrationOtpRotationResultTest {
                 AccountType.SHIPPER,
                 "shipper@example.com",
                 new ShipperRegistrationData(
-                        "0912345678"
+                        "0912345678",
+                        "encoded-password"
                 ),
                 "encoded-otp",
                 NOW
