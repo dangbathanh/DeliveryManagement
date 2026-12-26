@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="20261225-004-rename-notification-devices-account-type" author="thanh">
+        <renameColumn tableName="notification_devices"
+                      oldColumnName="auth_domain"
+                      newColumnName="account_type"
+                      columnDataType="varchar(30)"/>
+        <addNotNullConstraint tableName="notification_devices"
+                              columnName="account_type"
+                              columnDataType="varchar(30)"/>
+    </changeSet>
+
+    <changeSet id="20261225-005-rename-recipient-notifications-account-type" author="thanh">
+        <renameColumn tableName="recipient_notifications"
+                      oldColumnName="auth_domain"
+                      newColumnName="account_type"
+                      columnDataType="varchar(30)"/>
+        <addNotNullConstraint tableName="recipient_notifications"
+                              columnName="account_type"
+                              columnDataType="varchar(30)"/>
+    </changeSet>
+
+</databaseChangeLog>

@@ -35,4 +35,5 @@
     <include file="/db/changelog/change_logs/20261225_01_drop_order_package_quantity.xml"/>
     <include file="/db/changelog/change_logs/20261225_02_add_shipper_cod_advance_limit.xml"/>
     <include file="/db/changelog/change_logs/20261225_03_add_assignment_arrival_times.xml"/>
+    <include file="/db/changelog/change_logs/20261225_04_rename_notification_account_type.xml"/>
 </databaseChangeLog>
