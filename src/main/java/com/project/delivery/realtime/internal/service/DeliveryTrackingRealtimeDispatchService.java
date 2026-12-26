@@ -1,11 +1,11 @@
 package com.project.delivery.realtime.internal.service;
 
-import com.project.delivery.core.constant.AccountType;
+import com.project.delivery.core.service.RedisService;
 import com.project.delivery.realtime.api.dto.response.DeliveryTrackingRealtimeResponse;
-import com.project.delivery.realtime.internal.model.RealtimeRecipientKey;
+import com.project.delivery.realtime.internal.constant.RealtimeRedisChannels;
+import com.project.delivery.realtime.internal.model.DeliveryTrackingBroadcast;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -19,7 +19,7 @@ public class DeliveryTrackingRealtimeDispatchService {
     public static final String BROKER_DESTINATION =
             "/queue/delivery-tracking";
 
-    private final SimpMessagingTemplate messagingTemplate;
+    private final RedisService redisService;
 
     public void sendToCustomer(
             Long customerId,
@@ -29,15 +29,10 @@ public class DeliveryTrackingRealtimeDispatchService {
             return;
         }
 
-        String recipient = RealtimeRecipientKey
-                .of(AccountType.CUSTOMER, customerId)
-                .value();
-
         try {
-            messagingTemplate.convertAndSendToUser(
-                    recipient,
-                    BROKER_DESTINATION,
-                    message
+            redisService.publish(
+                    RealtimeRedisChannels.TRACKING,
+                    new DeliveryTrackingBroadcast(customerId, message)
             );
         } catch (RuntimeException exception) {
             log.warn(
