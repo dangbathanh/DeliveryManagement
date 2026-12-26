@@ -227,6 +227,15 @@ public class RedisService {
         );
     }
 
+    public <T> void publish(String channel, T value) {
+        validateChannel(channel);
+
+        redisTemplate.convertAndSend(
+                channel,
+                redisJsonCodec.serialize(value)
+        );
+    }
+
     private RedisCompareAndSetResult toCompareAndSetResult(
             Long result,
             String operation
@@ -269,6 +278,14 @@ public class RedisService {
                         + " result="
                         + result
         );
+    }
+
+    private void validateChannel(String channel) {
+        if (channel == null || channel.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Redis channel must not be blank"
+            );
+        }
     }
 
     private void validateRedisKey(String key) {

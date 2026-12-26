@@ -1,11 +1,13 @@
 package com.project.delivery.realtime.internal.service;
 
 import com.project.delivery.core.constant.AccountType;
+import com.project.delivery.core.service.RedisService;
 import com.project.delivery.realtime.api.dto.response.RealtimeUpdateResponse;
+import com.project.delivery.realtime.internal.constant.RealtimeRedisChannels;
 import com.project.delivery.realtime.internal.model.RealtimeRecipientKey;
+import com.project.delivery.realtime.internal.model.RealtimeUserBroadcast;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -22,7 +24,7 @@ public class RealtimeDispatchService {
     public static final String ADMIN_DESTINATION =
             "/topic/admin/operations";
 
-    private final SimpMessagingTemplate messagingTemplate;
+    private final RedisService redisService;
 
     public void sendToCustomer(
             Long customerId,
@@ -58,8 +60,8 @@ public class RealtimeDispatchService {
             RealtimeUpdateResponse message
     ) {
         try {
-            messagingTemplate.convertAndSend(
-                    ADMIN_DESTINATION,
+            redisService.publish(
+                    RealtimeRedisChannels.ADMIN_UPDATE,
                     message
             );
         } catch (RuntimeException exception) {
@@ -77,15 +79,13 @@ public class RealtimeDispatchService {
             Long subjectId,
             RealtimeUpdateResponse message
     ) {
-        String recipient = RealtimeRecipientKey
-                .of(domain, subjectId)
-                .value();
+        RealtimeRecipientKey recipient =
+                RealtimeRecipientKey.of(domain, subjectId);
 
         try {
-            messagingTemplate.convertAndSendToUser(
-                    recipient,
-                    BROKER_USER_DESTINATION,
-                    message
+            redisService.publish(
+                    RealtimeRedisChannels.USER_UPDATE,
+                    new RealtimeUserBroadcast(recipient, message)
             );
         } catch (RuntimeException exception) {
             log.warn(
