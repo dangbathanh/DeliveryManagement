@@ -26,7 +26,7 @@ public class NotificationDevice extends BaseEntity {
 
     @Enumerated(EnumType.STRING)
     @Column(
-            name = "auth_domain",
+            name = "account_type",
             nullable = false,
             length = 30
     )

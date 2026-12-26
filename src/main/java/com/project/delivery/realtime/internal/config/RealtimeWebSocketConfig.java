@@ -33,41 +33,18 @@ public class RealtimeWebSocketConfig
                 .setAllowedOriginPatterns(
                         allowedOriginPatterns
                 );
-
-        /*
-         * Không bật SockJS trong MVP.
-         *
-         * Native WebSocket đủ cho môi trường local và giữ
-         * authentication flow đơn giản hơn. Chỉ thêm SockJS
-         * khi frontend thực sự cần fallback transport.
-         */
     }
 
     @Override
     public void configureMessageBroker(
             MessageBrokerRegistry registry
     ) {
-        /*
-         * Simple broker chỉ giữ subscription trong memory.
-         * Restart application sẽ mất toàn bộ WebSocket session.
-         */
         registry.enableSimpleBroker(
                 "/queue",
                 "/topic"
         );
-
         registry.setUserDestinationPrefix("/user");
-
-        /*
-         * Dành trước cho message gửi từ client vào application.
-         * RT-WS-01 hiện chặn toàn bộ STOMP SEND.
-         */
         registry.setApplicationDestinationPrefixes("/app");
-
-        /*
-         * Giữ thứ tự publish trong cùng outbound channel.
-         * Không tạo ordering guarantee xuyên nhiều transaction.
-         */
         registry.setPreservePublishOrder(true);
     }
 
