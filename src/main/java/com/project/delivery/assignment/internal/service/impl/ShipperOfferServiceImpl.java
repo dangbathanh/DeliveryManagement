@@ -74,10 +74,6 @@ public class ShipperOfferServiceImpl
         validateShipperId(shipperId);
         validateOfferId(offerId);
 
-        /*
-         * decisionService không mở outer transaction.
-         * Transaction accept đã commit trước khi query Assignment.
-         */
         Long assignmentId = decisionService
                 .accept(offerId, findOrderId(shipperId, offerId), shipperId)
                 .orElseThrow(() -> new BusinessException(
