@@ -42,7 +42,7 @@ public final class AssignmentStateGuard {
             case PENDING_PAYMENT, CREATED, DELIVERED, RETURNED, CANCELLED -> false;
         };
 
-        if (activeExpected != (activeAssignment != null)) {
+        if (activeExpected == (activeAssignment == null)) {
             throw new IllegalStateException(
                     "Order " + matching.getOrderId() + " is " + order.status()
                             + (activeExpected ? " without" : " with") + " an active Assignment"
