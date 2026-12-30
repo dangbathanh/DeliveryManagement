@@ -46,7 +46,6 @@ public class DeliveryProofOperationService {
             Function<List<StagedDeliveryProofImage>, T> command,
             Predicate<T> newlyRecorded
     ) {
-        // Short preflight transaction; all locks are released before storage calls.
         transactionTemplate.executeWithoutResult(status -> {
             LockedAssignmentDelivery state =
                     stateService.lock(orderId, assignmentId, shipperId);
@@ -74,8 +73,6 @@ public class DeliveryProofOperationService {
                                 completion.set(completionStatus);
                             }
                         });
-
-                // Called services re-lock and revalidate the business state.
                 return Objects.requireNonNull(
                         command.apply(images), "Proof command returned no result");
             });
