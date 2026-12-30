@@ -59,6 +59,13 @@ public class ShipperDeliveryCompletionTransactionalService {
             );
         }
 
+        if (assignment.getDeliveryArrivedAt() == null) {
+            throw new BusinessException(
+                    HttpStatus.CONFLICT,
+                    ErrorCode.DELIVERY_COMPLETION_NOT_ALLOWED
+            );
+        }
+
         if (assignment.getDeliveryStartedAt() == null) {
             throw new IllegalStateException(
                     "IN_DELIVERY Order has Assignment without delivery start time"

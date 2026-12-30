@@ -63,6 +63,13 @@ public class ShipperPickupTransactionalService {
             );
         }
 
+        if (assignment.getPickupArrivedAt() == null) {
+            throw new BusinessException(
+                    HttpStatus.CONFLICT,
+                    ErrorCode.DELIVERY_PICKUP_NOT_ALLOWED
+            );
+        }
+
         if (assignment.getPickedUpAt() != null) {
             throw new IllegalStateException(
                     "ASSIGNED Order has an already picked-up Assignment"
